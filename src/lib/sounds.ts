@@ -1,0 +1,127 @@
+// Zero-dependency Web Audio synthesizer for crisp Duolingo-style sound effects
+
+let audioCtx: AudioContext | null = null;
+let globalSoundEnabled = true;
+let globalHapticEnabled = true;
+
+export function setAudioPreferences(soundEnabled: boolean, hapticEnabled: boolean) {
+  globalSoundEnabled = soundEnabled;
+  globalHapticEnabled = hapticEnabled;
+}
+
+function getCtx(): AudioContext | null {
+  if (typeof window === 'undefined') return null;
+  const Ctx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!Ctx) return null;
+  if (!audioCtx) {
+    audioCtx = new Ctx();
+  }
+  if (audioCtx.state === 'suspended') {
+    audioCtx.resume().catch(() => {});
+  }
+  return audioCtx;
+}
+
+function vibrate(pattern: number | number[]) {
+  if (!globalHapticEnabled) return;
+  if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+    try {
+      navigator.vibrate(pattern);
+    } catch {
+      // ignore unsupported browsers
+    }
+  }
+}
+
+function playTone(
+  ctx: AudioContext,
+  freq: number,
+  startOffset: number,
+  duration: number,
+  volume: number,
+  type: OscillatorType = 'sine',
+  endFreq?: number
+) {
+  const now = ctx.currentTime + startOffset;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, now);
+  if (endFreq !== undefined) {
+    osc.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
+  }
+
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.linearRampToValueAtTime(volume, now + 0.02);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+
+  osc.start(now);
+  osc.stop(now + duration + 0.02);
+}
+
+/** Soft, warm marimba-like ascending chime for a correct answer */
+export function playCorrectSound() {
+  vibrate(14);
+  if (!globalSoundEnabled) return;
+  const ctx = getCtx();
+  if (!ctx) return;
+
+  // Pure sine waves in a warm register: C5 -> E5 (gentle, pleasant, non-harsh)
+  playTone(ctx, 523.25, 0, 0.16, 0.1, 'sine');
+  playTone(ctx, 659.25, 0.075, 0.28, 0.11, 'sine');
+}
+
+/** Soft, gentle descending double-boop for a wrong answer */
+export function playWrongSound() {
+  vibrate([20, 35, 20]);
+  if (!globalSoundEnabled) return;
+  const ctx = getCtx();
+  if (!ctx) return;
+
+  playTone(ctx, 293.66, 0, 0.15, 0.09, 'sine', 261.63);
+  playTone(ctx, 220.0, 0.11, 0.24, 0.1, 'sine', 196.0);
+}
+
+/** Warm, smooth rising fanfare on lesson completion */
+export function playLessonCompleteSound() {
+  vibrate([18, 30, 18, 30, 36]);
+  if (!globalSoundEnabled) return;
+  const ctx = getCtx();
+  if (!ctx) return;
+
+  playTone(ctx, 440.0, 0.0, 0.16, 0.09, 'sine');
+  playTone(ctx, 554.37, 0.09, 0.16, 0.095, 'sine');
+  playTone(ctx, 659.25, 0.18, 0.18, 0.1, 'sine');
+  playTone(ctx, 880.0, 0.27, 0.45, 0.11, 'sine');
+  playTone(ctx, 440.0, 0.27, 0.45, 0.05, 'sine');
+}
+
+/** Crisp tactile UI pop for tab switches & starting lessons */
+export function playTapSound() {
+  vibrate(8);
+  if (!globalSoundEnabled) return;
+  const ctx = getCtx();
+  if (!ctx) return;
+
+  playTone(ctx, 520, 0, 0.045, 0.06, 'sine', 680);
+}
+
+/** Subtle toggle click (higher pitch when enabling, lower when disabling) */
+export function playToggleSound(enabled: boolean, forcePlay = false) {
+  vibrate(10);
+  if (!globalSoundEnabled && !forcePlay) return;
+  const ctx = getCtx();
+  if (!ctx) return;
+
+  if (enabled) {
+    playTone(ctx, 560, 0, 0.065, 0.09, 'triangle', 840);
+  } else {
+    playTone(ctx, 480, 0, 0.065, 0.08, 'triangle', 320);
+  }
+}

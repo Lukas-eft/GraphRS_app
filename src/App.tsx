@@ -1,0 +1,528 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AddCourseModal } from './components/AddCourseModal';
+import { AuthModal } from './components/AuthModal';
+import { BottomNav } from './components/BottomNav';
+import { HomeView } from './components/HomeView';
+import { LessonModal } from './components/LessonModal';
+import { LigaView } from './components/LigaView';
+import { OnboardingFlow } from './components/OnboardingFlow';
+import { ProfilView } from './components/ProfilView';
+import { SettingsView } from './components/SettingsView';
+import { TopAppBar } from './components/TopAppBar';
+import { TutorialsView } from './components/TutorialsView';
+import { VideoPlayerModal } from './components/VideoPlayerModal';
+import { WelcomeScreen } from './components/WelcomeScreen';
+import {
+  completeLessonInDb,
+  fetchRealLeaderboard,
+  joinCourseByCode,
+  loadUserWorkspace,
+  saveTutorialProgressInDb,
+  signOutUser,
+  updateCurriculumInDb,
+  updateProfileInDb,
+  type WorkspaceData,
+} from './lib/api';
+import { playTapSound, playToggleSound, setAudioPreferences } from './lib/sounds';
+import { supabase } from './lib/supabase';
+import type { AppView, Course, Lesson, OnboardingDraft, Profile, Tutorial } from './types/database';
+
+const DEFAULT_ONBOARDING: OnboardingDraft = {
+  goals: ['exams', 'videos'],
+  schoolType: 'Gymnasium',
+  branch: 'NTG',
+  gradeLevel: '10. Klasse',
+  dailyMinutes: 15,
+  dailyReminder: true,
+};
+
+function getTodayIso(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+    d.getDate()
+  ).padStart(2, '0')}`;
+}
+
+export function App() {
+  const [booting, setBooting] = useState(true);
+  const [userId, setUserId] = useState<string | null>(null);
+  const [workspace, setWorkspace] = useState<WorkspaceData | null>(null);
+  const [view, setView] = useState<AppView>('welcome');
+
+  const [onboardingDraft, setOnboardingDraft] = useState<OnboardingDraft>(DEFAULT_ONBOARDING);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
+  const [addCourseOpen, setAddCourseOpen] = useState(false);
+  const [activeLessonModal, setActiveLessonModal] = useState<Lesson | null>(null);
+  const [activeVideoModal, setActiveVideoModal] = useState<Tutorial | null>(null);
+  const [settingsFocusGoal, setSettingsFocusGoal] = useState(false);
+
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  const showToast = useCallback((msg: string) => {
+    setToastMsg(msg);
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => {
+      setToastMsg(null);
+    }, 2400);
+  }, []);
+
+  const hydrateUser = useCallback(
+    async (uid: string, targetView: AppView = 'home') => {
+      try {
+        const data = await loadUserWorkspace(uid);
+        setUserId(uid);
+        setWorkspace(data);
+        setView(targetView);
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Fehler beim Laden der Daten.');
+      } finally {
+        setBooting(false);
+      }
+    },
+    [showToast]
+  );
+
+  useEffect(() => {
+    let mounted = true;
+
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (!mounted) return;
+      if (session?.user) {
+        hydrateUser(session.user.id, 'home');
+      } else {
+        setBooting(false);
+      }
+    });
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT') {
+        setUserId(null);
+        setWorkspace(null);
+        setView('welcome');
+      }
+    });
+
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
+  }, [hydrateUser]);
+
+  const theme: 'dark' | 'light' = workspace?.profile.theme || 'dark';
+  const isLight = theme === 'light';
+
+  useEffect(() => {
+    setAudioPreferences(
+      workspace?.profile.sound_effects ?? true,
+      workspace?.profile.haptic_feedback ?? true
+    );
+  }, [workspace?.profile.sound_effects, workspace?.profile.haptic_feedback]);
+
+  const activeCourse: Course | null = useMemo(() => {
+    if (!workspace || workspace.courses.length === 0) return null;
+    return (
+      workspace.courses.find((c) => c.id === workspace.profile.active_course_id) ||
+      workspace.courses[0]
+    );
+  }, [workspace]);
+
+  const activeCourseLessons: Lesson[] = useMemo(() => {
+    if (!workspace || !activeCourse) return [];
+    return workspace.lessons
+      .filter((l) => l.course_id === activeCourse.id)
+      .sort((a, b) => a.sort_order - b.sort_order);
+  }, [workspace, activeCourse]);
+
+  const completedTodayCount = useMemo(() => {
+    if (!workspace) return 0;
+    const today = getTodayIso();
+    const row = workspace.dailyActivity.find((a) => a.activity_date === today);
+    return row?.lessons_completed || 0;
+  }, [workspace]);
+
+  const handleAuthSuccess = async (uid: string, isSignup: boolean) => {
+    setAuthModalOpen(false);
+    setBooting(true);
+    await hydrateUser(uid, 'home');
+    showToast(isSignup ? 'Willkommen bei Graph.rs(a)!' : 'Erfolgreich angemeldet');
+  };
+
+  const handleUpdateProfile = async (patch: Partial<Profile>, toast?: string) => {
+    if (!userId || !workspace) return;
+    if (typeof patch.sound_effects === 'boolean') {
+      setAudioPreferences(patch.sound_effects, workspace.profile.haptic_feedback);
+      playToggleSound(patch.sound_effects, patch.sound_effects);
+    } else if (
+      typeof patch.daily_reminder === 'boolean' ||
+      typeof patch.haptic_feedback === 'boolean'
+    ) {
+      playToggleSound(Boolean(patch.daily_reminder ?? patch.haptic_feedback));
+    } else if (patch.theme) {
+      playTapSound();
+    }
+    // Optimistic update
+    setWorkspace((prev) =>
+      prev ? { ...prev, profile: { ...prev.profile, ...patch } } : prev
+    );
+    if (toast) showToast(toast);
+    try {
+      const updated = await updateProfileInDb(userId, patch);
+      setWorkspace((prev) => {
+        if (!prev) return prev;
+        const nextLeaderboard = prev.leaderboard.map((e) =>
+          e.user_id === userId
+            ? {
+                ...e,
+                display_name: updated.full_name.split(/\s+/)[0] || updated.full_name,
+                avatar_initials: updated.avatar_initials,
+              }
+            : e
+        );
+        return { ...prev, profile: updated, leaderboard: nextLeaderboard };
+      });
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Speichern fehlgeschlagen.');
+    }
+  };
+
+  const handleSelectCourse = async (course: Course) => {
+    await handleUpdateProfile(
+      { active_course_id: course.id },
+      `Kurs gewechselt: ${course.title}`
+    );
+  };
+
+  const handleJoinCourse = async (code: string) => {
+    if (!userId) return;
+    const { course, lessons } = await joinCourseByCode(userId, code);
+    setWorkspace((prev) => {
+      if (!prev) return prev;
+      const hasCourse = prev.courses.some((c) => c.id === course.id);
+      const nextCourses = hasCourse ? prev.courses : [...prev.courses, course];
+      const existingLessonIds = new Set(prev.lessons.map((l) => l.id));
+      const newLessons = lessons.filter((l) => !existingLessonIds.has(l.id));
+      return {
+        ...prev,
+        profile: { ...prev.profile, active_course_id: course.id },
+        courses: nextCourses,
+        lessons: [...prev.lessons, ...newLessons],
+      };
+    });
+    showToast(`Kurs „${course.title}“ hinzugefügt!`);
+  };
+
+  const handleCompleteLesson = async (lesson: Lesson, score: number) => {
+    if (!userId || !workspace) return;
+    const { profile, lessonProgress, todayActivity, leaderboard } = await completeLessonInDb({
+      userId,
+      lesson,
+      score,
+      profile: workspace.profile,
+    });
+
+    setWorkspace((prev) => {
+      if (!prev) return prev;
+      const filteredAct = prev.dailyActivity.filter(
+        (a) => a.activity_date !== todayActivity.activity_date
+      );
+      return {
+        ...prev,
+        profile,
+        lessonProgress: {
+          ...prev.lessonProgress,
+          [lesson.id]: lessonProgress,
+        },
+        dailyActivity: [...filteredAct, todayActivity],
+        leaderboard,
+      };
+    });
+  };
+
+  const handleUpdateCurriculum = async (
+    schoolType: string,
+    branch: string,
+    gradeLevel: string
+  ) => {
+    if (!userId) return;
+    try {
+      const fresh = await updateCurriculumInDb(userId, schoolType, branch, gradeLevel);
+      setWorkspace(fresh);
+      showToast(`Lehrplan aktualisiert: ${schoolType} · ${branch} · ${gradeLevel}`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Lehrplan konnte nicht aktualisiert werden.');
+    }
+  };
+
+  const handleRefreshLeaderboard = async () => {
+    try {
+      const leaderboard = await fetchRealLeaderboard();
+      setWorkspace((prev) => (prev ? { ...prev, leaderboard } : prev));
+      showToast('Rangliste aktualisiert');
+    } catch {
+      showToast('Rangliste konnte nicht aktualisiert werden.');
+    }
+  };
+
+  const handleSaveTutorialProgress = async (tutorialId: string, pct: number) => {
+    if (!userId) return;
+    try {
+      const saved = await saveTutorialProgressInDb(userId, tutorialId, pct);
+      setWorkspace((prev) =>
+        prev
+          ? {
+              ...prev,
+              tutorialProgress: {
+                ...prev.tutorialProgress,
+                [tutorialId]: saved,
+              },
+            }
+          : prev
+      );
+    } catch {
+      // ignore transient progress save errors
+    }
+  };
+
+  const handleOpenRelatedTutorial = (tutorialId: string | null) => {
+    setActiveLessonModal(null);
+    if (!workspace) return;
+    const found =
+      workspace.tutorials.find((t) => t.id === tutorialId) || workspace.tutorials[0] || null;
+    if (found) {
+      setView('tutorials');
+      setActiveVideoModal(found);
+    }
+  };
+
+  const handleStartMatchingLesson = (tutorial: Tutorial) => {
+    setActiveVideoModal(null);
+    setView('home');
+    if (!workspace) return;
+    const match = workspace.lessons.find(
+      (l) =>
+        l.related_tutorial_id === tutorial.id &&
+        workspace.lessonProgress[l.id]?.status !== 'completed'
+    );
+    if (match) {
+      setActiveLessonModal(match);
+    }
+  };
+
+  const handleExportData = () => {
+    if (!workspace) return;
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      profile: workspace.profile,
+      courses: workspace.courses.map((c) => c.title),
+      completedLessons: Object.keys(workspace.lessonProgress),
+      dailyActivity: workspace.dailyActivity,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `graph-rs-export-${workspace.profile.username || 'profil'}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('Datenexport heruntergeladen');
+  };
+
+  const handleLogout = async () => {
+    await signOutUser();
+    setUserId(null);
+    setWorkspace(null);
+    setView('welcome');
+    showToast('Erfolgreich abgemeldet');
+  };
+
+  const hideNav = view === 'welcome' || view === 'onboarding' || !workspace;
+
+  return (
+    <div
+      className={`app-desktop-backdrop min-h-[100dvh] w-full flex items-center justify-center sm:py-4 ${
+        isLight ? 'backdrop-light' : ''
+      }`}
+    >
+      <div
+        className={`app-shell flex flex-col select-none ${isLight ? 'phone-light' : ''}`}
+      >
+        {booting ? (
+          <div className="flex-1 flex flex-col items-center justify-center gap-3 bg-[#09090b]">
+            <div className="font-mono text-[24px] font-extrabold tracking-tight text-[#fafafa]">
+              Graph.rs<sup className="text-[#dc2626] font-extrabold ml-0.5 text-[15px]">(a)</sup>
+            </div>
+            <div className="w-6 h-6 rounded-full border-2 border-[#27272a] border-t-[#fafafa] animate-spin" />
+          </div>
+        ) : (
+          <>
+            {/* Top App Bar: ONLY visible on Lernen (Home) tab */}
+            {view === 'home' && workspace && (
+              <TopAppBar
+                courses={workspace.courses}
+                activeCourse={activeCourse}
+                streakDays={workspace.profile.streak_days}
+                onSelectCourse={handleSelectCourse}
+                onOpenAddCourse={() => setAddCourseOpen(true)}
+                onStreakClick={() =>
+                  showToast(`${workspace.profile.streak_days} Tage Lernserie aktiv!`)
+                }
+              />
+            )}
+
+            {/* Views */}
+            {view === 'welcome' && (
+              <WelcomeScreen
+                onLoginClick={() => {
+                  setAuthMode('login');
+                  setAuthModalOpen(true);
+                }}
+                onStartOnboarding={() => setView('onboarding')}
+                onShowToast={showToast}
+              />
+            )}
+
+            {view === 'onboarding' && (
+              <OnboardingFlow
+                draft={onboardingDraft}
+                onChangeDraft={setOnboardingDraft}
+                onBackToWelcome={() => setView('welcome')}
+                onComplete={() => {
+                  setAuthMode('signup');
+                  setAuthModalOpen(true);
+                }}
+              />
+            )}
+
+            {view === 'home' && workspace && (
+              <HomeView
+                course={activeCourse}
+                lessons={activeCourseLessons}
+                lessonProgress={workspace.lessonProgress}
+                dailyLessonsGoal={workspace.profile.daily_lessons_goal}
+                completedTodayCount={completedTodayCount}
+                onStartLesson={(lesson) => {
+                  playTapSound();
+                  setActiveLessonModal(lesson);
+                }}
+                onShowToast={showToast}
+              />
+            )}
+
+            {view === 'tutorials' && workspace && (
+              <TutorialsView
+                tutorials={workspace.tutorials}
+                tutorialProgress={workspace.tutorialProgress}
+                onOpenVideo={(t) => setActiveVideoModal(t)}
+              />
+            )}
+
+            {view === 'liga' && workspace && userId && (
+              <LigaView
+                entries={workspace.leaderboard}
+                currentUserId={userId}
+                onRefresh={handleRefreshLeaderboard}
+              />
+            )}
+
+            {view === 'profil' && workspace && (
+              <ProfilView
+                profile={workspace.profile}
+                dailyActivity={workspace.dailyActivity}
+                onOpenSettings={(focusGoal) => {
+                  setSettingsFocusGoal(Boolean(focusGoal));
+                  setView('settings');
+                }}
+                onToggleReminder={() =>
+                  handleUpdateProfile(
+                    { daily_reminder: !workspace.profile.daily_reminder },
+                    !workspace.profile.daily_reminder
+                      ? 'Erinnerung aktiviert (18:00 Uhr)'
+                      : 'Erinnerung deaktiviert'
+                  )
+                }
+              />
+            )}
+
+            {view === 'settings' && workspace && (
+              <SettingsView
+                profile={workspace.profile}
+                initialGoalExpanded={settingsFocusGoal}
+                onBack={() => setView('profil')}
+                onUpdateProfile={handleUpdateProfile}
+                onUpdateCurriculum={handleUpdateCurriculum}
+                onExportData={handleExportData}
+                onLogout={handleLogout}
+              />
+            )}
+
+            {/* Floating Bottom Navigation */}
+            {!hideNav && (
+              <BottomNav
+                activeView={view}
+                onSelectTab={(tab) => {
+                  if (tab !== view) playTapSound();
+                  setView(tab);
+                }}
+              />
+            )}
+
+            {/* Modals */}
+            <AuthModal
+              open={authModalOpen}
+              mode={authMode}
+              onboardingDraft={onboardingDraft}
+              onModeChange={setAuthMode}
+              onClose={() => setAuthModalOpen(false)}
+              onSuccess={handleAuthSuccess}
+            />
+
+            <AddCourseModal
+              open={addCourseOpen}
+              onClose={() => setAddCourseOpen(false)}
+              onSubmitCode={handleJoinCourse}
+            />
+
+            {activeLessonModal && (
+              <LessonModal
+                key={activeLessonModal.id}
+                lesson={activeLessonModal}
+                theme={theme}
+                onClose={() => setActiveLessonModal(null)}
+                onCompleteLesson={handleCompleteLesson}
+                onOpenRelatedTutorial={handleOpenRelatedTutorial}
+              />
+            )}
+
+            <VideoPlayerModal
+              tutorial={activeVideoModal}
+              progress={
+                activeVideoModal
+                  ? workspace?.tutorialProgress[activeVideoModal.id]
+                  : undefined
+              }
+              onClose={() => setActiveVideoModal(null)}
+              onSaveProgress={handleSaveTutorialProgress}
+              onStartMatchingLesson={handleStartMatchingLesson}
+              onShowToast={showToast}
+            />
+          </>
+        )}
+
+        {/* Toast Notification */}
+        <div
+          className={`toast-pill pointer-events-none transition-all duration-200 absolute bottom-28 left-6 right-6 z-50 rounded-xl border border-[#3f3f46] bg-[#18181b]/95 backdrop-blur-md px-3.5 py-2.5 text-center text-xs font-medium text-[#fafafa] shadow-xl ${
+            toastMsg ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'
+          }`}
+        >
+          {toastMsg || ''}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default App;

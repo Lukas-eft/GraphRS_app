@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="de" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>shadcn/ui — Buttons, Borders & Radius</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      --radius: 0.625rem; /* shadcn/ui v4 Standard: 10px */
+    }
+
+    body {
+      background-color: #09090b;
+      color: #fafafa;
+      font-family: 'Inter', sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Dezente Scrollbars im shadcn-Stil */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #09090b;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #27272a;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3f3f46;
+    }
+
+    /* Custom Range Slider im shadcn/ui Look */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 9999px;
+      background: #27272a;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #fafafa;
+      border: 2px solid #09090b;
+      box-shadow: 0 0 0 1px #d4d4d8;
+      margin-top: -5px;
+      transition: transform 0.12s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.1);
+    }
+    input[type="range"]::-moz-range-track {
+      height: 6px;
+      border-radius: 9999px;
+      background: #27272a;
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #fafafa;
+      border: 2px solid #09090b;
+      box-shadow: 0 0 0 1px #d4d4d8;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-zinc-700 selection:text-zinc-50">
+
+  <!-- Minimalistischer Sticky Header -->
+  <header class="sticky top-0 z-30 border-b border-[#27272a] bg-[#09090b]/85 backdrop-blur-md">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-2.5">
+        <div class="w-6 h-6 rounded bg-[#fafafa] text-[#09090b] flex items-center justify-center shrink-0">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" class="w-4 h-4">
+            <line x1="208" y1="128" x2="128" y2="208" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="24"></line>
+            <line x1="192" y1="40" x2="40" y2="192" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="24"></line>
+          </svg>
+        </div>
+        <h1 class="text-sm sm:text-base font-semibold tracking-tight text-[#fafafa]">shadcn/ui — Buttons, Borders &amp; Radius</h1>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span class="hidden sm:inline-flex items-center rounded-md border border-[#27272a] bg-[#18181b] px-2.5 py-1 font-mono text-[11px] text-[#a1a1aa]">
+          Zinc Darkmode
+        </span>
+        <button id="copyAllTokensBtn" type="button" class="inline-flex items-center justify-center gap-1.5 rounded-md bg-[#fafafa] hover:bg-[#e4e4e7] text-[#18181b] px-3 py-1.5 text-xs font-medium shadow-sm transition-colors cursor-pointer">
+          <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+          <span>CSS Tokens kopieren</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hauptinhalt -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-8 space-y-12">
+
+    <!-- =================================================================== -->
+    <!-- SEKTION 1: BUTTONS (VARIANTS & SIZES)                               -->
+    <!-- =================================================================== -->
+    <section aria-labelledby="section-buttons" class="space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 border-b border-[#27272a] pb-3">
+        <div>
+          <h2 id="section-buttons" class="text-base font-semibold tracking-tight text-[#fafafa]">1. Buttons — Variants &amp; Sizes</h2>
+          <p class="text-xs text-[#a1a1aa] mt-0.5">Alle 6 offiziellen Button-Varianten und 4 Größen im shadcn/ui Zinc Darkmode (klickbar &amp; live).</p>
+        </div>
+        <span class="font-mono text-[11px] text-[#a1a1aa]">components/ui/button.tsx</span>
+      </div>
+
+      <!-- 6 Button Variants nebeneinander -->
+      <div>
+        <h3 class="font-mono text-xs font-medium text-[#a1a1aa] mb-3 uppercase tracking-wider">Variants (6)</h3>
+        <div id="buttonVariantsGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3.5">
+          <!-- Wird per JS befüllt -->
+        </div>
+      </div>
+
+      <!-- 4 Button Sizes nebeneinander -->
+      <div>
+        <h3 class="font-mono text-xs font-medium text-[#a1a1aa] mb-3 uppercase tracking-wider">Sizes (4)</h3>
+        <div id="buttonSizesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <!-- Wird per JS befüllt -->
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- SEKTION 2: BORDERS & FOCUS RINGS                                    -->
+    <!-- =================================================================== -->
+    <section aria-labelledby="section-borders" class="space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 border-b border-[#27272a] pb-3">
+        <div>
+          <h2 id="section-borders" class="text-base font-semibold tracking-tight text-[#fafafa]">2. Borders &amp; Focus Rings</h2>
+          <p class="text-xs text-[#a1a1aa] mt-0.5">Rahmenlinien, Input-Konturen, transparente Darkmode-Borders und Fokus-Ringe (`--border`, `--input`, `--ring`).</p>
+        </div>
+        <span class="font-mono text-[11px] text-[#a1a1aa]">1px solid / ring-2</span>
+      </div>
+
+      <div id="bordersGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3.5">
+        <!-- Wird per JS befüllt -->
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- SEKTION 3: BORDER RADIUS (--radius SCALE)                           -->
+    <!-- =================================================================== -->
+    <section aria-labelledby="section-radius" class="space-y-5">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[#27272a] pb-4">
+        <div>
+          <h2 id="section-radius" class="text-base font-semibold tracking-tight text-[#fafafa]">3. Border Radius (`--radius` Scale)</h2>
+          <p class="text-xs text-[#a1a1aa] mt-0.5">Dynamische Berechnung aller Rundungsstufen ausgehend vom Basis-Token <code class="font-mono text-[#fafafa]">--radius</code>.</p>
+        </div>
+
+        <!-- Interaktiver --radius Slider & Preset Pills -->
+        <div class="flex flex-wrap items-center gap-3 rounded-xl border border-[#27272a] bg-[#18181b]/60 px-3.5 py-2.5">
+          <div class="flex items-center gap-2">
+            <label for="radiusSlider" class="font-mono text-xs text-[#a1a1aa]">--radius:</label>
+            <span id="radiusCurrentLabel" class="font-mono text-xs font-semibold text-[#fafafa] bg-[#09090b] border border-[#27272a] rounded px-2 py-0.5 min-w-[78px] text-center">0.625rem</span>
+          </div>
+
+          <input
+            id="radiusSlider"
+            type="range"
+            min="0"
+            max="5"
+            step="1"
+            value="3"
+            aria-label="Basis Border Radius auswählen"
+            class="w-32 sm:w-40"
+          >
+
+          <!-- Preset Buttons -->
+          <div id="radiusPresets" class="flex flex-wrap items-center gap-1">
+            <!-- Wird per JS befüllt -->
+          </div>
+        </div>
+      </div>
+
+      <div id="radiusGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3.5">
+        <!-- Wird per JS befüllt -->
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Toast Benachrichtigung -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    // =========================================================================
+    // DATENDEFINITIONEN (EXAKTE SHADCN/UI ZINC DARKMODE TOKENS)
+    // =========================================================================
+
+    const BUTTON_VARIANTS = [
+      {
+        id: 'default',
+        name: 'default',
+        label: 'Primary Button',
+        tailwind: 'bg-[#fafafa] text-[#18181b] hover:bg-[#fafafa]/90',
+        css: 'background-color: #fafafa; color: #18181b;',
+        buttonClasses: 'bg-[#fafafa] text-[#18181b] hover:bg-[#fafafa]/90 shadow-xs'
+      },
+      {
+        id: 'secondary',
+        name: 'secondary',
+        label: 'Secondary',
+        tailwind: 'bg-[#27272a] text-[#fafafa] hover:bg-[#27272a]/80',
+        css: 'background-color: #27272a; color: #fafafa;',
+        buttonClasses: 'bg-[#27272a] text-[#fafafa] hover:bg-[#27272a]/80 shadow-xs'
+      },
+      {
+        id: 'destructive',
+        name: 'destructive',
+        label: 'Destructive',
+        tailwind: 'bg-[#dc2626] text-[#fafafa] hover:bg-[#dc2626]/90',
+        css: 'background-color: #dc2626; color: #fafafa;',
+        buttonClasses: 'bg-[#dc2626] text-[#fafafa] hover:bg-[#dc2626]/90 shadow-xs'
+      },
+      {
+        id: 'outline',
+        name: 'outline',
+        label: 'Outline',
+        tailwind: 'border border-[#27272a] bg-[#09090b] text-[#fafafa] hover:bg-[#27272a]',
+        css: 'border: 1px solid #27272a; background-color: #09090b; color: #fafafa;',
+        buttonClasses: 'border border-[#27272a] bg-[#09090b] text-[#fafafa] hover:bg-[#27272a] shadow-xs'
+      },
+      {
+        id: 'ghost',
+        name: 'ghost',
+        label: 'Ghost',
+        tailwind: 'bg-transparent text-[#fafafa] hover:bg-[#27272a]',
+        css: 'background-color: transparent; color: #fafafa;',
+        buttonClasses: 'bg-transparent text-[#fafafa] hover:bg-[#27272a]'
+      },
+      {
+        id: 'link',
+        name: 'link',
+        label: 'Link Button',
+        tailwind: 'bg-transparent text-[#fafafa] underline-offset-4 hover:underline',
+        css: 'background-color: transparent; color: #fafafa; text-underline-offset: 4px;',
+        buttonClasses: 'bg-transparent text-[#fafafa] underline-offset-4 hover:underline'
+      }
+    ];
+
+    const BUTTON_SIZES = [
+      {
+        id: 'sm',
+        name: 'size="sm"',
+        dimensions: '32px × auto',
+        tailwind: 'h-8 rounded-md px-3 text-xs',
+        css: 'height: 2rem; padding: 0 0.75rem; font-size: 0.75rem;',
+        sizeClasses: 'h-8 px-3 text-xs',
+        isIcon: false,
+        text: 'Small'
+      },
+      {
+        id: 'default',
+        name: 'size="default"',
+        dimensions: '36px × auto',
+        tailwind: 'h-9 px-4 py-2 text-sm',
+        css: 'height: 2.25rem; padding: 0.5rem 1rem; font-size: 0.875rem;',
+        sizeClasses: 'h-9 px-4 py-2 text-sm',
+        isIcon: false,
+        text: 'Default'
+      },
+      {
+        id: 'lg',
+        name: 'size="lg"',
+        dimensions: '40px × auto',
+        tailwind: 'h-10 rounded-md px-8 text-sm',
+        css: 'height: 2.5rem; padding: 0 2rem; font-size: 0.875rem;',
+        sizeClasses: 'h-10 px-8 text-sm',
+        isIcon: false,
+        text: 'Large'
+      },
+      {
+        id: 'icon',
+        name: 'size="icon"',
+        dimensions: '36px × 36px',
+        tailwind: 'h-9 w-9',
+        css: 'height: 2.25rem; width: 2.25rem;',
+        sizeClasses: 'h-9 w-9 p-0',
+        isIcon: true,
+        text: ''
+      }
+    ];
+
+    const BORDER_TOKENS = [
+      {
+        id: 'border',
+        name: '--border',
+        badge: 'border-border',
+        value: '1px solid #27272a',
+        tailwind: 'border border-[#27272a]',
+        previewType: 'box',
+        previewClasses: 'w-full h-14 rounded-md bg-[#18181b] border border-[#27272a] flex items-center justify-center text-xs font-mono text-[#a1a1aa]',
+        previewText: 'Card / Divider'
+      },
+      {
+        id: 'input',
+        name: '--input',
+        badge: 'border-input',
+        value: '1px solid #27272a',
+        tailwind: 'border border-[#27272a] bg-[#09090b]',
+        previewType: 'input',
+        previewClasses: 'w-full h-9 rounded-md border border-[#27272a] bg-[#09090b] px-3 flex items-center justify-between text-xs text-[#a1a1aa]',
+        previewText: 'email@example.com'
+      },
+      {
+        id: 'border-alpha',
+        name: 'Border Alpha (v4)',
+        badge: 'border-white/10',
+        value: '1px solid rgba(255, 255, 255, 0.1)',
+        tailwind: 'border border-white/10',
+        previewType: 'box',
+        previewClasses: 'w-full h-14 rounded-md bg-[#18181b] border border-white/10 flex items-center justify-center text-xs font-mono text-[#a1a1aa]',
+        previewText: 'rgba(255,255,255,0.1)'
+      },
+      {
+        id: 'dashed',
+        name: 'Dashed',
+        badge: 'border-dashed',
+        value: '1px dashed #27272a',
+        tailwind: 'border border-dashed border-[#27272a]',
+        previewType: 'box',
+        previewClasses: 'w-full h-14 rounded-md bg-[#09090b] border border-dashed border-[#27272a] flex items-center justify-center text-xs font-mono text-[#a1a1aa]',
+        previewText: 'Dropzone / Empty'
+      },
+      {
+        id: 'ring',
+        name: '--ring (Focus)',
+        badge: 'ring-ring',
+        value: '2px solid #d4d4d8 (offset 2px)',
+        tailwind: 'ring-2 ring-[#d4d4d8] ring-offset-2 ring-offset-[#09090b]',
+        previewType: 'box',
+        previewClasses: 'w-full h-10 rounded-md bg-[#18181b] border border-[#27272a] ring-2 ring-[#d4d4d8] ring-offset-2 ring-offset-[#09090b] flex items-center justify-center text-xs font-mono text-[#fafafa]',
+        previewText: ':focus-visible'
+      },
+      {
+        id: 'destructive-ring',
+        name: 'Destructive Ring',
+        badge: 'ring-destructive',
+        value: '2px solid #dc2626',
+        tailwind: 'border border-[#dc2626] ring-2 ring-[#dc2626]/40',
+        previewType: 'box',
+        previewClasses: 'w-full h-10 rounded-md bg-[#09090b] border border-[#dc2626] ring-2 ring-[#dc2626]/40 flex items-center justify-center text-xs font-mono text-[#fca5a5]',
+        previewText: 'aria-invalid="true"'
+      }
+    ];
+
+    const RADIUS_PRESETS = [
+      { rem: 0, label: '0rem' },
+      { rem: 0.3, label: '0.3rem' },
+      { rem: 0.5, label: '0.5rem' },
+      { rem: 0.625, label: '0.625rem' },
+      { rem: 0.75, label: '0.75rem' },
+      { rem: 1.0, label: '1.0rem' }
+    ];
+
+    const RADIUS_TOKENS = [
+      {
+        id: 'sm',
+        name: 'rounded-sm',
+        formula: 'calc(var(--radius) - 4px)',
+        offsetPx: -4,
+        isFull: false
+      },
+      {
+        id: 'md',
+        name: 'rounded-md',
+        formula: 'calc(var(--radius) - 2px)',
+        offsetPx: -2,
+        isFull: false
+      },
+      {
+        id: 'lg',
+        name: 'rounded-lg',
+        formula: 'var(--radius)',
+        offsetPx: 0,
+        isFull: false
+      },
+      {
+        id: 'xl',
+        name: 'rounded-xl',
+        formula: 'calc(var(--radius) + 4px)',
+        offsetPx: 4,
+        isFull: false
+      },
+      {
+        id: 'full',
+        name: 'rounded-full',
+        formula: '9999px',
+        offsetPx: 9999,
+        isFull: true
+      }
+    ];
+
+    let currentRadiusIndex = 3; // Standard: 0.625rem (10px)
+
+    // =========================================================================
+    // HILFSFUNKTIONEN (COPY & TOAST)
+    // =========================================================================
+
+    function copyToClipboard(text, label) {
+      const textArea = document.createElement('textarea');
+      textArea.value = text;
+      textArea.style.position = 'fixed';
+      textArea.style.left = '-9999px';
+      document.body.appendChild(textArea);
+      textArea.select();
+      try {
+        document.execCommand('copy');
+        showToast(label ? `Kopiert! (${label})` : 'Kopiert!');
+      } catch (err) {
+        showToast('Kopieren fehlgeschlagen');
+      }
+      document.body.removeChild(textArea);
+    }
+
+    function showToast(message) {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      toast.className = 'pointer-events-auto flex items-center gap-2 rounded-lg border border-[#27272a] bg-[#18181b] text-[#fafafa] px-3.5 py-2 text-xs font-mono shadow-xl transition-all duration-200 transform translate-y-2 opacity-0';
+      toast.innerHTML = `
+        <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#22c55e" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+        <span>${message}</span>
+      `;
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('translate-y-2', 'opacity-0');
+        setTimeout(() => toast.remove(), 200);
+      }, 2200);
+    }
+
+    function getComputedRadiusPx(token, baseRem) {
+      if (token.isFull) return 9999;
+      const basePx = baseRem * 16;
+      return Math.max(0, Math.round((basePx + token.offsetPx) * 100) / 100);
+    }
+
+    function formatRemFromPx(px) {
+      if (px >= 9999) return '9999px';
+      const rem = Math.round((px / 16) * 10000) / 10000;
+      return `${rem}rem`;
+    }
+
+    // =========================================================================
+    // RENDERING: SEKTION 1 — BUTTONS
+    // =========================================================================
+
+    function renderButtonVariants() {
+      const grid = document.getElementById('buttonVariantsGrid');
+      const baseRem = RADIUS_PRESETS[currentRadiusIndex].rem;
+      const mdPx = Math.max(0, baseRem * 16 - 2);
+
+      grid.innerHTML = '';
+      BUTTON_VARIANTS.forEach(variant => {
+        const card = document.createElement('div');
+        card.className = 'rounded-xl border border-[#27272a] bg-[#18181b]/40 hover:border-[#3f3f46] transition-colors flex flex-col justify-between overflow-hidden';
+
+        card.innerHTML = `
+          <!-- Live Button Stage -->
+          <div class="h-28 bg-[#09090b] border-b border-[#27272a] flex items-center justify-center p-4">
+            <button
+              type="button"
+              style="border-radius: ${mdPx}px;"
+              class="demo-md-radius inline-flex items-center justify-center whitespace-nowrap text-sm font-medium transition-all h-9 px-4 py-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4d4d8] focus-visible:ring-offset-2 focus-visible:ring-offset-[#09090b] active:scale-[0.98] ${variant.buttonClasses}"
+            >
+              ${variant.label}
+            </button>
+          </div>
+
+          <!-- Token Info & Copy -->
+          <div class="p-3 bg-[#18181b]/30 flex flex-col gap-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-mono text-xs font-semibold text-[#fafafa]">${variant.name}</span>
+              <span class="rounded border border-[#27272a] bg-[#09090b] px-1.5 py-0.5 font-mono text-[10px] text-[#a1a1aa]">variant</span>
+            </div>
+
+            <div class="rounded-md border border-[#27272a] bg-[#09090b] px-2.5 py-1.5 font-mono text-[11px] text-[#a1a1aa] truncate" title="${variant.tailwind}">
+              ${variant.tailwind}
+            </div>
+
+            <div class="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                data-copy="${variant.tailwind.replace(/"/g, '&quot;')}"
+                data-label="Tailwind (${variant.name})"
+                class="copy-trigger inline-flex items-center justify-center gap-1 rounded-md border border-[#27272a] bg-[#09090b] hover:bg-[#27272a] text-[#fafafa] px-2 py-1.5 text-[11px] font-medium transition-colors cursor-pointer"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                <span>Tailwind</span>
+              </button>
+              <button
+                type="button"
+                data-copy="${variant.css.replace(/"/g, '&quot;')}"
+                data-label="CSS (${variant.name})"
+                class="copy-trigger inline-flex items-center justify-center gap-1 rounded-md border border-[#27272a] bg-[#09090b] hover:bg-[#27272a] text-[#a1a1aa] hover:text-[#fafafa] px-2 py-1.5 text-[11px] font-medium transition-colors cursor-pointer"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+                <span>CSS</span>
+              </button>
+            </div>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function renderButtonSizes() {
+      const grid = document.getElementById('buttonSizesGrid');
+      const baseRem = RADIUS_PRESETS[currentRadiusIndex].rem;
+      const mdPx = Math.max(0, baseRem * 16 - 2);
+
+      grid.innerHTML = '';
+      BUTTON_SIZES.forEach(size => {
+        const card = document.createElement('div');
+        card.className = 'rounded-xl border border-[#27272a] bg-[#18181b]/40 hover:border-[#3f3f46] transition-colors flex flex-col justify-between overflow-hidden';
+
+        const buttonInner = size.isIcon
+          ? `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>`
+          : size.text;
+
+        card.innerHTML = `
+          <!-- Live Size Stage -->
+          <div class="h-24 bg-[#09090b] border-b border-[#27272a] flex items-center justify-center p-4">
+            <button
+              type="button"
+              aria-label="${size.name}"
+              style="border-radius: ${mdPx}px;"
+              class="demo-md-radius inline-flex items-center justify-center whitespace-nowrap font-medium transition-all bg-[#fafafa] text-[#18181b] hover:bg-[#fafafa]/90 shadow-xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4d4d8] focus-visible:ring-offset-2 focus-visible:ring-offset-[#09090b] active:scale-[0.98] ${size.sizeClasses}"
+            >
+              ${buttonInner}
+            </button>
+          </div>
+
+          <!-- Size Metadata & Copy -->
+          <div class="p-3 bg-[#18181b]/30 flex flex-col gap-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-mono text-xs font-semibold text-[#fafafa]">${size.name}</span>
+              <span class="rounded border border-[#27272a] bg-[#09090b] px-1.5 py-0.5 font-mono text-[10px] text-[#a1a1aa]">${size.dimensions}</span>
+            </div>
+
+            <div class="flex items-center gap-1.5">
+              <code class="flex-1 rounded-md border border-[#27272a] bg-[#09090b] px-2.5 py-1.5 font-mono text-[11px] text-[#a1a1aa] truncate" title="${size.tailwind}">
+                ${size.tailwind}
+              </code>
+              <button
+                type="button"
+                data-copy="${size.tailwind.replace(/"/g, '&quot;')}"
+                data-label="${size.name}"
+                title="Kopieren"
+                class="copy-trigger shrink-0 inline-flex items-center justify-center gap-1 rounded-md border border-[#27272a] bg-[#09090b] hover:bg-[#27272a] text-[#fafafa] px-2.5 py-1.5 text-[11px] font-medium transition-colors cursor-pointer"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                <span>Kopieren</span>
+              </button>
+            </div>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    // =========================================================================
+    // RENDERING: SEKTION 2 — BORDERS & RINGS
+    // =========================================================================
+
+    function renderBorders() {
+      const grid = document.getElementById('bordersGrid');
+      grid.innerHTML = '';
+
+      BORDER_TOKENS.forEach(item => {
+        const card = document.createElement('div');
+        card.className = 'rounded-xl border border-[#27272a] bg-[#18181b]/40 hover:border-[#3f3f46] transition-colors flex flex-col justify-between overflow-hidden';
+
+        const previewHtml = item.previewType === 'input'
+          ? `<div class="${item.previewClasses}">
+               <span>${item.previewText}</span>
+               <span class="font-mono text-[10px] text-[#71717a]">Input</span>
+             </div>`
+          : `<div class="${item.previewClasses}">${item.previewText}</div>`;
+
+        card.innerHTML = `
+          <!-- Visual Border / Ring Stage -->
+          <div class="h-28 bg-[#09090b] border-b border-[#27272a] flex items-center justify-center p-4">
+            ${previewHtml}
+          </div>
+
+          <!-- Token Info & Copy -->
+          <div class="p-3 bg-[#18181b]/30 flex flex-col gap-2.5">
+            <div class="flex items-center justify-between gap-1.5">
+              <span class="font-mono text-xs font-semibold text-[#fafafa] truncate" title="${item.name}">${item.name}</span>
+              <span class="shrink-0 rounded border border-[#27272a] bg-[#09090b] px-1.5 py-0.5 font-mono text-[10px] text-[#a1a1aa]">${item.badge}</span>
+            </div>
+
+            <div class="rounded-md border border-[#27272a] bg-[#09090b] px-2.5 py-1.5 font-mono text-[11px] text-[#a1a1aa] truncate" title="${item.value}">
+              ${item.value}
+            </div>
+
+            <div class="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                data-copy="${item.tailwind.replace(/"/g, '&quot;')}"
+                data-label="Tailwind (${item.name})"
+                class="copy-trigger inline-flex items-center justify-center gap-1 rounded-md border border-[#27272a] bg-[#09090b] hover:bg-[#27272a] text-[#fafafa] px-2 py-1.5 text-[11px] font-medium transition-colors cursor-pointer"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                <span>Tailwind</span>
+              </button>
+              <button
+                type="button"
+                data-copy="${item.value.replace(/"/g, '&quot;')}"
+                data-label="CSS (${item.name})"
+                class="copy-trigger inline-flex items-center justify-center gap-1 rounded-md border border-[#27272a] bg-[#09090b] hover:bg-[#27272a] text-[#a1a1aa] hover:text-[#fafafa] px-2 py-1.5 text-[11px] font-medium transition-colors cursor-pointer"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+                <span>Wert</span>
+              </button>
+            </div>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    // =========================================================================
+    // RENDERING: SEKTION 3 — BORDER RADIUS (--radius SCALE)
+    // =========================================================================
+
+    function renderRadiusPresets() {
+      const container = document.getElementById('radiusPresets');
+      container.innerHTML = '';
+
+      RADIUS_PRESETS.forEach((preset, idx) => {
+        const isActive = idx === currentRadiusIndex;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = preset.label;
+        btn.className = isActive
+          ? 'rounded-md bg-[#fafafa] text-[#18181b] px-2 py-1 font-mono text-[11px] font-semibold transition-colors cursor-pointer'
+          : 'rounded-md border border-[#27272a] bg-[#09090b] hover:bg-[#27272a] text-[#a1a1aa] hover:text-[#fafafa] px-2 py-1 font-mono text-[11px] transition-colors cursor-pointer';
+
+        btn.addEventListener('click', () => {
+          currentRadiusIndex = idx;
+          document.getElementById('radiusSlider').value = idx;
+          updateRadiusDisplay();
+        });
+
+        container.appendChild(btn);
+      });
+    }
+
+    function renderRadiusCards() {
+      const grid = document.getElementById('radiusGrid');
+      const baseRem = RADIUS_PRESETS[currentRadiusIndex].rem;
+
+      grid.innerHTML = '';
+      RADIUS_TOKENS.forEach(token => {
+        const computedPx = getComputedRadiusPx(token, baseRem);
+        const computedRem = formatRemFromPx(computedPx);
+        const cssSnippet = `border-radius: ${token.isFull ? '9999px' : `${computedPx}px`}; /* ${token.formula} */`;
+
+        const card = document.createElement('div');
+        card.className = 'rounded-xl border border-[#27272a] bg-[#18181b]/40 hover:border-[#3f3f46] transition-colors flex flex-col justify-between overflow-hidden';
+
+        // Visual Corner & Box Preview
+        const visualBox = token.isFull
+          ? `<div style="border-radius: 9999px;" class="w-16 h-16 border-2 border-[#fafafa] bg-[#18181b] flex items-center justify-center font-mono text-[10px] text-[#fafafa] shadow-sm">
+               9999px
+             </div>`
+          : `<div class="relative w-24 h-16 flex items-center justify-center">
+               <!-- Live gerundete Box -->
+               <div style="border-radius: ${computedPx}px;" class="w-full h-full border-2 border-[#fafafa] bg-[#18181b] flex items-center justify-center font-mono text-xs font-medium text-[#fafafa] transition-all duration-150">
+                 ${computedPx}px
+               </div>
+             </div>`;
+
+        card.innerHTML = `
+          <!-- Visual Radius Stage -->
+          <div class="h-28 bg-[#09090b] border-b border-[#27272a] flex items-center justify-center p-4">
+            ${visualBox}
+          </div>
+
+          <!-- Token Metadata & Copy -->
+          <div class="p-3 bg-[#18181b]/30 flex flex-col gap-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-mono text-xs font-semibold text-[#fafafa]">${token.name}</span>
+              <span class="rounded border border-[#27272a] bg-[#09090b] px-1.5 py-0.5 font-mono text-[10px] text-[#fafafa]">
+                ${computedPx}px · ${computedRem}
+              </span>
+            </div>
+
+            <div class="rounded-md border border-[#27272a] bg-[#09090b] px-2.5 py-1.5 font-mono text-[11px] text-[#a1a1aa] truncate" title="${token.formula}">
+              ${token.formula}
+            </div>
+
+            <button
+              type="button"
+              data-copy="${cssSnippet.replace(/"/g, '&quot;')}"
+              data-label="${token.name} (${computedPx}px)"
+              class="copy-trigger w-full inline-flex items-center justify-center gap-1.5 rounded-md border border-[#27272a] bg-[#09090b] hover:bg-[#27272a] text-[#fafafa] px-2.5 py-1.5 text-[11px] font-medium transition-colors cursor-pointer"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+              <span>CSS kopieren</span>
+            </button>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function updateRadiusDisplay() {
+      const preset = RADIUS_PRESETS[currentRadiusIndex];
+      document.documentElement.style.setProperty('--radius', preset.label);
+      document.getElementById('radiusCurrentLabel').textContent = preset.label;
+
+      // Demo-Buttons in Sektion 1 ebenfalls live mit aktualisieren (rounded-md = --radius - 2px)
+      const mdPx = Math.max(0, preset.rem * 16 - 2);
+      document.querySelectorAll('.demo-md-radius').forEach(btn => {
+        btn.style.borderRadius = `${mdPx}px`;
+      });
+
+      renderRadiusPresets();
+      renderRadiusCards();
+      bindCopyTriggers();
+    }
+
+    function bindCopyTriggers() {
+      document.querySelectorAll('.copy-trigger').forEach(btn => {
+        btn.onclick = () => {
+          const text = btn.getAttribute('data-copy');
+          const label = btn.getAttribute('data-label');
+          copyToClipboard(text, label);
+        };
+      });
+    }
+
+    // Slider Listener
+    document.getElementById('radiusSlider').addEventListener('input', (e) => {
+      currentRadiusIndex = parseInt(e.target.value, 10);
+      updateRadiusDisplay();
+    });
+
+    // Komplettes CSS-Snippet im Header kopieren
+    document.getElementById('copyAllTokensBtn').addEventListener('click', () => {
+      const preset = RADIUS_PRESETS[currentRadiusIndex];
+      const cssSnippet = `:root {
+  --radius: ${preset.label};
+}
+
+.dark {
+  --border: #27272a;
+  --input: #27272a;
+  --ring: #d4d4d8;
+}`;
+      copyToClipboard(cssSnippet, 'CSS Tokens');
+    });
+
+    // Initiales Rendern
+    renderButtonVariants();
+    renderButtonSizes();
+    renderBorders();
+    updateRadiusDisplay();
+  </script>
+</body>
+</html>

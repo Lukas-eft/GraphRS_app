@@ -1,0 +1,393 @@
+import React, { useMemo } from 'react';
+import type { DailyActivity, Profile } from '../types/database';
+
+interface ProfilViewProps {
+  profile: Profile;
+  dailyActivity: DailyActivity[];
+  onOpenSettings: (focusGoal?: boolean) => void;
+  onToggleReminder: () => void;
+}
+
+const DAY_NAMES_SHORT = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+const DAY_NAMES_FULL = [
+  'Sonntag',
+  'Montag',
+  'Dienstag',
+  'Mittwoch',
+  'Donnerstag',
+  'Freitag',
+  'Samstag',
+];
+
+function formatJoinedDate(iso: string): string {
+  try {
+    const d = new Date(iso);
+    const months = ['Jan.', 'Feb.', 'Mär.', 'Apr.', 'Mai', 'Jun.', 'Jul.', 'Aug.', 'Sep.', 'Okt.', 'Nov.', 'Dez.'];
+    return `Seit ${months[d.getMonth()]} ${d.getFullYear()}`;
+  } catch {
+    return 'Seit 2026';
+  }
+}
+
+function formatLearningHours(totalMinutes: number): string {
+  if (totalMinutes < 60) {
+    return `${totalMinutes} Min.`;
+  }
+  const hrs = (totalMinutes / 60).toFixed(1).replace('.', ',');
+  return `${hrs} Std.`;
+}
+
+function MiniSparkline({ mins, idx }: { mins: number; idx: number }) {
+  const xs = [2, 22, 42, 62, 82, 102];
+  if (mins <= 0) {
+    return (
+      <svg viewBox="0 0 106 24" className="w-[106px] h-[22px] mt-1.5 overflow-visible">
+        <line x1="2" y1="18" x2="104" y2="18" stroke="#52525b" strokeWidth="1.3" strokeDasharray="3 3" />
+        <circle cx="102" cy="18" r="2" fill="#71717a" />
+      </svg>
+    );
+  }
+
+  const peak = Math.max(4, 20 - Math.min(17, Math.round(mins / 2.5)));
+  const pts = [20, 17, 14, 15, Math.min(18, peak + 4), peak];
+  const poly = pts.map((y, i) => `${xs[i]},${y}`).join(' ');
+  const area = `M ${xs[0]},24 ${pts.map((y, i) => `L ${xs[i]},${y}`).join(' ')} L ${xs[xs.length - 1]},24 Z`;
+
+  return (
+    <svg viewBox="0 0 106 24" className="w-[106px] h-[22px] mt-1.5 overflow-visible">
+      <defs>
+        <linearGradient id={`sparkGrad-${idx}`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#fafafa" stopOpacity="0.22" />
+          <stop offset="100%" stopColor="#fafafa" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path d={area} fill={`url(#sparkGrad-${idx})`} />
+      <polyline
+        points={poly}
+        fill="none"
+        stroke="#fafafa"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx={xs[xs.length - 1]} cy={pts[pts.length - 1]} r="2.3" fill="#fafafa" />
+    </svg>
+  );
+}
+
+export const ProfilView: React.FC<ProfilViewProps> = ({
+  profile,
+  dailyActivity,
+  onOpenSettings,
+  onToggleReminder,
+}) => {
+  const weekBars = useMemo(() => {
+    const map = new Map<string, DailyActivity>();
+    dailyActivity.forEach((a) => map.set(a.activity_date, a));
+
+    const days = [];
+    const today = new Date();
+    for (let offset = 6; offset >= 0; offset--) {
+      const d = new Date(today);
+      d.setDate(today.getDate() - offset);
+      const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+        d.getDate()
+      ).padStart(2, '0')}`;
+      const act = map.get(iso);
+      const mins = act?.minutes_learned ?? 0;
+      const lessons = act?.lessons_completed ?? 0;
+      const xp = act?.xp_earned ?? 0;
+      days.push({
+        iso,
+        day: DAY_NAMES_SHORT[d.getDay()],
+        full: DAY_NAMES_FULL[d.getDay()],
+        mins,
+        lessons,
+        xp,
+        isToday: offset === 0,
+      });
+    }
+    const maxMins = Math.max(20, ...days.map((d) => d.mins));
+    return days.map((d) => ({
+      ...d,
+      pct: d.mins === 0 ? 18 : Math.max(28, Math.round((d.mins / maxMins) * 95)),
+    }));
+  }, [dailyActivity]);
+
+  const activeDaysCount = weekBars.filter((d) => d.mins > 0).length;
+
+  return (
+    <div className="flex-1 overflow-y-auto no-scrollbar px-5 pt-4 pb-32 space-y-5">
+      {/* Header */}
+      <div className="pt-1 flex items-end justify-between gap-3">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
+            Dein Lernprofil
+          </p>
+          <h1 className="text-[28px] font-bold tracking-tight text-[#fafafa] leading-tight mt-1">
+            Profil
+          </h1>
+        </div>
+        <button
+          type="button"
+          onClick={() => onOpenSettings(false)}
+          className="w-10 h-10 rounded-xl border border-[#27272a] bg-[#141416] hover:bg-[#18181b] flex items-center justify-center text-[#a1a1aa] hover:text-[#fafafa] transition-colors cursor-pointer"
+          title="Einstellungen"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.9"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+        </button>
+      </div>
+
+      {/* User Identity Card */}
+      <div className="rounded-[22px] border border-[#27272a] bg-[#141416] p-4 flex items-center gap-3.5">
+        <div className="w-14 h-14 rounded-full border border-[#3f3f46] bg-[#1e1e22] flex items-center justify-center shrink-0">
+          <span className="text-[17px] font-bold tracking-tight text-[#fafafa]">
+            {profile.avatar_initials}
+          </span>
+        </div>
+        <div className="flex-1 min-w-0">
+          <h2 className="text-[17px] font-bold tracking-tight text-[#fafafa] truncate">
+            {profile.full_name || 'Lernender'}
+          </h2>
+          <p className="text-[12px] text-[#a1a1aa] mt-0.5 truncate">
+            @{profile.username} · {profile.school_type} ({profile.branch}) · {profile.grade_level}
+          </p>
+          <p className="text-[11px] text-[#71717a] mt-0.5">{formatJoinedDate(profile.created_at)}</p>
+        </div>
+      </div>
+
+      {/* Stats Section Header */}
+      <div className="pt-0.5">
+        <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
+          Übersicht
+        </span>
+      </div>
+
+      {/* 1x2 Stats Grid (Lernserie & Lernzeit) */}
+      <div className="grid grid-cols-2 gap-3">
+        <div className="rounded-2xl border border-[#27272a] bg-[#141416] p-3.5 space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
+              Lernserie
+            </span>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.9"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="text-[#fafafa]"
+            >
+              <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
+            </svg>
+          </div>
+          <div>
+            <p className="text-[20px] font-bold tracking-tight text-[#fafafa]">
+              {profile.streak_days} {profile.streak_days === 1 ? 'Tag' : 'Tage'}
+            </p>
+            <p className="text-[11px] text-[#71717a] mt-0.5">
+              Rekord: {profile.best_streak_days} {profile.best_streak_days === 1 ? 'Tag' : 'Tage'}
+            </p>
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-[#27272a] bg-[#141416] p-3.5 space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
+              Lernzeit
+            </span>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.9"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="text-[#fafafa]"
+            >
+              <circle cx="12" cy="12" r="10" />
+              <polyline points="12 6 12 12 16 14" />
+            </svg>
+          </div>
+          <div>
+            <p className="text-[20px] font-bold tracking-tight text-[#fafafa]">
+              {formatLearningHours(profile.total_minutes_week)}
+            </p>
+            <p className="text-[11px] text-[#71717a] mt-0.5">Diese Woche</p>
+          </div>
+        </div>
+      </div>
+
+      {/* Weekly Activity Card */}
+      <div className="rounded-[22px] border border-[#27272a] bg-[#141416] p-4 space-y-2">
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
+            Wochenaktivität
+          </p>
+          <p className="text-[15px] font-bold text-[#fafafa] mt-0.5">
+            {activeDaysCount} von 7 Tagen aktiv
+          </p>
+        </div>
+
+        <div className="grid grid-cols-7 gap-2 items-end h-[132px] pt-[74px]">
+          {weekBars.map((d, idx) => {
+            const alignClass =
+              idx === 0 ? 'left-0' : idx === weekBars.length - 1 ? 'right-0' : 'left-1/2 -translate-x-1/2';
+            const barClass = d.isToday
+              ? 'bg-[#fafafa]'
+              : d.mins > 20
+              ? 'bg-[#52525b]'
+              : d.mins > 0
+              ? 'bg-[#3f3f46]'
+              : 'bg-[#27272a]';
+
+            return (
+              <div
+                key={d.iso}
+                tabIndex={0}
+                className="group relative flex flex-col items-center gap-1.5 h-full justify-end cursor-pointer outline-none"
+              >
+                <div
+                  className={`pointer-events-none opacity-0 group-hover:opacity-100 group-focus:opacity-100 translate-y-1 group-hover:translate-y-0 group-focus:translate-y-0 transition-all duration-150 absolute -top-[70px] ${alignClass} z-30 whitespace-nowrap rounded-xl border border-[#3f3f46] bg-[#18181b] px-3 py-2 shadow-xl text-left`}
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="font-sans text-[11px] font-semibold text-[#fafafa] tracking-tight">
+                      {d.full}
+                    </p>
+                    <span className="font-sans text-[10.5px] font-semibold text-[#e4e4e7]">
+                      {d.mins} Min.
+                    </span>
+                  </div>
+                  <p className="font-sans text-[10px] text-[#a1a1aa] mt-0.5">
+                    {d.mins === 0
+                      ? 'Ruhetag'
+                      : `${d.lessons} ${d.lessons === 1 ? 'Lektion' : 'Lektionen'} · ${d.xp} XP`}
+                  </p>
+                  <MiniSparkline mins={d.mins} idx={idx} />
+                </div>
+
+                <div
+                  className={`w-full max-w-[20px] rounded-md ${barClass} group-hover:bg-[#fafafa] group-focus:bg-[#fafafa] group-hover:scale-x-110 transition-all duration-150`}
+                  style={{ height: `${d.pct}%` }}
+                />
+                <span
+                  className={`text-[10px] transition-colors ${
+                    d.isToday
+                      ? 'font-semibold text-[#fafafa]'
+                      : 'font-medium text-[#71717a] group-hover:text-[#fafafa]'
+                  }`}
+                >
+                  {d.day}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Lernziel & Einstellungen */}
+      <div className="pt-0.5">
+        <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
+          Lernziel &amp; Einstellungen
+        </span>
+      </div>
+
+      <div className="rounded-2xl border border-[#27272a] bg-[#141416] divide-y divide-[#27272a] overflow-hidden">
+        <button
+          type="button"
+          onClick={() => onOpenSettings(true)}
+          className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-[#18181b] transition-colors cursor-pointer"
+        >
+          <div className="text-left">
+            <p className="text-[13.5px] font-medium text-[#fafafa]">Tagesziel</p>
+            <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">Tägliche Lektionen festlegen</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-[12px] font-semibold text-[#e4e4e7]">
+              {profile.daily_lessons_goal} / Tag
+            </span>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="#71717a"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="m9 18 6-6-6-6" />
+            </svg>
+          </div>
+        </button>
+
+        <div className="px-4 py-3.5 flex items-center justify-between">
+          <div>
+            <p className="text-[13.5px] font-medium text-[#fafafa]">Lern-Erinnerung</p>
+            <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">Täglich um 18:00 Uhr</p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={profile.daily_reminder}
+            onClick={onToggleReminder}
+            className={`relative w-10 h-6 rounded-full transition-colors cursor-pointer shrink-0 ${
+              profile.daily_reminder ? 'bg-[#fafafa]' : 'bg-[#27272a]'
+            }`}
+          >
+            <span
+              className={`absolute top-0.5 w-5 h-5 rounded-full transition-all ${
+                profile.daily_reminder ? 'right-0.5 bg-[#09090b]' : 'left-0.5 bg-[#a1a1aa]'
+              }`}
+            />
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => onOpenSettings(false)}
+          className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-[#18181b] transition-colors cursor-pointer"
+        >
+          <div className="text-left">
+            <p className="text-[13.5px] font-medium text-[#fafafa]">Konto &amp; Datenschutz</p>
+            <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">E-Mail, Passwort &amp; Daten</p>
+          </div>
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="15"
+            height="15"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="#71717a"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="m9 18 6-6-6-6" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  );
+};

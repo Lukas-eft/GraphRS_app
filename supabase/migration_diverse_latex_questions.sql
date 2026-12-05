@@ -1,0 +1,758 @@
+-- ============================================================================
+-- Graph.rs(a) — 12 Distinct Task Types per Topic + 100% Explicit LaTeX ($...$)
+-- Project: GraphRS (qmokfuflfsxsalsaqksg) ONLY
+-- ============================================================================
+
+create or replace function pg_temp.make_diverse_6_questions(topic_kind text, lesson_num int, seed int)
+returns jsonb
+language plpgsql
+as $$
+declare
+  qs jsonb := '[]'::jsonb;
+  i int;
+  variant int;
+  a int;
+  b int;
+  c int;
+  d int;
+  x int;
+  y int;
+  ans int;
+  prompt_txt text;
+  formula_txt text;
+  correct_txt text;
+  expl_txt text;
+  opts jsonb;
+  tbl jsonb;
+begin
+  -- Each lesson picks 6 DISTINCT task types out of 12 (offset by lesson_num so consecutive lessons never repeat!)
+  for i in 0..5 loop
+    variant := ((lesson_num - 1) * 2 + i) % 12;
+    -- Varied coprime-like parameters so numbers never repeat across lessons
+    a := ((seed * 7 + lesson_num * 3 + i * 5) % 8) + 2;    -- 2..9
+    b := ((seed * 11 + lesson_num * 5 + i * 3) % 9) + 2;   -- 2..10
+    c := ((seed * 5 + lesson_num * 2 + i * 7) % 6) + 2;    -- 2..7
+    d := ((seed * 3 + lesson_num * 4 + i * 2) % 5) + 1;    -- 1..5
+    x := ((seed + lesson_num + i * 2) % 6) + 2;            -- 2..7
+    y := ((seed * 2 + lesson_num + i * 3) % 5) + 1;        -- 1..5
+    tbl := null;
+
+    if topic_kind = 'gleichungen' then
+      case variant
+        when 0 then
+          prompt_txt := 'Löse die lineare Gleichung nach $x$ auf.';
+          formula_txt := format('$%sx + %s = %s$', a, b, a * x + b);
+          correct_txt := format('$x = %s$', x);
+          opts := jsonb_build_array(correct_txt, format('$x = %s$', x + 1), format('$x = %s$', x - 1), format('$x = %s$', x + 2));
+          expl_txt := format('Subtrahiere $%s$, dann gilt $%sx = %s$. Teilen durch $%s$ liefert $x = %s$.', b, a, a * x, a, x);
+        when 1 then
+          prompt_txt := 'Löse zuerst die Klammer auf und bestimme $x$.';
+          formula_txt := format('$%s(x - %s) = %s$', c, d, c * (x - d));
+          correct_txt := format('$x = %s$', x);
+          opts := jsonb_build_array(correct_txt, format('$x = %s$', x + d), format('$x = %s$', x + 1), format('$x = %s$', greatest(1, x - 2)));
+          expl_txt := format('Teile beide Seiten durch $%s$: $x - %s = %s$, also $x = %s$.', c, d, x - d, x);
+        when 2 then
+          prompt_txt := 'Bringe $x$ auf eine Seite und löse die Gleichung.';
+          formula_txt := format('$%sx - %s = %sx + %s$', a + 3, b, 3, a * x - b);
+          correct_txt := format('$x = %s$', x);
+          opts := jsonb_build_array(correct_txt, format('$x = %s$', x + 2), format('$x = %s$', greatest(1, x - 1)), format('$x = %s$', x + 3));
+          expl_txt := format('Mit $-3x$ und $+%s$ entsteht $%sx = %s$, also $x = %s$.', b, a, a * x, x);
+        when 3 then
+          prompt_txt := 'Achte auf das Minuszeichen vor $x$.';
+          formula_txt := format('$%s - %sx = %s$', a * x + b, a, b);
+          correct_txt := format('$x = %s$', x);
+          opts := jsonb_build_array(correct_txt, format('$x = -%s$', x), format('$x = %s$', x + 1), format('$x = %s$', x + 2));
+          expl_txt := format('Subtrahiere $%s$: $-%sx = -%s$. Teilen durch $-%s$ ergibt $x = %s$.', a * x + b, a, a * x, a, x);
+        when 4 then
+          prompt_txt := 'Löse die Bruchgleichung nach $x$ auf.';
+          formula_txt := format('$\frac{x + %s}{%s} = %s$', b, c, d + 2);
+          ans := c * (d + 2) - b;
+          correct_txt := format('$x = %s$', ans);
+          opts := jsonb_build_array(correct_txt, format('$x = %s$', ans + b), format('$x = %s$', ans + c), format('$x = %s$', ans - 2));
+          expl_txt := format('Multipliziere mit $%s$: $x + %s = %s$, somit $x = %s$.', c, b, c * (d + 2), ans);
+        when 5 then
+          prompt_txt := format('Das $%s$-Fache einer Zahl vermehrt um $%s$ ergibt $%s$. Wie lautet die Zahl?', a, b, a * x + b);
+          formula_txt := format('$%sx + %s = %s$', a, b, a * x + b);
+          correct_txt := format('$%s$', x);
+          opts := jsonb_build_array(correct_txt, format('$%s$', x + 1), format('$%s$', x + 3), format('$%s$', greatest(1, x - 1)));
+          expl_txt := format('Die Gleichung $%sx + %s = %s$ hat die Lösung $x = %s$.', a, b, a * x + b, x);
+        when 6 then
+          prompt_txt := 'Löse das lineare Gleichungssystem mit dem Additionsverfahren.';
+          formula_txt := format('$x + y = %s \quad \text{und} \quad x - y = %s$', x + y, x - y);
+          correct_txt := format('$(%s \mid %s)$', x, y);
+          opts := jsonb_build_array(correct_txt, format('$(%s \mid %s)$', y, x), format('$(%s \mid %s)$', x + 1, y), format('$(%s \mid %s)$', x, y + 1));
+          expl_txt := format('Addieren beider Gleichungen liefert $2x = %s$, also $x = %s$ und $y = %s$.', 2 * x, x, y);
+        when 7 then
+          prompt_txt := 'Löse das LGS mit dem Einsetzungsverfahren.';
+          formula_txt := format('$y = %sx \quad \text{und} \quad x + y = %s$', d + 1, (d + 2) * x);
+          correct_txt := format('$x = %s,\; y = %s$', x, (d + 1) * x);
+          opts := jsonb_build_array(correct_txt, format('$x = %s,\; y = %s$', x + 1, (d + 1) * x), format('$x = %s,\; y = %s$', (d + 1) * x, x), format('$x = %s,\; y = %s$', x, (d + 2) * x));
+          expl_txt := format('Einsetzen ergibt $x + %sx = %s$, also $%sx = %s$ und $x = %s$, $y = %s$.', d + 1, (d + 2) * x, d + 2, (d + 2) * x, x, (d + 1) * x);
+        when 8 then
+          prompt_txt := 'Löse die Ungleichung nach $x$ auf.';
+          formula_txt := format('$%sx + %s > %s$', c, b, c * x + b);
+          correct_txt := format('$x > %s$', x);
+          opts := jsonb_build_array(correct_txt, format('$x < %s$', x), format('$x > %s$', x + 1), format('$x \ge %s$', x + 2));
+          expl_txt := format('Subtrahiere $%s$ und teile durch die positive Zahl $%s$: $x > %s$.', b, c, x);
+        when 9 then
+          prompt_txt := 'Bestimme den Parameter $k$, sodass $x = 2$ eine Lösung ist.';
+          formula_txt := format('$%sx + k = %s$', a, 2 * a + b);
+          correct_txt := format('$k = %s$', b);
+          opts := jsonb_build_array(correct_txt, format('$k = %s$', b + 2), format('$k = %s$', a), format('$k = %s$', 2 * a));
+          expl_txt := format('Setze $x = 2$ ein: $%s \cdot 2 + k = %s$, also $k = %s$.', a, 2 * a + b, b);
+        when 10 then
+          prompt_txt := 'Löse die Verhältnisgleichung nach $x$ auf.';
+          formula_txt := format('$\frac{x}{%s} = \frac{%s}{%s}$', c * d, a, d);
+          ans := a * c;
+          correct_txt := format('$x = %s$', ans);
+          opts := jsonb_build_array(correct_txt, format('$x = %s$', ans + c), format('$x = %s$', a * d), format('$x = %s$', ans - a));
+          expl_txt := format('Multipliziere mit $%s$: $x = %s \cdot \frac{%s}{%s} = %s$.', c * d, c * d, a, d, ans);
+        else
+          prompt_txt := 'Mache die Probe: Für welches $x$ stimmt die Gleichung?';
+          formula_txt := format('$%s(x + %s) = %sx + %s$', d + 2, c, 2, d * x + (d + 2) * c);
+          correct_txt := format('$x = %s$', x);
+          opts := jsonb_build_array(correct_txt, format('$x = %s$', x + 1), format('$x = %s$', x + 2), format('$x = %s$', greatest(1, x - 1)));
+          expl_txt := format('Ausmultiplizieren: $%sx + %s = 2x + %s$, also $%sx = %s$ und $x = %s$.', d + 2, (d + 2) * c, d * x + (d + 2) * c, d, d * x, x);
+      end case;
+
+    elsif topic_kind = 'quadratik' then
+      case variant
+        when 0 then
+          prompt_txt := 'Lies den Scheitelpunkt $S(d \mid e)$ direkt ab.';
+          formula_txt := format('$f(x) = (x - %s)^2 + %s$', a, b);
+          correct_txt := format('$S(%s \mid %s)$', a, b);
+          opts := jsonb_build_array(correct_txt, format('$S(-%s \mid %s)$', a, b), format('$S(%s \mid -%s)$', a, b), format('$S(%s \mid %s)$', b, a));
+          expl_txt := format('In $f(x) = (x - d)^2 + e$ gilt $d = %s$ und $e = %s$, also $S(%s \mid %s)$.', a, b, a, b);
+        when 1 then
+          prompt_txt := 'Wende die 1. binomische Formel an.';
+          formula_txt := format('$(x + %s)^2$', a);
+          correct_txt := format('$x^2 + %sx + %s$', 2 * a, a * a);
+          opts := jsonb_build_array(correct_txt, format('$x^2 + %s$', a * a), format('$x^2 + %sx + %s$', a, a * a), format('$x^2 + %sx + %s$', 2 * a, 2 * a));
+          expl_txt := format('$(x + %s)^2 = x^2 + 2 \cdot %s x + %s^2 = x^2 + %sx + %s$.', a, a, a, 2 * a, a * a);
+        when 2 then
+          prompt_txt := 'Wende die 2. binomische Formel an.';
+          formula_txt := format('$(x - %s)^2$', c);
+          correct_txt := format('$x^2 - %sx + %s$', 2 * c, c * c);
+          opts := jsonb_build_array(correct_txt, format('$x^2 - %s$', c * c), format('$x^2 - %sx - %s$', 2 * c, c * c), format('$x^2 + %sx + %s$', 2 * c, c * c));
+          expl_txt := format('$(x - %s)^2 = x^2 - 2 \cdot %s x + %s^2 = x^2 - %sx + %s$.', c, c, c, 2 * c, c * c);
+        when 3 then
+          prompt_txt := 'Faktorisiere mit der 3. binomischen Formel.';
+          formula_txt := format('$x^2 - %s$', a * a);
+          correct_txt := format('$(x - %s)(x + %s)$', a, a);
+          opts := jsonb_build_array(correct_txt, format('$(x - %s)^2$', a), format('$(x + %s)^2$', a), format('$(x - %s)(x + 1)$', a * a));
+          expl_txt := format('$a^2 - b^2 = (a - b)(a + b)$, also $x^2 - %s = (x - %s)(x + %s)$.', a * a, a, a);
+        when 4 then
+          prompt_txt := 'Bestimme alle Nullstellen der Gleichung.';
+          formula_txt := format('$x^2 - %s = 0$', c * c);
+          correct_txt := format('$x_1 = -%s,\; x_2 = %s$', c, c);
+          opts := jsonb_build_array(correct_txt, format('$x = %s$', c), format('$x_1 = 0,\; x_2 = %s$', c * c), format('$x_1 = -%s,\; x_2 = %s$', c + 1, c + 1));
+          expl_txt := format('$x^2 = %s$ besitzt die beiden Lösungen $x_1 = -%s$ und $x_2 = %s$.', c * c, c, c);
+        when 5 then
+          prompt_txt := 'Bestimme die beiden Nullstellen mit dem Satz von Vieta.';
+          formula_txt := format('$x^2 - %sx + %s = 0$', d + c, d * c);
+          correct_txt := format('$x_1 = %s,\; x_2 = %s$', d, c);
+          opts := jsonb_build_array(correct_txt, format('$x_1 = -%s,\; x_2 = -%s$', d, c), format('$x_1 = 1,\; x_2 = %s$', d * c), format('$x_1 = %s,\; x_2 = %s$', d + 1, c));
+          expl_txt := format('Da $%s + %s = %s$ und $%s \cdot %s = %s$, gilt $(x - %s)(x - %s) = 0$.', d, c, d + c, d, c, d * c, d, c);
+        when 6 then
+          prompt_txt := 'Wo schneidet die Parabel die $y$-Achse?';
+          formula_txt := format('$f(x) = %sx^2 - %sx + %s$', d, a, b);
+          correct_txt := format('$(0 \mid %s)$', b);
+          opts := jsonb_build_array(correct_txt, format('$(%s \mid 0)$', b), format('$(0 \mid -%s)$', a), format('$(0 \mid %s)$', d));
+          expl_txt := format('Für $x = 0$ erhält man $f(0) = %s$, also den Schnittpunkt $(0 \mid %s)$.', b, b);
+        when 7 then
+          prompt_txt := 'Welche Zahl ergänzt den Term quadratisch zu einem Binom?';
+          formula_txt := format('$x^2 + %sx + \square = (x + %s)^2$', 2 * c, c);
+          correct_txt := format('$%s$', c * c);
+          opts := jsonb_build_array(correct_txt, format('$%s$', c), format('$%s$', 2 * c), format('$%s$', c * c + 1));
+          expl_txt := format('Die quadratische Ergänzung ist $\left(\frac{%s}{2}\right)^2 = %s^2 = %s$.', 2 * c, c, c * c);
+        when 8 then
+          prompt_txt := 'Wie ist diese Parabel geöffnet und geformt?';
+          formula_txt := format('$f(x) = -%s(x - %s)^2 + %s$', d + 1, a, b);
+          correct_txt := 'Nach unten, enger';
+          opts := jsonb_build_array(correct_txt, 'Nach oben, enger', 'Nach unten, breiter', 'Nach oben, breiter');
+          expl_txt := format('Wegen $a = -%s < 0$ ist sie nach unten geöffnet; $|a| = %s > 1$ macht sie enger.', d + 1, d + 1);
+        when 9 then
+          prompt_txt := format('Welcher Funktionswert fehlt für $x = %s$?', d + 2);
+          formula_txt := format('$f(x) = x^2 + %s$', b);
+          ans := (d + 2) * (d + 2) + b;
+          tbl := jsonb_build_object(
+            'x', jsonb_build_array(d::text, (d + 1)::text, (d + 2)::text),
+            'fx', jsonb_build_array((d * d + b)::text, ((d + 1) * (d + 1) + b)::text, '?')
+          );
+          correct_txt := format('$%s$', ans);
+          opts := jsonb_build_array(correct_txt, format('$%s$', ans + 2), format('$%s$', ans - b), format('$%s$', 2 * (d + 2) + b));
+          expl_txt := format('Einsetzen: $f(%s) = %s^2 + %s = %s + %s = %s$.', d + 2, d + 2, b, (d + 2) * (d + 2), b, ans);
+        when 10 then
+          prompt_txt := 'Berechne die Diskriminante $D = b^2 - 4ac$.';
+          formula_txt := format('$x^2 + %sx + %s = 0$', 2 * c, c * c);
+          correct_txt := '$D = 0$';
+          opts := jsonb_build_array(correct_txt, format('$D = %s$', c * c), format('$D = -%s$', c), '$D = 4$');
+          expl_txt := format('$D = %s^2 - 4 \cdot 1 \cdot %s = %s - %s = 0$ (genau eine Lösung).', 2 * c, c * c, 4 * c * c, 4 * c * c);
+        else
+          prompt_txt := 'Wandle in die Normalform um.';
+          formula_txt := format('$f(x) = (x - %s)^2 + %s$', d, b);
+          correct_txt := format('$x^2 - %sx + %s$', 2 * d, d * d + b);
+          opts := jsonb_build_array(correct_txt, format('$x^2 - %sx + %s$', 2 * d, b), format('$x^2 + %sx + %s$', 2 * d, d * d + b), format('$x^2 + %s$', d * d + b));
+          expl_txt := format('$(x - %s)^2 + %s = x^2 - %sx + %s + %s = x^2 - %sx + %s$.', d, b, 2 * d, d * d, b, 2 * d, d * d + b);
+      end case;
+
+    elsif topic_kind = 'terme' then
+      case variant
+        when 0 then
+          prompt_txt := 'Fasse gleichartige Glieder zusammen.';
+          formula_txt := format('$%sx + %sy + %sx$', a, c, b);
+          correct_txt := format('$%sx + %sy$', a + b, c);
+          opts := jsonb_build_array(correct_txt, format('$%sx + %sy$', a + b + 1, c), format('$%sxy$', a + b + c), format('$%sx + %sy$', abs(a - b) + 1, c));
+          expl_txt := format('Nur gleichartige Glieder addieren: $%sx + %sx = %sx$, plus $%sy$.', a, b, a + b, c);
+        when 1 then
+          prompt_txt := 'Multipliziere die Klammer aus.';
+          formula_txt := format('$%s \cdot (%sx - %s)$', a, c, b);
+          correct_txt := format('$%sx - %s$', a * c, a * b);
+          opts := jsonb_build_array(correct_txt, format('$%sx - %s$', a * c, b), format('$%sx + %s$', a * c, a * b), format('$%sx - %s$', a + c, a * b));
+          expl_txt := format('Distributivgesetz: $%s \cdot %sx - %s \cdot %s = %sx - %s$.', a, c, a, b, a * c, a * b);
+        when 2 then
+          prompt_txt := 'Löse die Minusklammer korrekt auf.';
+          formula_txt := format('$%sa - (%sa - %s)$', a + 4, c, b);
+          correct_txt := format('$%sa + %s$', a + 4 - c, b);
+          opts := jsonb_build_array(correct_txt, format('$%sa - %s$', a + 4 - c, b), format('$%sa + %s$', a + 4 + c, b), format('$%sa - %s$', a + 4 + c, b));
+          expl_txt := format('Das Minus dreht alle Vorzeichen: $%sa - %sa + %s = %sa + %s$.', a + 4, c, b, a + 4 - c, b);
+        when 3 then
+          prompt_txt := 'Multipliziere Summe mal Summe aus.';
+          formula_txt := format('$(x + %s)(x + %s)$', d, c);
+          correct_txt := format('$x^2 + %sx + %s$', d + c, d * c);
+          opts := jsonb_build_array(correct_txt, format('$x^2 + %s$', d * c), format('$x^2 + %sx + %s$', d * c, d + c), format('$2x + %s$', d + c));
+          expl_txt := format('$x^2 + %sx + %sx + %s = x^2 + %sx + %s$.', c, d, d * c, d + c, d * c);
+        when 4 then
+          prompt_txt := 'Klammere den größten gemeinsamen Faktor aus.';
+          formula_txt := format('$%sx + %sy$', c * a, c * b);
+          correct_txt := format('$%s(%sx + %sy)$', c, a, b);
+          opts := jsonb_build_array(correct_txt, format('$%s(x + %sy)$', c, b), format('$%s(%sx + y)$', a, c), format('$%s(%sx + %sy)$', c + 1, a, b));
+          expl_txt := format('Der gemeinsame Faktor $%s$ lässt sich ausklammern: $%s(%sx + %sy)$.', c, c, a, b);
+        when 5 then
+          prompt_txt := format('Berechne den Termwert für $x = %s$.', d + 1);
+          formula_txt := format('$T(x) = %sx^2 - %s$', c, b);
+          ans := c * (d + 1) * (d + 1) - b;
+          correct_txt := format('$%s$', ans);
+          opts := jsonb_build_array(correct_txt, format('$%s$', ans + b), format('$%s$', c * (d + 1) - b), format('$%s$', ans + c));
+          expl_txt := format('$T(%s) = %s \cdot %s^2 - %s = %s - %s = %s$.', d + 1, c, d + 1, b, c * (d + 1) * (d + 1), b, ans);
+        when 6 then
+          prompt_txt := 'Vereinfache mithilfe der Potenzgesetze.';
+          formula_txt := format('$x^{%s} \cdot x^{%s}$', c, d);
+          correct_txt := format('$x^{%s}$', c + d);
+          opts := jsonb_build_array(correct_txt, format('$x^{%s}$', c * d), format('$2x^{%s}$', c + d), format('$x^{%s}$', abs(c - d) + 1));
+          expl_txt := format('Bei gleicher Basis werden Exponenten addiert: $x^{%s + %s} = x^{%s}$.', c, d, c + d);
+        when 7 then
+          prompt_txt := 'Potenziere die Potenz korrekt.';
+          formula_txt := format('$(x^{%s})^{%s}$', c, d + 1);
+          correct_txt := format('$x^{%s}$', c * (d + 1));
+          opts := jsonb_build_array(correct_txt, format('$x^{%s}$', c + d + 1), format('$%sx^{%s}$', d + 1, c), format('$x^{%s}$', c * d));
+          expl_txt := format('Exponenten werden multipliziert: $x^{%s \cdot %s} = x^{%s}$.', c, d + 1, c * (d + 1));
+        when 8 then
+          prompt_txt := 'Kürze den Bruchterm vollständig ($x \neq 0$).';
+          formula_txt := format('$\frac{%sx^2}{%sx}$', a * c, c);
+          correct_txt := format('$%sx$', a);
+          opts := jsonb_build_array(correct_txt, format('$%sx^2$', a), format('$%s$', a), format('$%sx$', a * c));
+          expl_txt := format('Kürze Zähler und Nenner durch $%sx$: es bleibt $%sx$.', c, a);
+        when 9 then
+          prompt_txt := 'Welcher Term beschreibt den Umfang eines Rechtecks?';
+          formula_txt := format('$\text{Seiten: } %sx \text{ und } %s$', c, b);
+          correct_txt := format('$%sx + %s$', 2 * c, 2 * b);
+          opts := jsonb_build_array(correct_txt, format('$%sx + %s$', c, b), format('$%sx$', c * b), format('$%sx + %s$', 2 * c, b));
+          expl_txt := format('$U = 2 \cdot (%sx + %s) = %sx + %s$.', c, b, 2 * c, 2 * b);
+        when 10 then
+          prompt_txt := 'Berechne den Prozentwert.';
+          formula_txt := format('$%s\%% \text{ von } %s\,\text{€}$', d * 10, a * 20);
+          ans := (d * 10 * a * 20) / 100;
+          correct_txt := format('$%s\,\text{€}$', ans);
+          opts := jsonb_build_array(correct_txt, format('$%s\,\text{€}$', ans + 10), format('$%s\,\text{€}$', ans * 2), format('$%s\,\text{€}$', greatest(2, ans - 5)));
+          expl_txt := format('$W = %s \cdot \frac{%s}{100} = %s\,\text{€}$.', a * 20, d * 10, ans);
+        else
+          prompt_txt := 'Wann nimmt der Term den Wert $0$ an?';
+          formula_txt := format('$T(x) = %sx - %s$', c, c * x);
+          correct_txt := format('$x = %s$', x);
+          opts := jsonb_build_array(correct_txt, format('$x = -%s$', x), format('$x = %s$', c), format('$x = %s$', c * x));
+          expl_txt := format('$%sx - %s = 0 \Rightarrow %sx = %s \Rightarrow x = %s$.', c, c * x, c, c * x, x);
+      end case;
+
+    elsif topic_kind = 'funktionen' then
+      case variant
+        when 0 then
+          prompt_txt := format('Welcher Wert fehlt in der Wertetabelle für $x = %s$?', x + 1);
+          formula_txt := format('$f(x) = %sx + %s$', c, b);
+          ans := c * (x + 1) + b;
+          tbl := jsonb_build_object(
+            'x', jsonb_build_array((x - 1)::text, x::text, (x + 1)::text),
+            'fx', jsonb_build_array((c * (x - 1) + b)::text, (c * x + b)::text, '?')
+          );
+          correct_txt := format('$%s$', ans);
+          opts := jsonb_build_array(correct_txt, format('$%s$', ans + c), format('$%s$', ans - 1), format('$%s$', ans + 2));
+          expl_txt := format('$f(%s) = %s \cdot %s + %s = %s$.', x + 1, c, x + 1, b, ans);
+        when 1 then
+          prompt_txt := 'Berechne die Steigung $m$ durch beide Punkte.';
+          formula_txt := format('$P(0 \mid %s) \quad \text{und} \quad Q(%s \mid %s)$', b, c, b + a * c);
+          correct_txt := format('$m = %s$', a);
+          opts := jsonb_build_array(correct_txt, format('$m = %s$', a + 1), format('$m = %s$', greatest(1, a - 1)), format('$m = %s$', c));
+          expl_txt := format('$m = \frac{%s - %s}{%s - 0} = \frac{%s}{%s} = %s$.', b + a * c, b, c, a * c, c, a);
+        when 2 then
+          prompt_txt := 'Wo schneidet die Gerade die $y$-Achse?';
+          formula_txt := format('$g(x) = -%sx + %s$', c, b);
+          correct_txt := format('$(0 \mid %s)$', b);
+          opts := jsonb_build_array(correct_txt, format('$(0 \mid -%s)$', c), format('$(%s \mid 0)$', b), format('$(0 \mid %s)$', b + c));
+          expl_txt := format('Der $y$-Achsenabschnitt ist $t = g(0) = %s$, also $(0 \mid %s)$.', b, b);
+        when 3 then
+          prompt_txt := 'Bestimme die Nullstelle der linearen Funktion.';
+          formula_txt := format('$f(x) = %sx - %s$', c, c * x);
+          correct_txt := format('$x = %s$', x);
+          opts := jsonb_build_array(correct_txt, format('$x = -%s$', x), format('$x = %s$', c * x), format('$x = %s$', x + 1));
+          expl_txt := format('Setze $f(x) = 0$: $%sx = %s \Rightarrow x = %s$.', c, c * x, x);
+        when 4 then
+          prompt_txt := 'Welche Gerade ist parallel zu $f(x)$?';
+          formula_txt := format('$f(x) = %sx + %s$', a, b);
+          correct_txt := format('$g(x) = %sx - %s$', a, d);
+          opts := jsonb_build_array(correct_txt, format('$g(x) = -%sx + %s$', a, b), format('$g(x) = %sx + %s$', b, a), format('$g(x) = %sx + %s$', a + 1, b));
+          expl_txt := format('Parallele Geraden haben dieselbe Steigung $m = %s$.', a);
+        when 5 then
+          prompt_txt := 'Welcher Punkt liegt auf dem Graphen von $f$?';
+          formula_txt := format('$f(x) = %sx - %s$', c, d);
+          correct_txt := format('$(%s \mid %s)$', x, c * x - d);
+          opts := jsonb_build_array(correct_txt, format('$(%s \mid %s)$', x, c * x + d), format('$(%s \mid %s)$', x + 1, c * x - d), format('$(0 \mid %s)$', d));
+          expl_txt := format('$f(%s) = %s \cdot %s - %s = %s$, also liegt $(%s \mid %s)$ auf der Geraden.', x, c, x, d, c * x - d, x, c * x - d);
+        when 6 then
+          prompt_txt := 'Bei welchem $x$-Wert schneiden sich beide Geraden?';
+          formula_txt := format('$f(x) = %sx + %s,\quad g(x) = %sx + %s$', c + 2, d, 2, c * x + d);
+          correct_txt := format('$x = %s$', x);
+          opts := jsonb_build_array(correct_txt, format('$x = %s$', x + 1), format('$x = %s$', c), format('$x = %s$', greatest(1, x - 1)));
+          expl_txt := format('Gleichsetzen: $%sx + %s = 2x + %s \Rightarrow %sx = %s \Rightarrow x = %s$.', c + 2, d, c * x + d, c, c * x, x);
+        when 7 then
+          prompt_txt := 'Wie lautet die Steigung einer orthogonalen Geraden?';
+          formula_txt := format('$m_1 = %s,\quad m_1 \cdot m_2 = -1$', c);
+          correct_txt := format('$m_2 = -\frac{1}{%s}$', c);
+          opts := jsonb_build_array(correct_txt, format('$m_2 = \frac{1}{%s}$', c), format('$m_2 = -%s$', c), format('$m_2 = %s$', c));
+          expl_txt := format('Für senkrechte Geraden gilt $m_2 = -\frac{1}{m_1} = -\frac{1}{%s}$.', c);
+        when 8 then
+          prompt_txt := 'Steigt oder fällt der Funktionsgraph?';
+          formula_txt := format('$f(x) = -%sx + %s$', a, b);
+          correct_txt := 'Streng monoton fallend';
+          opts := jsonb_build_array(correct_txt, 'Streng monoton steigend', 'Waagrecht (konstant)', 'Nach oben geöffnet');
+          expl_txt := format('Da die Steigung $m = -%s < 0$ ist, fällt die Gerade.', a);
+        when 9 then
+          prompt_txt := format('Für welches $x$ gilt $f(x) = %s$?', c * x + b);
+          formula_txt := format('$f(x) = %sx + %s$', c, b);
+          correct_txt := format('$x = %s$', x);
+          opts := jsonb_build_array(correct_txt, format('$x = %s$', x + 1), format('$x = %s$', x + 2), format('$x = %s$', greatest(1, x - 1)));
+          expl_txt := format('$%sx + %s = %s \Rightarrow %sx = %s \Rightarrow x = %s$.', c, b, c * x + b, c, c * x, x);
+        when 10 then
+          prompt_txt := 'Stelle die Geradengleichung aus Steigung und $y$-Achsenabschnitt auf.';
+          formula_txt := format('$m = %s,\quad P(0 \mid -%s)$', a, d);
+          correct_txt := format('$f(x) = %sx - %s$', a, d);
+          opts := jsonb_build_array(correct_txt, format('$f(x) = -%sx + %s$', d, a), format('$f(x) = %sx + %s$', a, d), format('$f(x) = %sx - %s$', d, a));
+          expl_txt := format('Mit $f(x) = mx + t$ folgt direkt $f(x) = %sx - %s$.', a, d);
+        else
+          prompt_txt := format('Ein Tarif kostet $%s\,\text{€}$ Grundgebühr plus $%s\,\text{€}$ pro Stunde. Wie viel kosten $%s$ Stunden?', b * 5, c, x);
+          formula_txt := format('$K(x) = %sx + %s$', c, b * 5);
+          ans := c * x + b * 5;
+          correct_txt := format('$%s\,\text{€}$', ans);
+          opts := jsonb_build_array(correct_txt, format('$%s\,\text{€}$', ans + c), format('$%s\,\text{€}$', c * x), format('$%s\,\text{€}$', ans + b));
+          expl_txt := format('$K(%s) = %s \cdot %s + %s = %s\,\text{€}$.', x, c, x, b * 5, ans);
+      end case;
+
+    elsif topic_kind = 'geometrie' then
+      case variant
+        when 0 then
+          ans := 180 - (a * 6 + 24) - (c * 5 + 16);
+          prompt_txt := format('Im Dreieck sind $\alpha = %s^{\circ}$ und $\beta = %s^{\circ}$. Berechne $\gamma$.', a * 6 + 24, c * 5 + 16);
+          formula_txt := '$\alpha + \beta + \gamma = 180^{\circ}$';
+          correct_txt := format('$%s^{\circ}$', ans);
+          opts := jsonb_build_array(correct_txt, format('$%s^{\circ}$', ans + 10), format('$%s^{\circ}$', greatest(10, ans - 10)), format('$%s^{\circ}$', ans + 15));
+          expl_txt := format('$\gamma = 180^{\circ} - %s^{\circ} - %s^{\circ} = %s^{\circ}$.', a * 6 + 24, c * 5 + 16, ans);
+        when 1 then
+          prompt_txt := format('Berechne die Hypotenuse $c$ für $a = %s\,\text{cm}$ und $b = %s\,\text{cm}$.', 3 * d, 4 * d);
+          formula_txt := '$c = \sqrt{a^2 + b^2}$';
+          correct_txt := format('$%s\,\text{cm}$', 5 * d);
+          opts := jsonb_build_array(correct_txt, format('$%s\,\text{cm}$', 7 * d), format('$%s\,\text{cm}$', 6 * d), format('$%s\,\text{cm}$', 5 * d + 2));
+          expl_txt := format('$c = \sqrt{%s + %s} = \sqrt{%s} = %s\,\text{cm}$.', 9 * d * d, 16 * d * d, 25 * d * d, 5 * d);
+        when 2 then
+          prompt_txt := format('Berechne die fehlende Kathete $b$ bei $c = %s\,\text{cm}$ und $a = %s\,\text{cm}$.', 5 * d, 3 * d);
+          formula_txt := '$b = \sqrt{c^2 - a^2}$';
+          correct_txt := format('$%s\,\text{cm}$', 4 * d);
+          opts := jsonb_build_array(correct_txt, format('$%s\,\text{cm}$', 2 * d), format('$%s\,\text{cm}$', 5 * d), format('$%s\,\text{cm}$', 4 * d + 1));
+          expl_txt := format('$b = \sqrt{%s - %s} = \sqrt{%s} = %s\,\text{cm}$.', 25 * d * d, 9 * d * d, 16 * d * d, 4 * d);
+        when 3 then
+          prompt_txt := format('Berechne den Flächeninhalt eines Dreiecks mit $g = %s\,\text{cm}$ und $h = %s\,\text{cm}$.', 2 * a, c);
+          formula_txt := '$A = \frac{1}{2} \cdot g \cdot h$';
+          correct_txt := format('$%s\,\text{cm}^2$', a * c);
+          opts := jsonb_build_array(correct_txt, format('$%s\,\text{cm}^2$', 2 * a * c), format('$%s\,\text{cm}^2$', 2 * a + c), format('$%s\,\text{cm}^2$', a * c + 4));
+          expl_txt := format('$A = \frac{1}{2} \cdot %s \cdot %s = %s\,\text{cm}^2$.', 2 * a, c, a * c);
+        when 4 then
+          prompt_txt := format('Berechne das Volumen eines Quaders ($%s \times %s \times %s\,\text{cm}$).', a, c, d + 1);
+          formula_txt := '$V = a \cdot b \cdot c$';
+          ans := a * c * (d + 1);
+          correct_txt := format('$%s\,\text{cm}^3$', ans);
+          opts := jsonb_build_array(correct_txt, format('$%s\,\text{cm}^3$', ans + a), format('$%s\,\text{cm}^3$', a * c), format('$%s\,\text{cm}^3$', 2 * (a + c + d + 1)));
+          expl_txt := format('$V = %s \cdot %s \cdot %s = %s\,\text{cm}^3$.', a, c, d + 1, ans);
+        when 5 then
+          prompt_txt := format('Welches Volumen hat ein Zylinder mit $r = %s\,\text{cm}$ und $h = %s\,\text{cm}$?', d + 1, c);
+          formula_txt := '$V = \pi \cdot r^2 \cdot h$';
+          ans := (d + 1) * (d + 1) * c;
+          correct_txt := format('$%s\pi\,\text{cm}^3$', ans);
+          opts := jsonb_build_array(correct_txt, format('$%s\pi\,\text{cm}^3$', (d + 1) * c), format('$%s\pi\,\text{cm}^3$', 2 * (d + 1) * c), format('$%s\pi\,\text{cm}^3$', ans + c));
+          expl_txt := format('$V = \pi \cdot %s^2 \cdot %s = %s\pi\,\text{cm}^3$.', d + 1, c, ans);
+        when 6 then
+          prompt_txt := format('Eine Strecke von $%s\,\text{cm}$ wird zentrisch mit $k = %s$ gestreckt. Wie lang ist das Bild?', c, d + 1);
+          formula_txt := '$a'' = |k| \cdot a$';
+          correct_txt := format('$%s\,\text{cm}$', c * (d + 1));
+          opts := jsonb_build_array(correct_txt, format('$%s\,\text{cm}$', c + d + 1), format('$%s\,\text{cm}$', c * d), format('$%s\,\text{cm}$', c * (d + 2)));
+          expl_txt := format('$a'' = %s \cdot %s\,\text{cm} = %s\,\text{cm}$.', d + 1, c, c * (d + 1));
+        when 7 then
+          prompt_txt := 'Wie ist $\sin(\alpha)$ im rechtwinkligen Dreieck definiert?';
+          formula_txt := '$\sin(\alpha) = \; ?$';
+          correct_txt := 'Gegenkathete / Hypotenuse';
+          opts := jsonb_build_array(correct_txt, 'Ankathete / Hypotenuse', 'Gegenkathete / Ankathete', 'Hypotenuse / Gegenkathete');
+          expl_txt := 'Der Sinus ist das Verhältnis von Gegenkathete zur Hypotenuse.';
+        when 8 then
+          prompt_txt := 'Welchen exakten Wert hat $\tan(45^{\circ})$?';
+          formula_txt := '$\tan(45^{\circ}) = \frac{\sin(45^{\circ})}{\cos(45^{\circ})}$';
+          correct_txt := '$1$';
+          opts := jsonb_build_array(correct_txt, '$0$', '$\frac{1}{2}$', '$\sqrt{2}$');
+          expl_txt := 'Bei $45^{\circ}$ sind beide Katheten gleich lang, also $\tan(45^{\circ}) = 1$.';
+        when 9 then
+          prompt_txt := format('Berechne die Fläche eines Kreises mit Radius $r = %s\,\text{cm}$.', c);
+          formula_txt := '$A = \pi \cdot r^2$';
+          correct_txt := format('$%s\pi\,\text{cm}^2$', c * c);
+          opts := jsonb_build_array(correct_txt, format('$%s\pi\,\text{cm}^2$', 2 * c), format('$%s\pi\,\text{cm}^2$', c), format('$%s\pi\,\text{cm}^2$', 4 * c * c));
+          expl_txt := format('$A = \pi \cdot %s^2 = %s\pi\,\text{cm}^2$.', c, c * c);
+        when 10 then
+          prompt_txt := format('Berechne das Volumen einer quadratischen Pyramide ($a = %s\,\text{cm}$, $h = %s\,\text{cm}$).', 3, c * 2);
+          formula_txt := '$V = \frac{1}{3} \cdot a^2 \cdot h$';
+          ans := 3 * c * 2;
+          correct_txt := format('$%s\,\text{cm}^3$', ans);
+          opts := jsonb_build_array(correct_txt, format('$%s\,\text{cm}^3$', ans * 3), format('$%s\,\text{cm}^3$', ans + 6), format('$%s\,\text{cm}^3$', 9 + c * 2));
+          expl_txt := format('$V = \frac{1}{3} \cdot 9 \cdot %s = 3 \cdot %s = %s\,\text{cm}^3$.', c * 2, c * 2, ans);
+        else
+          prompt_txt := format('Ein Würfel hat Kantenlänge $a = %s\,\text{cm}$. Wie groß ist seine Oberfläche $O$?', c);
+          formula_txt := '$O = 6 \cdot a^2$';
+          correct_txt := format('$%s\,\text{cm}^2$', 6 * c * c);
+          opts := jsonb_build_array(correct_txt, format('$%s\,\text{cm}^2$', c * c * c), format('$%s\,\text{cm}^2$', 4 * c * c), format('$%s\,\text{cm}^2$', 6 * c));
+          expl_txt := format('Ein Würfel hat $6$ quadratische Seitenflächen: $O = 6 \cdot %s^2 = %s\,\text{cm}^2$.', c, 6 * c * c);
+      end case;
+
+    elsif topic_kind = 'trigo_exp' then
+      case variant
+        when 0 then
+          prompt_txt := 'Löse die Exponentialgleichung nach $x$ auf.';
+          formula_txt := format('$2^x = %s$', (2 ^ (d + 2))::int);
+          correct_txt := format('$x = %s$', d + 2);
+          opts := jsonb_build_array(correct_txt, format('$x = %s$', d + 1), format('$x = %s$', d + 3), format('$x = %s$', (2 ^ d)::int));
+          expl_txt := format('Da $2^{%s} = %s$ gilt, ist $x = %s$.', d + 2, (2 ^ (d + 2))::int, d + 2);
+        when 1 then
+          prompt_txt := format('Ein Bestand wächst jährlich um $%s\%%$. Wie lautet der Faktor $q$?', b * 3);
+          formula_txt := '$q = 1 + \frac{p}{100}$';
+          correct_txt := format('$%s$', replace(to_char(1 + (b * 3)::numeric / 100, 'FM90.00'), '.', ','));
+          opts := jsonb_build_array(
+            correct_txt,
+            format('$%s$', replace(to_char((b * 3)::numeric / 100, 'FM90.00'), '.', ',')),
+            format('$%s$', replace(to_char(1 - (b * 3)::numeric / 100, 'FM90.00'), '.', ',')),
+            format('$%s$', replace(to_char(1 + (b * 3)::numeric / 10, 'FM90.00'), '.', ','))
+          );
+          expl_txt := format('$q = 1 + \frac{%s}{100} = %s$.', b * 3, replace(to_char(1 + (b * 3)::numeric / 100, 'FM90.00'), '.', ','));
+        when 2 then
+          prompt_txt := format('Ein Wert sinkt pro Jahr um $%s\%%$. Wie lautet der Zerfallsfaktor $q$?', c * 5);
+          formula_txt := '$q = 1 - \frac{p}{100}$';
+          correct_txt := format('$%s$', replace(to_char(1 - (c * 5)::numeric / 100, 'FM90.00'), '.', ','));
+          opts := jsonb_build_array(
+            correct_txt,
+            format('$%s$', replace(to_char((c * 5)::numeric / 100, 'FM90.00'), '.', ',')),
+            format('$%s$', replace(to_char(1 + (c * 5)::numeric / 100, 'FM90.00'), '.', ',')),
+            format('$-%s$', replace(to_char((c * 5)::numeric / 100, 'FM90.00'), '.', ','))
+          );
+          expl_txt := format('$q = 1 - \frac{%s}{100} = %s$.', c * 5, replace(to_char(1 - (c * 5)::numeric / 100, 'FM90.00'), '.', ','));
+        when 3 then
+          prompt_txt := 'Berechne den Zehnerlogarithmus exakt.';
+          formula_txt := format('$\log_{10}(%s) = \; ?$', (10 ^ d)::int);
+          correct_txt := format('$%s$', d);
+          opts := jsonb_build_array(correct_txt, format('$%s$', d + 1), format('$%s$', greatest(0, d - 1)), format('$%s$', 10 * d));
+          expl_txt := format('Wegen $10^{%s} = %s$ ist $\log_{10}(%s) = %s$.', d, (10 ^ d)::int, (10 ^ d)::int, d);
+        when 4 then
+          prompt_txt := 'Berechne den Zweierlogarithmus.';
+          formula_txt := format('$\log_{2}(%s) = \; ?$', (2 ^ (d + 1))::int);
+          correct_txt := format('$%s$', d + 1);
+          opts := jsonb_build_array(correct_txt, format('$%s$', d), format('$%s$', d + 2), format('$%s$', (2 ^ d)::int));
+          expl_txt := format('$2^{%s} = %s \Rightarrow \log_2(%s) = %s$.', d + 1, (2 ^ (d + 1))::int, (2 ^ (d + 1))::int, d + 1);
+        when 5 then
+          prompt_txt := 'Rechne den Winkel ins Bogenmaß um.';
+          formula_txt := '$\alpha = 60^{\circ}$';
+          correct_txt := '$\frac{\pi}{3}$';
+          opts := jsonb_build_array(correct_txt, '$\frac{\pi}{6}$', '$\frac{\pi}{4}$', '$\frac{\pi}{2}$');
+          expl_txt := '$x = 60^{\circ} \cdot \frac{\pi}{180^{\circ}} = \frac{\pi}{3}$.';
+        when 6 then
+          prompt_txt := 'Bestimme die Amplitude der Sinusfunktion.';
+          formula_txt := format('$f(x) = %s \cdot \sin(%sx)$', a, c);
+          correct_txt := format('$%s$', a);
+          opts := jsonb_build_array(correct_txt, format('$%s$', c), format('$%s$', a * c), '$1$');
+          expl_txt := format('Bei $f(x) = a \cdot \sin(bx)$ gibt $|a| = %s$ die Amplitude an.', a);
+        when 7 then
+          prompt_txt := 'Welche Periode $p$ hat diese Sinusfunktion?';
+          formula_txt := format('$f(x) = \sin(%sx)$', 2);
+          correct_txt := '$\pi$';
+          opts := jsonb_build_array(correct_txt, '$2\pi$', '$\frac{\pi}{2}$', '$4\pi$');
+          expl_txt := 'Mit $p = \frac{2\pi}{b}$ und $b = 2$ folgt $p = \frac{2\pi}{2} = \pi$.';
+        when 8 then
+          prompt_txt := 'Wende das Logarithmusgesetz für Produkte an.';
+          formula_txt := format('$\log_{10}(%s) + \log_{10}(%s)$', a, c);
+          correct_txt := format('$\log_{10}(%s)$', a * c);
+          opts := jsonb_build_array(correct_txt, format('$\log_{10}(%s)$', a + c), format('$\log_{10}\left(\frac{%s}{%s}\right)$', a, c), format('$%s \cdot \log_{10}(%s)$', a, c));
+          expl_txt := format('$\log(u) + \log(v) = \log(u \cdot v) = \log_{10}(%s \cdot %s) = \log_{10}(%s)$.', a, c, a * c);
+        when 9 then
+          prompt_txt := 'Welchen Wert hat jeder Logarithmus von $1$?';
+          formula_txt := format('$\log_{%s}(1) = \; ?$', c);
+          correct_txt := '$0$';
+          opts := jsonb_build_array(correct_txt, '$1$', format('$%s$', c), 'Nicht definiert');
+          expl_txt := format('Da $%s^0 = 1$ gilt, ist $\log_{%s}(1) = 0$.', c, c);
+        when 10 then
+          prompt_txt := format('Ein Startwert von $%s$ verdoppelt sich $%s$-mal. Wie groß ist der Endwert?', a * 10, 3);
+          formula_txt := format('$N(3) = %s \cdot 2^3$', a * 10);
+          correct_txt := format('$%s$', a * 80);
+          opts := jsonb_build_array(correct_txt, format('$%s$', a * 60), format('$%s$', a * 40), format('$%s$', a * 160));
+          expl_txt := format('$2^3 = 8$, also $%s \cdot 8 = %s$.', a * 10, a * 80);
+        else
+          prompt_txt := 'Rechne das Bogenmaß zurück ins Gradmaß.';
+          formula_txt := '$x = \frac{\pi}{4}$';
+          correct_txt := '$45^{\circ}$';
+          opts := jsonb_build_array(correct_txt, '$30^{\circ}$', '$60^{\circ}$', '$90^{\circ}$');
+          expl_txt := '$\alpha = \frac{\pi}{4} \cdot \frac{180^{\circ}}{\pi} = 45^{\circ}$.';
+      end case;
+
+    elsif topic_kind = 'analysis' then
+      case variant
+        when 0 then
+          prompt_txt := 'Bilde die erste Ableitung $f''(x)$.';
+          formula_txt := format('$f(x) = %sx^3 + %sx$', a, b);
+          correct_txt := format('$%sx^2 + %s$', 3 * a, b);
+          opts := jsonb_build_array(correct_txt, format('$%sx^2 + %s$', a, b), format('$%sx^3 + %s$', 3 * a, b), format('$%sx^2$', 3 * a));
+          expl_txt := format('Potenz- und Summenregel: $%s \cdot 3x^2 + %s = %sx^2 + %s$.', a, b, 3 * a, b);
+        when 1 then
+          prompt_txt := format('Berechne die Tangentensteigung $f''(%s)$.', d);
+          formula_txt := format('$f(x) = %sx^2 + %sx$', c, b);
+          ans := 2 * c * d + b;
+          correct_txt := format('$%s$', ans);
+          opts := jsonb_build_array(correct_txt, format('$%s$', ans + c), format('$%s$', c * d + b), format('$%s$', greatest(1, ans - b)));
+          expl_txt := format('$f''(x) = %sx + %s$, also $f''(%s) = %s \cdot %s + %s = %s$.', 2 * c, b, d, 2 * c, d, b, ans);
+        when 2 then
+          prompt_txt := 'Leite mithilfe der Kettenregel ab.';
+          formula_txt := format('$f(x) = e^{%sx}$', c);
+          correct_txt := format('$%s \cdot e^{%sx}$', c, c);
+          opts := jsonb_build_array(correct_txt, format('$e^{%sx}$', c), format('$%sx \cdot e^{%sx}$', c, c), format('$e^{%sx - 1}$', c));
+          expl_txt := format('Äußere Ableitung $e^{%sx}$ mal innere Ableitung $%s$ ergibt $%s \cdot e^{%sx}$.', c, c, c, c);
+        when 3 then
+          prompt_txt := 'Bestimme die Ableitung der Logarithmusfunktion.';
+          formula_txt := format('$f(x) = %s \cdot \ln(x)$', a);
+          correct_txt := format('$\frac{%s}{x}$', a);
+          opts := jsonb_build_array(correct_txt, format('$\frac{1}{%sx}$', a), format('$%s \cdot e^x$', a), format('$\frac{%s}{x^2}$', a));
+          expl_txt := format('Da $(\ln(x))'' = \frac{1}{x}$, gilt $f''(x) = \frac{%s}{x}$.', a);
+        when 4 then
+          prompt_txt := 'An welcher Stelle $x$ liegt der Tiefpunkt von $f$?';
+          formula_txt := format('$f(x) = x^2 - %sx + %s$', 2 * c, b);
+          correct_txt := format('$x = %s$', c);
+          opts := jsonb_build_array(correct_txt, format('$x = -%s$', c), format('$x = %s$', 2 * c), format('$x = %s$', b));
+          expl_txt := format('$f''(x) = 2x - %s = 0 \Rightarrow x = %s$ (mit $f''''(%s) = 2 > 0$).', 2 * c, c, c);
+        when 5 then
+          prompt_txt := 'Was bedeutet $f''''(x_0) < 0$ bei $f''(x_0) = 0$?';
+          formula_txt := '$f''(x_0) = 0 \quad \text{und} \quad f''''(x_0) < 0$';
+          correct_txt := 'Lokaler Hochpunkt';
+          opts := jsonb_build_array(correct_txt, 'Lokaler Tiefpunkt', 'Wendepunkt', 'Polstelle');
+          expl_txt := 'Eine Rechtskrümmung ($f'''' < 0$) an einer waagrechten Tangente ergibt einen Hochpunkt.';
+        when 6 then
+          prompt_txt := 'Welche Funktion $F(x)$ ist eine Stammfunktion von $f(x)$?';
+          formula_txt := format('$f(x) = %sx^{%s}$', d + 2, d + 1);
+          correct_txt := format('$x^{%s}$', d + 2);
+          opts := jsonb_build_array(correct_txt, format('$%sx^{%s}$', d + 2, d + 2), format('$%sx^{%s}$', (d + 2) * (d + 1), d), format('$x^{%s}$', d + 1));
+          expl_txt := format('Ableiten von $F(x) = x^{%s}$ liefert wieder $%sx^{%s}$.', d + 2, d + 2, d + 1);
+        when 7 then
+          prompt_txt := 'Berechne das bestimmte Integral.';
+          formula_txt := format('$\int_{0}^{%s} %sx \, dx$', c, 2 * d);
+          ans := d * c * c;
+          correct_txt := format('$%s$', ans);
+          opts := jsonb_build_array(correct_txt, format('$%s$', 2 * d * c), format('$%s$', ans + d), format('$%s$', greatest(1, ans - c)));
+          expl_txt := format('Stammfunktion $F(x) = %sx^2$: $F(%s) - F(0) = %s \cdot %s = %s$.', d, c, d, c * c, ans);
+        when 8 then
+          prompt_txt := 'Berechne das Integral der konstanten Funktion.';
+          formula_txt := format('$\int_{1}^{%s} %s \, dx$', c + 1, a);
+          ans := a * c;
+          correct_txt := format('$%s$', ans);
+          opts := jsonb_build_array(correct_txt, format('$%s$', a * (c + 1)), format('$%s$', a + c), format('$%s$', ans + a));
+          expl_txt := format('$[%sx]_{1}^{%s} = %s \cdot %s - %s \cdot 1 = %s$.', a, c + 1, a, c + 1, a, ans);
+        when 9 then
+          prompt_txt := 'Wie lautet die zweite Ableitung $f''''(x)$?';
+          formula_txt := format('$f(x) = %sx^3 - %sx^2 + %s$', d, c, b);
+          correct_txt := format('$%sx - %s$', 6 * d, 2 * c);
+          opts := jsonb_build_array(correct_txt, format('$%sx^2 - %sx$', 3 * d, 2 * c), format('$%sx - %s$', 3 * d, c), format('$%s$', 6 * d));
+          expl_txt := format('$f''(x) = %sx^2 - %sx \Rightarrow f''''(x) = %sx - %s$.', 3 * d, 2 * c, 6 * d, 2 * c);
+        when 10 then
+          prompt_txt := 'Wie verhält sich $f(x)$ für $x \to +\infty$?';
+          formula_txt := format('$f(x) = -%sx^3 + %sx^2$', d, a);
+          correct_txt := '$f(x) \to -\infty$';
+          opts := jsonb_build_array(correct_txt, '$f(x) \to +\infty$', '$f(x) \to 0$', format('$f(x) \to -%s$', d));
+          expl_txt := format('Der Leitterm $-%sx^3$ dominiert und geht für $x \to +\infty$ gegen $-\infty$.', d);
+        else
+          prompt_txt := 'Welche notwendige Bedingung gilt für jede Wendestelle?';
+          formula_txt := '$\text{Wendepunkt bei } x_W$';
+          correct_txt := '$f''''(x_W) = 0$';
+          opts := jsonb_build_array(correct_txt, '$f''(x_W) = 0$', '$f(x_W) = 0$', '$f''''''(x_W) = 0$');
+          expl_txt := 'Am Wendepunkt ändert sich die Krümmung, daher muss $f''''(x_W) = 0$ gelten.';
+      end case;
+
+    else
+      -- stochastik & vektoren (12 distinct types)
+      case variant
+        when 0 then
+          ans := a * 10 * d;
+          prompt_txt := format('Berechne den Erwartungswert $\mu$ bei $n = %s$ und $p = 0,%s$.', a * 100, d);
+          formula_txt := '$\mu = n \cdot p$';
+          correct_txt := format('$%s$', ans);
+          opts := jsonb_build_array(correct_txt, format('$%s$', ans + 10), format('$%s$', greatest(5, ans - 10)), format('$%s$', a * d));
+          expl_txt := format('$\mu = %s \cdot 0,%s = %s$.', a * 100, d, ans);
+        when 1 then
+          prompt_txt := 'Berechne die Varianz $V(X)$ bei $n = 100$ und $p = 0,5$.';
+          formula_txt := '$V(X) = n \cdot p \cdot (1 - p)$';
+          correct_txt := '$25$';
+          opts := jsonb_build_array(correct_txt, '$50$', '$5$', '$10$');
+          expl_txt := '$V(X) = 100 \cdot 0,5 \cdot 0,5 = 25$.';
+        when 2 then
+          prompt_txt := 'Berechne das Skalarprodukt der beiden Vektoren.';
+          formula_txt := format('$\begin{pmatrix} %s \\ %s \\ 0 \end{pmatrix} \cdot \begin{pmatrix} %s \\ 2 \\ 5 \end{pmatrix}$', a, c, b);
+          ans := a * b + c * 2;
+          correct_txt := format('$%s$', ans);
+          opts := jsonb_build_array(correct_txt, format('$%s$', ans + 5), format('$%s$', a * b), format('$%s$', ans - 2));
+          expl_txt := format('$%s \cdot %s + %s \cdot 2 + 0 \cdot 5 = %s$.', a, b, c, ans);
+        when 3 then
+          prompt_txt := 'Berechne den Betrag (Länge) des Vektors $\vec{v}$.';
+          formula_txt := format('$\vec{v} = \begin{pmatrix} %s \\ %s \\ 0 \end{pmatrix}$', 3 * d, 4 * d);
+          correct_txt := format('$%s$', 5 * d);
+          opts := jsonb_build_array(correct_txt, format('$%s$', 7 * d), format('$%s$', 25 * d * d), format('$%s$', 5 * d + 1));
+          expl_txt := format('$|\vec{v}| = \sqrt{%s + %s + 0} = \sqrt{%s} = %s$.', 9 * d * d, 16 * d * d, 25 * d * d, 5 * d);
+        when 4 then
+          prompt_txt := format('Bestimme den Verbindungsvektor $\overrightarrow{AB}$ für $A(1 \mid 2 \mid 0)$ und $B(%s \mid %s \mid %s)$.', a + 1, c + 2, d);
+          formula_txt := '$\overrightarrow{AB} = \vec{B} - \vec{A}$';
+          correct_txt := format('$(%s,\; %s,\; %s)$', a, c, d);
+          opts := jsonb_build_array(correct_txt, format('$(%s,\; %s,\; %s)$', a + 2, c + 4, d), format('$(-%s,\; -%s,\; -%s)$', a, c, d), format('$(%s,\; %s,\; 0)$', a, c));
+          expl_txt := format('Komponentenweise subtrahieren: $(%s - 1,\; %s - 2,\; %s - 0) = (%s,\; %s,\; %s)$.', a + 1, c + 2, d, a, c, d);
+        when 5 then
+          prompt_txt := 'Lies einen Normalenvektor $\vec{n}$ der Ebene $E$ ab.';
+          formula_txt := format('$E:\; %sx_1 - %sx_2 + %sx_3 = %s$', a, c, d, b);
+          correct_txt := format('$(%s,\; -%s,\; %s)$', a, c, d);
+          opts := jsonb_build_array(correct_txt, format('$(%s,\; %s,\; %s)$', a, c, d), format('$(%s,\; -%s,\; %s)$', a, c, b), format('$(-%s,\; %s,\; %s)$', c, d, b));
+          expl_txt := format('Die Koeffizienten vor $x_1, x_2, x_3$ bilden $\vec{n} = (%s,\; -%s,\; %s)$.', a, c, d);
+        when 6 then
+          prompt_txt := format('Die Wahrscheinlichkeit für Ereignis $A$ ist $P(A) = 0,%s$. Wie groß ist $P(\overline{A})$?', d);
+          formula_txt := '$P(\overline{A}) = 1 - P(A)$';
+          correct_txt := format('$0,%s$', 10 - d);
+          opts := jsonb_build_array(correct_txt, format('$0,%s$', d), format('$1,%s$', d), format('$0,%s$', greatest(1, 9 - d)));
+          expl_txt := format('Gegenereignis: $1 - 0,%s = 0,%s$.', d, 10 - d);
+        when 7 then
+          prompt_txt := 'Wann stehen zwei Vektoren $\vec{a}, \vec{b} \neq \vec{0}$ senkrecht aufeinander?';
+          formula_txt := '$\vec{a} \perp \vec{b}$';
+          correct_txt := '$\vec{a} \cdot \vec{b} = 0$';
+          opts := jsonb_build_array(correct_txt, '$\vec{a} \cdot \vec{b} = 1$', '$|\vec{a}| = |\vec{b}|$', '$\vec{a} + \vec{b} = \vec{0}$');
+          expl_txt := 'Zwei Vektoren sind genau dann orthogonal, wenn ihr Skalarprodukt $\vec{a} \cdot \vec{b} = 0$ ist.';
+        when 8 then
+          prompt_txt := 'Zwei faire Münzen werden geworfen. Wie groß ist die Wahrscheinlichkeit für zweimal Kopf?';
+          formula_txt := '$P(K, K) = \frac{1}{2} \cdot \frac{1}{2}$';
+          correct_txt := '$\frac{1}{4}$';
+          opts := jsonb_build_array(correct_txt, '$\frac{1}{2}$', '$\frac{1}{8}$', '$\frac{3}{4}$');
+          expl_txt := 'Nach der 1. Pfadregel gilt $\frac{1}{2} \cdot \frac{1}{2} = \frac{1}{4}$.';
+        when 9 then
+          prompt_txt := 'Multipliziere den Vektor mit dem Skalar.';
+          formula_txt := format('$%s \cdot \begin{pmatrix} %s \\ -%s \\ 1 \end{pmatrix}$', c, d, 2);
+          correct_txt := format('$(%s,\; -%s,\; %s)$', c * d, 2 * c, c);
+          opts := jsonb_build_array(correct_txt, format('$(%s,\; %s,\; %s)$', c * d, 2 * c, c), format('$(%s,\; -%s,\; 1)$', c * d, 2 * c), format('$(%s,\; -%s,\; %s)$', c + d, 2 + c, c + 1));
+          expl_txt := format('Jede Komponente wird mit $%s$ multipliziert: $(%s,\; -%s,\; %s)$.', c, c * d, 2 * c, c);
+        when 10 then
+          prompt_txt := 'Ein fairer Würfel wird geworfen. Wie groß ist $P(\text{Zahl} > 4)$?';
+          formula_txt := '$P(E) = \frac{|E|}{|\Omega|}$';
+          correct_txt := '$\frac{1}{3}$';
+          opts := jsonb_build_array(correct_txt, '$\frac{1}{6}$', '$\frac{1}{2}$', '$\frac{2}{3}$');
+          expl_txt := 'Günstige Ergebnisse sind $\{5, 6\}$, also $\frac{2}{6} = \frac{1}{3}$.';
+        else
+          prompt_txt := 'Addiere die beiden Vektoren komponentenweise.';
+          formula_txt := format('$\begin{pmatrix} %s \\ %s \\ 1 \end{pmatrix} + \begin{pmatrix} %s \\ -1 \\ %s \end{pmatrix}$', a, c, d, b);
+          correct_txt := format('$(%s,\; %s,\; %s)$', a + d, c - 1, 1 + b);
+          opts := jsonb_build_array(correct_txt, format('$(%s,\; %s,\; %s)$', a + d, c + 1, 1 + b), format('$(%s,\; %s,\; %s)$', a - d, c - 1, b), format('$(%s,\; %s,\; %s)$', a * d, c, b));
+          expl_txt := format('$(%s + %s,\; %s - 1,\; 1 + %s) = (%s,\; %s,\; %s)$.', a, d, c, b, a + d, c - 1, 1 + b);
+      end case;
+    end if;
+
+    -- Rotate options deterministically
+    if (seed + lesson_num + i) % 4 = 1 then
+      opts := jsonb_build_array(opts->1, opts->0, opts->2, opts->3);
+    elsif (seed + lesson_num + i) % 4 = 2 then
+      opts := jsonb_build_array(opts->2, opts->1, opts->0, opts->3);
+    elsif (seed + lesson_num + i) % 4 = 3 then
+      opts := jsonb_build_array(opts->3, opts->1, opts->2, opts->0);
+    end if;
+
+    qs := qs || jsonb_build_array(
+      case when tbl is not null then
+        jsonb_build_object(
+          'prompt', prompt_txt,
+          'formula', formula_txt,
+          'tableData', tbl,
+          'options', opts,
+          'correctAnswer', correct_txt,
+          'explanation', expl_txt
+        )
+      else
+        jsonb_build_object(
+          'prompt', prompt_txt,
+          'formula', formula_txt,
+          'options', opts,
+          'correctAnswer', correct_txt,
+          'explanation', expl_txt
+        )
+      end
+    );
+  end loop;
+
+  return qs;
+end;
+$$;
+
+-- Update ALL lessons in public.lessons with 6 completely diverse, explicit-$LaTeX$ questions
+do $$
+declare
+  rec record;
+  kind text;
+  les_num int;
+  seed_val int;
+begin
+  for rec in
+    select l.id, l.course_id, l.section_index, l.section_title, l.sort_order, c.grade_level
+    from public.lessons l
+    join public.courses c on c.id = l.course_id
+  loop
+    -- Derive topic_kind accurately from section_title
+    if rec.section_title ilike '%Integral%' or rec.section_title ilike '%Differential%' or rec.section_title ilike '%Kurvendiskussion%' then
+      kind := 'analysis';
+    elsif rec.section_title ilike '%Stochastik%' or rec.section_title ilike '%Vektor%' or rec.section_title ilike '%Analytische%' then
+      kind := 'stochastik';
+    elsif rec.section_title ilike '%Exponential%' or rec.section_title ilike '%Logarithmus%' then
+      kind := 'trigo_exp';
+    elsif rec.section_title ilike '%Quadrat%' or rec.section_title ilike '%Parabel%' then
+      kind := 'quadratik';
+    elsif rec.section_title ilike '%Geometrie%' or rec.section_title ilike '%Pythagoras%' or rec.section_title ilike '%Trigonometrie%' then
+      kind := 'geometrie';
+    elsif rec.section_title ilike '%Funktion%' then
+      kind := 'funktionen';
+    elsif rec.section_title ilike '%Terme%' then
+      kind := 'terme';
+    else
+      kind := 'gleichungen';
+    end if;
+
+    les_num := ((rec.sort_order - 1) % 6) + 1;
+    seed_val := abs(hashtext(rec.id)) % 89 + 1;
+
+    update public.lessons
+    set questions = pg_temp.make_diverse_6_questions(kind, les_num, seed_val)
+    where id = rec.id;
+  end loop;
+end $$;

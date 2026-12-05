@@ -1,0 +1,446 @@
+import React, { useMemo } from 'react';
+import type { Course, Lesson, UserLessonProgress } from '../types/database';
+
+interface HomeViewProps {
+  course: Course | null;
+  lessons: Lesson[];
+  lessonProgress: Record<string, UserLessonProgress>;
+  dailyLessonsGoal: number;
+  completedTodayCount: number;
+  onStartLesson: (lesson: Lesson) => void;
+  onShowToast: (msg: string) => void;
+}
+
+interface MapSection {
+  sectionIndex: number;
+  title: string;
+  lessons: Lesson[];
+}
+
+// Collision-free S-curve positions inside 350px canvas:
+// Left-center (118) leaves 186px on right; right-center (232) leaves 186px on left;
+// final bonus node sits cleanly centered (175) with label underneath.
+const STEP_Y = 112;
+
+function getNodePosition(
+  localIdx: number,
+  totalInSection: number,
+  isBonus: boolean
+): { x: number; y: number } {
+  const y = 46 + localIdx * STEP_Y;
+  if (isBonus && localIdx === totalInSection - 1) {
+    return { x: 175, y };
+  }
+  const x = localIdx % 2 === 0 ? 118 : 232;
+  return { x, y };
+}
+
+export const HomeView: React.FC<HomeViewProps> = ({
+  course,
+  lessons,
+  lessonProgress,
+  dailyLessonsGoal,
+  completedTodayCount,
+  onStartLesson,
+  onShowToast,
+}) => {
+  const orderedLessons = useMemo(
+    () =>
+      [...lessons].sort((a, b) => {
+        const secDiff = (a.section_index ?? 1) - (b.section_index ?? 1);
+        return secDiff !== 0 ? secDiff : a.sort_order - b.sort_order;
+      }),
+    [lessons]
+  );
+
+  const sections = useMemo<MapSection[]>(() => {
+    const map = new Map<number, MapSection>();
+    orderedLessons.forEach((l) => {
+      const idx = l.section_index ?? 1;
+      const existing = map.get(idx);
+      if (existing) {
+        existing.lessons.push(l);
+      } else {
+        map.set(idx, {
+          sectionIndex: idx,
+          title: l.section_title || course?.unit_title || `Abschnitt 0${idx}`,
+          lessons: [l],
+        });
+      }
+    });
+    return Array.from(map.values()).sort((a, b) => a.sectionIndex - b.sectionIndex);
+  }, [orderedLessons, course?.unit_title]);
+
+  const totalCount = Math.max(orderedLessons.length, 1);
+  const completedCount = orderedLessons.filter(
+    (l) => lessonProgress[l.id]?.status === 'completed'
+  ).length;
+  const overallProgressPct = Math.round((completedCount / totalCount) * 100);
+
+  const activeLesson =
+    orderedLessons.find((l) => lessonProgress[l.id]?.status !== 'completed') || null;
+  const allDone = orderedLessons.length > 0 && !activeLesson;
+
+  const remainingToday = Math.max(0, dailyLessonsGoal - completedTodayCount);
+  const dailyPct = Math.min(
+    100,
+    Math.round((completedTodayCount / Math.max(1, dailyLessonsGoal)) * 100)
+  );
+
+  return (
+    <div className="flex-1 flex flex-col overflow-hidden">
+      {/* Fixed Top Section (does NOT scroll) */}
+      <div className="shrink-0 px-5 pt-1 pb-3 bg-[#09090b] relative z-10">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
+          Jeden Tag ein bisschen weiter
+        </p>
+        <h1 className="text-[28px] font-bold tracking-tight text-[#fafafa] leading-tight mt-1">
+          {allDone ? 'Kurs abgeschlossen!' : 'Bereit für eine Lektion?'}
+        </h1>
+      </div>
+
+      {/* Scrollable Multi-Section Duolingo Roadmap */}
+      <div className="flex-1 overflow-y-auto no-scrollbar px-5 pt-1 pb-36 space-y-6">
+        <div>
+          <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
+            Dein Lernpfad
+          </span>
+        </div>
+
+        {sections.map((section) => {
+          const totalSec = section.lessons.length;
+          const secCompletedCount = section.lessons.filter(
+            (l) => lessonProgress[l.id]?.status === 'completed'
+          ).length;
+          const secDone = totalSec > 0 && secCompletedCount === totalSec;
+          const secHasActive = section.lessons.some((l) => l.id === activeLesson?.id);
+          const secHeight = Math.max(240, totalSec * STEP_Y + 52);
+
+          // Place "Dein Tagesziel" strictly on a non-bonus, non-active neighbor node
+          const activeLocalIdx = section.lessons.findIndex((l) => l.id === activeLesson?.id);
+          let dailyLocalIdx = -1;
+          if (secHasActive && totalSec >= 3) {
+            if (activeLocalIdx + 1 < totalSec - 1) {
+              dailyLocalIdx = activeLocalIdx + 1;
+            } else if (activeLocalIdx - 1 >= 0) {
+              dailyLocalIdx = activeLocalIdx - 1;
+            }
+          }
+          const dailyPos =
+            dailyLocalIdx >= 0
+              ? getNodePosition(
+                  dailyLocalIdx,
+                  totalSec,
+                  section.lessons[dailyLocalIdx].node_type === 'bonus'
+                )
+              : null;
+          const dailyOnRight = dailyPos ? dailyPos.x < 175 : false;
+
+          return (
+            <div key={section.sectionIndex} className="space-y-4">
+              {/* Duolingo-Style Section Banner Card */}
+              <div
+                className={`rounded-2xl border px-4 py-3 flex items-center justify-between gap-3 ${
+                  secHasActive
+                    ? 'border-[#3f3f46] bg-[#18181b]'
+                    : secDone
+                    ? 'border-[#27272a] bg-[#141416]'
+                    : 'border-[#27272a] bg-[#141416]/70'
+                }`}
+              >
+                <div className="min-w-0">
+                  <p className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
+                    Abschnitt {String(section.sectionIndex).padStart(2, '0')}
+                  </p>
+                  <p className="text-[14.5px] font-bold text-[#fafafa] truncate mt-0.5">
+                    {section.title}
+                  </p>
+                </div>
+                <span
+                  className={`shrink-0 rounded-full px-2.5 py-1 font-mono text-[10.5px] font-semibold ${
+                    secDone
+                      ? 'keep-dark-btn bg-[#fafafa] text-[#18181b]'
+                      : 'border border-[#27272a] bg-[#0e0e10] text-[#a1a1aa]'
+                  }`}
+                >
+                  {secDone ? '✓ Fertig' : `${secCompletedCount}/${totalSec}`}
+                </span>
+              </div>
+
+              {/* Collision-Free Winding S-Curve Path for this Section */}
+              <div className="relative w-full" style={{ height: `${secHeight}px` }}>
+                <svg
+                  viewBox={`0 0 350 ${secHeight}`}
+                  fill="none"
+                  className="absolute inset-0 w-full h-full pointer-events-none"
+                >
+                  {section.lessons.slice(0, -1).map((lesson, idx) => {
+                    const p1 = getNodePosition(idx, totalSec, lesson.node_type === 'bonus');
+                    const nextLesson = section.lessons[idx + 1];
+                    const p2 = getNodePosition(idx + 1, totalSec, nextLesson.node_type === 'bonus');
+                    const midY = (p1.y + p2.y) / 2;
+                    const isDone = lessonProgress[lesson.id]?.status === 'completed';
+                    return (
+                      <path
+                        key={`${lesson.id}-path`}
+                        d={`M${p1.x} ${p1.y + 30} C ${p1.x} ${midY + 14}, ${p2.x} ${midY - 14}, ${p2.x} ${p2.y - 30}`}
+                        stroke={isDone ? '#52525b' : '#27272a'}
+                        strokeWidth="3"
+                        strokeLinecap="round"
+                        strokeDasharray="6 8"
+                      />
+                    );
+                  })}
+                </svg>
+
+                {section.lessons.map((lesson, idx) => {
+                  const isBonus = lesson.node_type === 'bonus';
+                  const pos = getNodePosition(idx, totalSec, isBonus);
+                  const isCompleted = lessonProgress[lesson.id]?.status === 'completed';
+                  const isActive = lesson.id === activeLesson?.id && !isCompleted;
+                  const isLocked = !isCompleted && !isActive;
+
+                  if (isActive) {
+                    // Guaranteed >=42px horizontal gap on left or right
+                    const calloutOnRight = pos.x <= 175;
+                    const showSideCard = !(isBonus && idx === totalSec - 1);
+                    return (
+                      <React.Fragment key={lesson.id}>
+                        <button
+                          type="button"
+                          onClick={() => onStartLesson(lesson)}
+                          style={{ left: `${pos.x - 46}px`, top: `${pos.y - 46}px` }}
+                          className="absolute flex flex-col items-center group cursor-pointer z-10"
+                        >
+                          <div className="relative w-[92px] h-[92px] flex items-center justify-center">
+                            <svg
+                              viewBox="0 0 92 92"
+                              className="absolute inset-0 w-full h-full -rotate-90"
+                            >
+                              <circle
+                                cx="46"
+                                cy="46"
+                                r="43"
+                                fill="none"
+                                stroke="#27272a"
+                                strokeWidth="2"
+                              />
+                              <circle
+                                cx="46"
+                                cy="46"
+                                r="43"
+                                fill="none"
+                                stroke="#fafafa"
+                                strokeWidth="2"
+                                strokeDasharray="270"
+                                strokeDashoffset={Math.round(
+                                  270 - (270 * Math.max(30, overallProgressPct)) / 100
+                                )}
+                                strokeLinecap="round"
+                              />
+                            </svg>
+                            <div className="w-[62px] h-[58px] -mt-[5px] rounded-[24px] bg-[#fafafa] text-[#18181b] flex items-center justify-center tactile-star-shadow group-hover:scale-105 group-active:translate-y-0.5 transition-transform">
+                              <svg
+                                xmlns="http://www.w3.org/2000/svg"
+                                width="23"
+                                height="23"
+                                viewBox="0 0 24 24"
+                                fill="currentColor"
+                                stroke="currentColor"
+                                strokeWidth="1.2"
+                                strokeLinejoin="round"
+                              >
+                                <polygon points="12 2.5 14.9 8.4 21.4 9.3 16.7 13.9 17.8 20.4 12 17.3 6.2 20.4 7.3 13.9 2.6 9.3 9.1 8.4 12 2.5" />
+                              </svg>
+                            </div>
+                          </div>
+                          <span className="mt-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[#fafafa]">
+                            Starten
+                          </span>
+                        </button>
+
+                        {showSideCard && (
+                          <button
+                            type="button"
+                            onClick={() => onStartLesson(lesson)}
+                            style={{ top: `${Math.max(4, pos.y - 44)}px` }}
+                            className={`absolute ${
+                              calloutOnRight ? 'right-0' : 'left-0'
+                            } w-[134px] text-left rounded-2xl border border-[#27272a] bg-[#141416] hover:border-[#3f3f46] p-3 transition-colors cursor-pointer z-10`}
+                          >
+                            <p className="text-[9px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
+                              Weiter geht&apos;s
+                            </p>
+                            <p className="text-[12.5px] font-bold text-[#fafafa] mt-1 leading-snug break-words">
+                              {lesson.title}
+                            </p>
+                            <div className="flex items-center justify-between gap-1 mt-2 text-[10.5px] text-[#a1a1aa]">
+                              <span>
+                                {lesson.questions.length} Aufg. · {lesson.duration_minutes}m
+                              </span>
+                              <svg
+                                xmlns="http://www.w3.org/2000/svg"
+                                width="12"
+                                height="12"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="#fafafa"
+                                strokeWidth="2.2"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                              >
+                                <path d="M5 12h14" />
+                                <path d="m12 5 7 7-7 7" />
+                              </svg>
+                            </div>
+                          </button>
+                        )}
+                      </React.Fragment>
+                    );
+                  }
+
+                  if (isCompleted) {
+                    const showCongrats =
+                      idx === secCompletedCount - 1 && idx !== dailyLocalIdx && !(isBonus && idx === totalSec - 1);
+                    return (
+                      <React.Fragment key={lesson.id}>
+                        <div
+                          style={{ left: `${pos.x - 32}px`, top: `${pos.y - 32}px` }}
+                          title={`${lesson.title} · Abgeschlossen`}
+                          aria-label={`${lesson.title} abgeschlossen`}
+                          className="absolute w-16 h-16 rounded-full border border-[#3f3f46] bg-[#27272a] flex items-center justify-center text-[#fafafa] cursor-default"
+                        >
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="22"
+                            height="22"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2.4"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          >
+                            <polyline points="20 6 9 17 4 12" />
+                          </svg>
+                        </div>
+                        {showCongrats && (
+                          <span
+                            style={{ top: `${pos.y - 9}px` }}
+                            className={`pointer-events-none absolute ${
+                              pos.x < 175 ? 'right-4 text-right' : 'left-4 text-left'
+                            } text-[12px] font-medium text-[#a1a1aa]`}
+                          >
+                            Gut gemacht!
+                          </span>
+                        )}
+                      </React.Fragment>
+                    );
+                  }
+
+                  return (
+                    <React.Fragment key={lesson.id}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (isLocked) {
+                            onShowToast(
+                              `Schließe zuerst „${activeLesson?.title || 'die aktive Lektion'}“ ab.`
+                            );
+                          }
+                        }}
+                        style={{ left: `${pos.x - 32}px`, top: `${pos.y - 32}px` }}
+                        className="absolute w-16 h-16 rounded-full border border-[#27272a] bg-[#141416] hover:border-[#3f3f46] flex items-center justify-center text-[#71717a] transition-colors cursor-pointer"
+                        title={lesson.title}
+                      >
+                        {isBonus ? (
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="20"
+                            height="20"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.9"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          >
+                            <rect x="3" y="8" width="18" height="12" rx="2" />
+                            <path d="M8 8V6a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                            <path d="M12 12v4" />
+                            <path d="M10 14h4" />
+                          </svg>
+                        ) : (
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="20"
+                            height="20"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.9"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          >
+                            <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+                            <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                          </svg>
+                        )}
+                      </button>
+
+                      {isBonus && (
+                        <span
+                          style={{ top: `${pos.y + 38}px` }}
+                          className="pointer-events-none absolute left-1/2 -translate-x-1/2 whitespace-nowrap text-[11px] font-medium text-[#71717a]"
+                        >
+                          Abschnitts-Bonus
+                        </span>
+                      )}
+                    </React.Fragment>
+                  );
+                })}
+
+                {/* Side Widget: Dein Tagesziel (strictly opposite its anchor node, zero overlap) */}
+                {secHasActive && dailyPos && (
+                  <div
+                    style={{ top: `${dailyPos.y - 26}px` }}
+                    className={`absolute ${
+                      dailyOnRight ? 'right-0 text-right' : 'left-0 text-left'
+                    } w-[134px] space-y-1.5 pointer-events-none`}
+                  >
+                    <p className="text-[12px] font-semibold text-[#e4e4e7]">Dein Tagesziel</p>
+                    <p className="text-[11px] text-[#a1a1aa] leading-relaxed">
+                      {remainingToday === 0 ? (
+                        <>
+                          Geschafft!
+                          <br />
+                          Tagesziel erreicht.
+                        </>
+                      ) : (
+                        <>
+                          Noch {remainingToday} {remainingToday === 1 ? 'Lektion' : 'Lektionen'}.
+                          <br />
+                          Du bist fast da.
+                        </>
+                      )}
+                    </p>
+                    <div
+                      className={`h-1.5 w-24 rounded-full bg-[#27272a] overflow-hidden mt-2 ${
+                        dailyOnRight ? 'ml-auto' : ''
+                      }`}
+                    >
+                      <div
+                        className="h-full rounded-full bg-[#a1a1aa] transition-all duration-500"
+                        style={{ width: `${Math.max(12, dailyPct)}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};

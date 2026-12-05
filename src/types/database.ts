@@ -1,0 +1,142 @@
+export interface Profile {
+  id: string;
+  full_name: string;
+  username: string;
+  avatar_initials: string;
+  school_type: string;
+  branch: string;
+  grade_level: string;
+  learning_goals: string[];
+  daily_minutes_goal: number;
+  daily_lessons_goal: number;
+  daily_reminder: boolean;
+  sound_effects: boolean;
+  haptic_feedback: boolean;
+  theme: 'dark' | 'light';
+  active_course_id: string;
+  streak_days: number;
+  best_streak_days: number;
+  weekly_xp: number;
+  total_xp: number;
+  total_minutes_week: number;
+  onboarding_completed: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Course {
+  id: string;
+  title: string;
+  code: string | null;
+  section_label: string;
+  unit_title: string;
+  is_default: boolean;
+  sort_order: number;
+  created_by: string | null;
+  school_type?: string | null;
+  branch?: string | null;
+  grade_level?: string | null;
+}
+
+export interface LessonQuestion {
+  prompt: string;
+  formula: string;
+  tableData?: {
+    x: string[];
+    fx: string[];
+  };
+  options: string[];
+  correctAnswer: string;
+  explanation: string;
+}
+
+export interface Lesson {
+  id: string;
+  course_id: string;
+  section_index?: number;
+  section_title?: string;
+  sort_order: number;
+  unit_label: string;
+  title: string;
+  subtitle: string;
+  duration_minutes: number;
+  xp_reward: number;
+  node_type: 'lesson' | 'bonus';
+  related_tutorial_id: string | null;
+  curriculum_ref?: string;
+  questions: LessonQuestion[];
+}
+
+export interface UserLessonProgress {
+  lesson_id: string;
+  status: 'in_progress' | 'completed';
+  score: number;
+  completed_at: string;
+}
+
+export interface TutorialChapter {
+  time: string;
+  label: string;
+}
+
+export interface Tutorial {
+  id: string;
+  course_id: string | null;
+  unit_label: string;
+  section_label: string;
+  category: string;
+  title: string;
+  subtitle: string;
+  description: string;
+  duration: string;
+  duration_seconds: number;
+  formula: string;
+  thumb_type: 'terms' | 'linear' | 'graph' | 'binom' | 'slope' | string;
+  is_featured: boolean;
+  sort_order: number;
+  chapters: TutorialChapter[];
+}
+
+export interface UserTutorialProgress {
+  tutorial_id: string;
+  progress_percent: number;
+  status: 'new' | 'in_progress' | 'completed';
+}
+
+export interface DailyActivity {
+  activity_date: string;
+  minutes_learned: number;
+  lessons_completed: number;
+  xp_earned: number;
+}
+
+export interface LeaderboardEntry {
+  id: string;
+  user_id: string;
+  display_name: string;
+  avatar_initials: string;
+  streak_days: number;
+  weekly_xp: number;
+  trend: 'up' | 'same' | 'down';
+  league_tier: number;
+  school_type?: string;
+  grade_level?: string;
+}
+
+export interface OnboardingDraft {
+  goals: string[];
+  schoolType: string;
+  branch: string;
+  gradeLevel: string;
+  dailyMinutes: number;
+  dailyReminder: boolean;
+}
+
+export type AppView =
+  | 'welcome'
+  | 'onboarding'
+  | 'home'
+  | 'tutorials'
+  | 'liga'
+  | 'profil'
+  | 'settings';
