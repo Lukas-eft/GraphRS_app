@@ -47,6 +47,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   onShowToast,
 }) => {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const activeSectionRef = useRef<HTMLDivElement>(null);
   const activeNodeRef = useRef<HTMLButtonElement>(null);
   const orderedLessons = useMemo(
     () =>
@@ -85,15 +86,32 @@ export const HomeView: React.FC<HomeViewProps> = ({
     orderedLessons.find((l) => lessonProgress[l.id]?.status !== 'completed') || null;
   const allDone = orderedLessons.length > 0 && !activeLesson;
 
-  // Automatically scroll smoothly to the user's current active lesson
+  // Automatically scroll smoothly so the active Abschnitt banner sits right below "Bereit für eine Lektion?"
   useEffect(() => {
     if (!activeLesson) return;
     const timer = window.setTimeout(() => {
       const container = scrollContainerRef.current;
+      const sectionEl = activeSectionRef.current;
       const target = activeNodeRef.current;
       if (!container || !target) return;
+
       const containerRect = container.getBoundingClientRect();
       const targetRect = target.getBoundingClientRect();
+      const targetBottom = targetRect.bottom - containerRect.top + container.scrollTop;
+
+      if (sectionEl) {
+        const secRect = sectionEl.getBoundingClientRect();
+        const sectionTop = Math.max(0, secRect.top - containerRect.top + container.scrollTop - 8);
+        const safeViewportHeight = Math.max(200, container.clientHeight - 125);
+        // Prefer placing the Abschnitt banner right under the header; only scroll deeper if the active node would be hidden behind BottomNav
+        const desiredTop =
+          targetBottom <= sectionTop + safeViewportHeight
+            ? sectionTop
+            : Math.max(sectionTop, targetBottom - safeViewportHeight + 24);
+        container.scrollTo({ top: desiredTop, behavior: 'smooth' });
+        return;
+      }
+
       const relativeTop = targetRect.top - containerRect.top + container.scrollTop;
       const desiredTop = Math.max(
         0,
@@ -166,6 +184,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             <div key={section.sectionIndex} className="space-y-4">
               {/* Duolingo-Style Section Banner Card */}
               <div
+                ref={secHasActive ? activeSectionRef : undefined}
                 className={`rounded-2xl border px-4 py-3 flex items-center justify-between gap-3 ${
                   secHasActive
                     ? 'border-[#3f3f46] bg-[#18181b]'
