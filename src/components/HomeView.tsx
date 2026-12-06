@@ -100,7 +100,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
       </div>
 
       {/* Scrollable Multi-Section Duolingo Roadmap */}
-      <div className="flex-1 overflow-y-auto no-scrollbar px-5 pt-1 pb-36 space-y-6">
+      <div className="animate-view-enter flex-1 overflow-y-auto no-scrollbar px-5 pt-1 pb-36 space-y-6 max-w-[540px] mx-auto w-full">
         <div>
           <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
             Dein Lernpfad

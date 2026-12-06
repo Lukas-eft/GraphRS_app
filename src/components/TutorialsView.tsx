@@ -209,7 +209,7 @@ export const TutorialsView: React.FC<TutorialsViewProps> = ({
   );
 
   return (
-    <div className="flex-1 overflow-y-auto no-scrollbar px-5 pt-4 pb-32 space-y-5">
+    <div className="animate-view-enter flex-1 overflow-y-auto no-scrollbar px-5 pt-4 pb-32 space-y-5 max-w-[740px] mx-auto w-full">
       {/* Header */}
       <div className="pt-1">
         <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
@@ -328,8 +328,8 @@ export const TutorialsView: React.FC<TutorialsViewProps> = ({
           <div className="p-4 space-y-3">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
-                  {featured.section_label} · {featured.unit_label}
+                <p className="text-[11.5px] font-medium text-[#a1a1aa]">
+                  {featured.category} · {featured.duration}
                 </p>
                 <h2 className="text-[18px] font-bold tracking-tight text-[#fafafa] mt-0.5">
                   {featured.title}

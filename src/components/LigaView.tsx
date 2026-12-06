@@ -52,7 +52,7 @@ export const LigaView: React.FC<LigaViewProps> = ({
   };
 
   return (
-    <div className="flex-1 overflow-y-auto no-scrollbar px-5 pt-4 pb-32 space-y-5">
+    <div className="animate-view-enter flex-1 overflow-y-auto no-scrollbar px-5 pt-4 pb-32 space-y-5 max-w-[680px] mx-auto w-full">
       {/* Duolingo-Style Centered League Shield Header */}
       <div className="pt-1 pb-4 border-b border-[#27272a] flex flex-col items-center text-center">
         <div className="flex items-center justify-center gap-3 pt-1 pb-3.5">

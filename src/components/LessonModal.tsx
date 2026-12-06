@@ -143,7 +143,7 @@ export const LessonModal: React.FC<LessonModalProps> = ({
     : Math.round(((questionIdx + (selectedOption ? 1 : 0)) / Math.max(1, questions.length)) * 100);
 
   return (
-    <div className="absolute inset-0 z-50 bg-[#09090b] flex flex-col">
+    <div className="animate-modal-enter absolute inset-0 z-50 bg-[#09090b] flex flex-col">
       {/* Top bar */}
       <div className="flex items-center justify-between px-5 pt-5 pb-3 border-b border-[#27272a] bg-[#09090b]">
         <button

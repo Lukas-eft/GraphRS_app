@@ -5,6 +5,7 @@ import { AdminLessonEditor } from './AdminLessonEditor';
 import { AdminVideoManager } from './AdminVideoManager';
 
 interface AdminPanelViewProps {
+  compact?: boolean;
   onBack: () => void;
   onPreviewLesson: (lesson: Lesson) => void;
   onPreviewTutorial: (tutorial: Tutorial) => void;
@@ -13,6 +14,7 @@ interface AdminPanelViewProps {
 }
 
 export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
+  compact = false,
   onBack,
   onPreviewLesson,
   onPreviewTutorial,
@@ -45,71 +47,51 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
     reloadCatalog();
   }, []);
 
-  const uploadedVideoCount = tutorials.filter((t) => Boolean(t.video_url)).length;
-
   return (
-    <div className="flex-1 flex flex-col min-h-0 overflow-hidden bg-[#09090b]">
-      {/* Header matching SettingsView & ProfilView */}
-      <div className="shrink-0 px-5 pt-4 pb-3.5 border-b border-[#27272a] bg-[#09090b] space-y-3.5">
-        <div className="flex items-center justify-between gap-4 flex-wrap">
-          <button
-            type="button"
-            onClick={onBack}
-            className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[#a1a1aa] hover:text-[#fafafa] transition-colors cursor-pointer"
+    <div className="animate-view-enter flex-1 flex flex-col min-h-0 overflow-hidden bg-[#09090b]">
+      {/* Clean Header matching SettingsView & ProfilView */}
+      <div className="shrink-0 px-5 pt-4 pb-3.5 border-b border-[#27272a] bg-[#09090b] space-y-3">
+        <button
+          type="button"
+          onClick={onBack}
+          className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[#a1a1aa] hover:text-[#fafafa] transition-colors cursor-pointer"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="15"
+            height="15"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
           >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="15"
-              height="15"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="m15 18-6-6 6-6" />
-            </svg>
-            <span>Zurück zum Profil</span>
-          </button>
+            <path d="m15 18-6-6 6-6" />
+          </svg>
+          <span>Zurück zum Profil</span>
+        </button>
 
-          {/* Refined inline monochrome metrics pill */}
-          <div className="inline-flex items-center rounded-full border border-[#27272a] bg-[#141416] px-3.5 py-1.5 divide-x divide-[#27272a] text-[12px]">
-            <div className="flex items-center gap-1.5 pr-3">
-              <span className="font-mono font-semibold tabular-nums text-[#fafafa]">
-                {courses.length}
-              </span>
-              <span className="text-[#a1a1aa]">Kurse</span>
-            </div>
-            <div className="flex items-center gap-1.5 px-3">
-              <span className="font-mono font-semibold tabular-nums text-[#fafafa]">
-                {lessons.length}
-              </span>
-              <span className="text-[#a1a1aa]">Lektionen</span>
-            </div>
-            <div className="flex items-center gap-1.5 pl-3">
-              <span className="font-mono font-semibold tabular-nums text-[#fafafa]">
-                {uploadedVideoCount}
-              </span>
-              <span className="text-[#a1a1aa]">
-                {uploadedVideoCount === 1 ? 'Video' : 'Videos'}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-end justify-between gap-4 flex-wrap">
+        <div
+          className={`flex ${
+            compact ? 'flex-col gap-3' : 'items-end justify-between gap-4 flex-wrap'
+          }`}
+        >
           <div>
             <h1 className="text-[24px] font-bold tracking-tight text-[#fafafa] leading-tight">
               Admin Panel
             </h1>
             <p className="text-[12.5px] text-[#a1a1aa] mt-0.5">
-              Lektionen gestalten, Aufgaben testen &amp; Erklärvideos verwalten
+              Lektionen gestalten &amp; Erklärvideos verwalten
             </p>
           </div>
 
           {/* Sliding Segmented Control matching SettingsView */}
-          <div className="theme-segmented-track relative grid grid-cols-2 rounded-xl border border-[#27272a] bg-[#141416] p-1 w-full sm:w-[320px]">
+          <div
+            className={`theme-segmented-track relative grid grid-cols-2 rounded-xl border border-[#27272a] bg-[#141416] p-1 ${
+              compact ? 'w-full' : 'w-full sm:w-[300px]'
+            }`}
+          >
             <div
               aria-hidden="true"
               className="theme-segmented-slider pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-lg bg-[#27272a] shadow-sm transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
@@ -160,14 +142,14 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
               >
                 <polygon points="6 3 20 12 6 21 6 3" />
               </svg>
-              <span>Videos &amp; Tutorials</span>
+              <span>Videos</span>
             </button>
           </div>
         </div>
       </div>
 
-      {/* Main Split-Pane Workspace (fixed height on desktop, smooth independent scroll) */}
-      <div className="flex-1 min-h-0 overflow-y-auto md:overflow-hidden admin-scroll p-4 md:p-5">
+      {/* Main Split-Pane / Mobile Workspace */}
+      <div className="flex-1 min-h-0 overflow-hidden p-4 md:p-5">
         {loading ? (
           <div className="h-full flex flex-col items-center justify-center gap-3 py-12">
             <div className="w-6 h-6 rounded-full border-2 border-[#27272a] border-t-[#fafafa] animate-spin" />
@@ -186,6 +168,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
           </div>
         ) : tab === 'lessons' ? (
           <AdminLessonEditor
+            compact={compact}
             courses={courses}
             lessons={lessons}
             tutorials={tutorials}
@@ -197,6 +180,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
           />
         ) : (
           <AdminVideoManager
+            compact={compact}
             courses={courses}
             tutorials={tutorials}
             onTutorialsChange={setTutorials}

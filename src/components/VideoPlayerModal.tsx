@@ -47,10 +47,12 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
   const [activeChapterIdx, setActiveChapterIdx] = useState(0);
   const [resolution, setResolution] = useState<string>('1080p');
   const [resMenuOpen, setResMenuOpen] = useState(false);
+  const [controlsVisible, setControlsVisible] = useState(true);
   const [volume, setVolume] = useState(75);
   const [lastNonZeroVol, setLastNonZeroVol] = useState(75);
 
   const draggingVolRef = useRef(false);
+  const hideOverlayTimerRef = useRef<number | null>(null);
   const volTrackRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const hasInteractedRef = useRef(false);
@@ -66,6 +68,7 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
     hasInteractedRef.current = false;
     setIsPlaying(false);
     setResMenuOpen(false);
+    setControlsVisible(true);
     if (videoRef.current && tutorial.video_url) {
       const targetTime =
         tutorial.duration_seconds > 0 ? (tutorial.duration_seconds * initPct) / 100 : 0;
@@ -76,6 +79,24 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
       }
     }
   }, [tutorial?.id]);
+
+  // YouTube-style auto-hide overlay while playing (tap video to toggle)
+  useEffect(() => {
+    if (hideOverlayTimerRef.current) {
+      window.clearTimeout(hideOverlayTimerRef.current);
+      hideOverlayTimerRef.current = null;
+    }
+    if (isPlaying && controlsVisible && !resMenuOpen && !draggingVolRef.current) {
+      hideOverlayTimerRef.current = window.setTimeout(() => {
+        setControlsVisible(false);
+      }, 2800);
+    }
+    return () => {
+      if (hideOverlayTimerRef.current) {
+        window.clearTimeout(hideOverlayTimerRef.current);
+      }
+    };
+  }, [isPlaying, controlsVisible, resMenuOpen]);
 
   // Sync HTML5 <video> play/pause state
   useEffect(() => {
@@ -161,7 +182,7 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
   return (
     <div
       onClick={() => setResMenuOpen(false)}
-      className="absolute inset-0 z-50 bg-[#09090b] flex flex-col"
+      className="animate-modal-enter absolute inset-0 z-50 bg-[#09090b] flex flex-col"
     >
       {/* Top-Bar: Nur < Zurück */}
       <div className="flex items-center justify-between px-5 pt-5 pb-3 border-b border-[#27272a]">
@@ -187,11 +208,22 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
         </button>
       </div>
 
-      {/* Video Viewport */}
+      {/* Video Viewport (YouTube-style tap-to-toggle overlay) */}
       <div
-        className={`relative w-full h-[228px] ${
+        onClick={() => {
+          if (resMenuOpen) {
+            setResMenuOpen(false);
+            return;
+          }
+          if (isPlaying) {
+            setControlsVisible((v) => !v);
+          } else {
+            setControlsVisible(true);
+          }
+        }}
+        className={`relative w-full h-[228px] md:h-[340px] ${
           hasRealVideo ? 'bg-black' : 'bg-[#111113] math-grid'
-        } border-b border-[#27272a] flex flex-col items-center justify-center p-6 pb-14 text-center overflow-hidden`}
+        } border-b border-[#27272a] flex flex-col items-center justify-center p-6 pb-14 text-center overflow-hidden select-none cursor-pointer`}
       >
         {hasRealVideo && tutorial.video_url && (
           <video
@@ -214,6 +246,7 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
             }}
             onEnded={() => {
               setIsPlaying(false);
+              setControlsVisible(true);
               setCurrentPct(100);
               onSaveProgress(tutorial.id, 100);
             }}
@@ -221,10 +254,21 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
           />
         )}
         {hasRealVideo && (
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/25" />
+          <div
+            className={`pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-black/30 transition-opacity duration-300 ${
+              controlsVisible || !isPlaying ? 'opacity-100' : 'opacity-0'
+            }`}
+          />
         )}
         {/* Top-Right Monitor Resolution Picker */}
-        <div className="absolute top-3 right-3 z-30" onClick={(e) => e.stopPropagation()}>
+        <div
+          className={`absolute top-3 right-3 z-30 transition-all duration-300 ${
+            controlsVisible || !isPlaying
+              ? 'opacity-100 translate-y-0'
+              : 'opacity-0 -translate-y-1 pointer-events-none'
+          }`}
+          onClick={(e) => e.stopPropagation()}
+        >
           <button
             type="button"
             onClick={() => setResMenuOpen((prev) => !prev)}
@@ -315,13 +359,22 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
         <button
           type="button"
           aria-label={isPlaying ? 'Pause' : 'Abspielen'}
-          onClick={() => {
+          onClick={(e) => {
+            e.stopPropagation();
             hasInteractedRef.current = true;
-            setIsPlaying((prev) => !prev);
+            setIsPlaying((prev) => {
+              const next = !prev;
+              if (!next) setControlsVisible(true);
+              return next;
+            });
           }}
           className={`keep-dark-btn relative z-20 ${
             hasRealVideo ? 'mt-4 bg-[#fafafa]/90' : 'mt-3.5 bg-[#fafafa]'
-          } w-11 h-11 rounded-full text-[#18181b] flex items-center justify-center shadow-lg cursor-pointer hover:scale-105 transition-transform`}
+          } w-12 h-12 rounded-full text-[#18181b] flex items-center justify-center shadow-lg cursor-pointer hover:scale-105 active:scale-95 transition-all duration-300 ${
+            controlsVisible || !isPlaying
+              ? 'opacity-100 scale-100'
+              : 'opacity-0 scale-90 pointer-events-none'
+          }`}
         >
           {isPlaying ? (
             <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="currentColor">
@@ -343,7 +396,14 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
         </button>
 
         {/* Bottom-Right Vertical ("Hochkant") YouTube Volume Capsule */}
-        <div className="absolute right-3 bottom-9 z-20 flex flex-col items-center gap-2 rounded-full border border-[#27272a] bg-[#09090b]/85 backdrop-blur-sm px-2 py-2.5 shadow-lg">
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className={`absolute right-3 bottom-10 z-20 flex flex-col items-center gap-2 rounded-full border border-[#27272a] bg-[#09090b]/85 backdrop-blur-sm px-2 py-2.5 shadow-lg transition-all duration-300 ${
+            controlsVisible || !isPlaying
+              ? 'opacity-100 translate-x-0'
+              : 'opacity-0 translate-x-2 pointer-events-none'
+          }`}
+        >
           <div
             ref={volTrackRef}
             role="slider"
@@ -430,7 +490,14 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
         </div>
 
         {/* Bottom Timestamp & Progress Bar */}
-        <div className="absolute bottom-2.5 left-4 right-4 space-y-1.5">
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className={`absolute bottom-2.5 left-4 right-4 space-y-1.5 transition-all duration-300 ${
+            controlsVisible || !isPlaying
+              ? 'opacity-100 translate-y-0'
+              : 'opacity-0 translate-y-1 pointer-events-none'
+          }`}
+        >
           <div className="flex items-center justify-between">
             <div className="font-mono text-[10.5px] text-[#a1a1aa]">
               <span className="text-[#e4e4e7]">{currentTimeStr}</span> /{' '}

@@ -123,7 +123,7 @@ export const ProfilView: React.FC<ProfilViewProps> = ({
   }, [weekBars, dailyActivity.length, profile.total_minutes_week]);
 
   return (
-    <div className="flex-1 overflow-y-auto no-scrollbar px-5 pt-4 pb-32 space-y-5">
+    <div className="animate-view-enter flex-1 overflow-y-auto no-scrollbar px-5 pt-4 pb-32 space-y-5 max-w-[680px] mx-auto w-full">
       {/* Header */}
       <div className="pt-1 flex items-end justify-between gap-3">
         <div>

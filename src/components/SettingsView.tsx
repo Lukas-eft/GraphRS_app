@@ -197,7 +197,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   };
 
   return (
-    <div className="flex-1 overflow-y-auto no-scrollbar px-5 pt-4 pb-32 space-y-5">
+    <div className="animate-view-enter flex-1 overflow-y-auto no-scrollbar px-5 pt-4 pb-32">
+      <div className="max-w-[640px] mx-auto w-full space-y-5">
       {/* Back Button + Title */}
       <div className="space-y-2.5">
         <button
@@ -716,6 +717,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       <p className="text-center font-mono text-[10.5px] text-[#71717a] pb-2">
         Graph.rs(a) · Version 1.0.0
       </p>
+      </div>
     </div>
   );
 };

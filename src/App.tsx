@@ -60,6 +60,32 @@ export function App() {
   const [previewLessonModal, setPreviewLessonModal] = useState<Lesson | null>(null);
   const [activeVideoModal, setActiveVideoModal] = useState<Tutorial | null>(null);
   const [settingsFocusGoal, setSettingsFocusGoal] = useState(false);
+  const [deviceMode, setDeviceMode] = useState<'phone' | 'ipad'>(() => {
+    try {
+      return localStorage.getItem('graphrs_device_mode') === 'ipad' ? 'ipad' : 'phone';
+    } catch {
+      return 'phone';
+    }
+  });
+  const [isDesktopViewport, setIsDesktopViewport] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
+  );
+
+  useEffect(() => {
+    const onResize = () => setIsDesktopViewport(window.innerWidth >= 1024);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  const handleSetDeviceMode = (next: 'phone' | 'ipad') => {
+    playTapSound();
+    setDeviceMode(next);
+    try {
+      localStorage.setItem('graphrs_device_mode', next);
+    } catch {
+      // ignore storage restrictions
+    }
+  };
 
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -473,16 +499,95 @@ export function App() {
     effectiveView === 'admin' ||
     !workspace;
 
+  const isCompactAdmin = isDesktopViewport
+    ? deviceMode === 'phone'
+    : typeof window !== 'undefined' && window.innerWidth < 768;
+
   return (
     <div
-      className={`app-desktop-backdrop min-h-[100dvh] w-full flex items-center justify-center sm:py-4 ${
+      className={`app-desktop-backdrop min-h-[100dvh] w-full flex flex-col items-center justify-center lg:py-4 lg:gap-3 ${
         isLight ? 'backdrop-light' : ''
       }`}
     >
+      {/* Desktop PC Device Switcher: Handy <-> iPad */}
+      <div
+        className={`hidden lg:inline-grid relative grid-cols-2 rounded-full border p-1 shadow-lg ${
+          isLight
+            ? 'border-[#d4d4d8] bg-[#ffffff]/90 backdrop-blur-md'
+            : 'border-[#27272a] bg-[#141416]/90 backdrop-blur-md'
+        }`}
+      >
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            isLight ? 'bg-[#18181b]' : 'bg-[#fafafa]'
+          }`}
+          style={{
+            transform: deviceMode === 'ipad' ? 'translateX(100%)' : 'translateX(0%)',
+          }}
+        />
+        <button
+          type="button"
+          onClick={() => handleSetDeviceMode('phone')}
+          className={`relative z-10 inline-flex items-center justify-center gap-1.5 rounded-full px-3.5 py-1 text-[12px] font-semibold transition-colors cursor-pointer ${
+            deviceMode === 'phone'
+              ? isLight
+                ? 'text-[#fafafa]'
+                : 'text-[#18181b]'
+              : 'text-[#71717a] hover:text-[#a1a1aa]'
+          }`}
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="13"
+            height="13"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <rect width="14" height="20" x="5" y="2" rx="2" ry="2" />
+            <path d="M12 18h.01" />
+          </svg>
+          <span>Handy</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => handleSetDeviceMode('ipad')}
+          className={`relative z-10 inline-flex items-center justify-center gap-1.5 rounded-full px-3.5 py-1 text-[12px] font-semibold transition-colors cursor-pointer ${
+            deviceMode === 'ipad'
+              ? isLight
+                ? 'text-[#fafafa]'
+                : 'text-[#18181b]'
+              : 'text-[#71717a] hover:text-[#a1a1aa]'
+          }`}
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="13"
+            height="13"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <rect width="18" height="20" x="3" y="2" rx="2" ry="2" />
+            <line x1="12" x2="12.01" y1="18" y2="18" />
+          </svg>
+          <span>iPad</span>
+        </button>
+      </div>
+
       <div
         className={`app-shell flex flex-col select-none ${
-          effectiveView === 'admin' ? 'app-shell-admin' : ''
-        } ${isLight ? 'phone-light' : ''}`}
+          deviceMode === 'ipad' ? 'app-shell-ipad' : ''
+        } ${effectiveView === 'admin' ? 'app-shell-admin' : ''} ${
+          isLight ? 'phone-light' : ''
+        }`}
       >
         {booting ? (
           <div className="flex-1 flex flex-col items-center justify-center gap-3 bg-[#09090b]">
@@ -601,6 +706,7 @@ export function App() {
 
             {effectiveView === 'admin' && workspace && workspace.profile.is_admin && (
               <AdminPanelView
+                compact={isCompactAdmin}
                 onBack={() => setView('profil')}
                 onPreviewLesson={(lesson) => setPreviewLessonModal(lesson)}
                 onPreviewTutorial={(tut) => setActiveVideoModal(tut)}

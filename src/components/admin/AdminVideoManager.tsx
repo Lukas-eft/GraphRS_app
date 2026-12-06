@@ -5,9 +5,11 @@ import {
   upsertTutorialAsAdmin,
 } from '../../lib/api';
 import type { Course, Tutorial, TutorialChapter } from '../../types/database';
+import { AppleWheelSelect } from '../AppleWheelSelect';
 import { MathFormula } from '../MathText';
 
 interface AdminVideoManagerProps {
+  compact?: boolean;
   courses: Course[];
   tutorials: Tutorial[];
   onTutorialsChange: (next: Tutorial[]) => void;
@@ -89,6 +91,7 @@ function createEmptyDraft(nextSortOrder: number): TutorialDraft {
 }
 
 export const AdminVideoManager: React.FC<AdminVideoManagerProps> = ({
+  compact = false,
   courses,
   tutorials,
   onTutorialsChange,
@@ -97,6 +100,7 @@ export const AdminVideoManager: React.FC<AdminVideoManagerProps> = ({
   onCatalogSynced,
 }) => {
   const [search, setSearch] = useState('');
+  const [mobilePane, setMobilePane] = useState<'list' | 'editor'>('list');
   const [draft, setDraft] = useState<TutorialDraft>(() =>
     createEmptyDraft(tutorials.length + 1)
   );
@@ -105,8 +109,8 @@ export const AdminVideoManager: React.FC<AdminVideoManagerProps> = ({
   const [dragActive, setDragActive] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [confirmDeleteActive, setConfirmDeleteActive] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [advancedOpen, setAdvancedOpen] = useState(false);
 
@@ -170,7 +174,8 @@ export const AdminVideoManager: React.FC<AdminVideoManagerProps> = ({
     }
     setSelectedFile(null);
     setFormError(null);
-    setConfirmDeleteId(null);
+    setConfirmDeleteActive(false);
+    if (compact) setMobilePane('editor');
     setDraft({
       id: t.id,
       course_id: t.course_id || '',
@@ -199,6 +204,8 @@ export const AdminVideoManager: React.FC<AdminVideoManagerProps> = ({
     }
     setSelectedFile(null);
     setFormError(null);
+    setConfirmDeleteActive(false);
+    if (compact) setMobilePane('editor');
     setDraft(createEmptyDraft(tutorials.length + 1));
   };
 
@@ -287,37 +294,66 @@ export const AdminVideoManager: React.FC<AdminVideoManagerProps> = ({
     }
   };
 
-  const handleDelete = async (t: Tutorial) => {
-    setDeletingId(t.id);
+  const handleDeleteCurrent = async () => {
+    if (!draft.id) return;
+    const t = tutorials.find((item) => item.id === draft.id);
+    if (!t) return;
+    setDeleting(true);
     try {
       await deleteTutorialAsAdmin(t);
       const next = tutorials.filter((item) => item.id !== t.id);
       onTutorialsChange(next);
-      if (draft.id === t.id) handleResetNew();
-      setConfirmDeleteId(null);
+      handleResetNew();
       await onCatalogSynced();
       onShowToast(`Tutorial „${t.title}“ gelöscht`);
     } catch (err) {
       onShowToast(err instanceof Error ? err.message : 'Löschen fehlgeschlagen.');
     } finally {
-      setDeletingId(null);
+      setDeleting(false);
     }
   };
 
   const previewVideoSrc = localPreviewUrl || draft.video_url || '';
+  const loadedTutorial = draft.id ? tutorials.find((t) => t.id === draft.id) : undefined;
+  const showList = !compact || mobilePane === 'list';
+  const showEditor = !compact || mobilePane === 'editor';
+
+  const categoryOptions = useMemo(
+    () => CATEGORIES.map((c) => ({ id: c, label: c })),
+    []
+  );
+  const courseOptions = useMemo(
+    () => [
+      { id: '', label: 'Kein spezieller Kurs' },
+      ...courses.map((c) => ({ id: c.id, label: c.title })),
+    ],
+    [courses]
+  );
 
   return (
-    <div className="md:h-full grid grid-cols-1 md:grid-cols-12 gap-5 md:min-h-0">
-      {/* Left Sidebar: Full-height independently scrollable Tutorials list */}
-      <div className="md:col-span-5 md:h-full flex flex-col gap-3 md:min-h-0">
-        <div className="shrink-0 flex items-center justify-between gap-2 px-0.5">
-          <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
+    <div
+      className={`h-full grid gap-5 min-h-0 ${
+        compact ? 'grid-cols-1' : 'grid-cols-12'
+      }`}
+    >
+      {/* Left Sidebar: Clean SettingsView / ProfilView list style */}
+      {showList && (
+      <div
+        className={`${
+          compact ? 'col-span-1' : 'col-span-5'
+        } h-full flex flex-col gap-3 min-h-0 animate-view-enter`}
+      >
+        <div className="shrink-0 flex items-center justify-between gap-2 px-1">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
             Tutorials ({tutorials.length})
           </span>
           <button
             type="button"
-            onClick={handleResetNew}
-            className="keep-dark-btn rounded-lg bg-[#fafafa] hover:bg-[#e4e4e7] text-[#18181b] px-2.5 py-1 text-[11.5px] font-semibold transition-colors cursor-pointer"
+            onClick={() => {
+              handleResetNew();
+              if (compact) setMobilePane('editor');
+            }}
+            className="keep-dark-btn rounded-xl bg-[#fafafa] hover:bg-[#e4e4e7] text-[#18181b] px-3 py-1.5 text-[12px] font-semibold transition-colors cursor-pointer"
           >
             + Neues Video
           </button>
@@ -350,150 +386,167 @@ export const AdminVideoManager: React.FC<AdminVideoManagerProps> = ({
 
         <div className="flex-1 min-h-[260px] md:min-h-0 rounded-2xl border border-[#27272a] bg-[#141416] divide-y divide-[#27272a] overflow-y-auto admin-scroll">
           {filteredTutorials.length === 0 ? (
-            <div className="p-6 text-center text-[12.5px] text-[#a1a1aa]">
+            <div className="p-6 text-center text-[13px] text-[#a1a1aa]">
               Keine passenden Tutorials gefunden.
             </div>
           ) : (
             filteredTutorials.map((t) => {
               const isSelected = draft.id === t.id;
-              const isConfirming = confirmDeleteId === t.id;
               return (
-                <div
+                <button
                   key={t.id}
-                  className={`px-3.5 py-3 transition-colors ${
+                  type="button"
+                  onClick={() => handleEditTutorial(t)}
+                  className={`w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
                     isSelected ? 'bg-[#18181b]' : 'hover:bg-[#18181b]/60'
                   }`}
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleEditTutorial(t)}
-                      className="text-left min-w-0 flex-1 cursor-pointer"
-                    >
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        {isSelected && (
-                          <span className="status-dot-accent w-1.5 h-1.5 rounded-full bg-[#fafafa] shrink-0" />
-                        )}
-                        <span className="text-[11px] font-medium text-[#a1a1aa]">
-                          {t.category} · <span className="font-mono tabular-nums">{t.duration}</span>
-                        </span>
-                        {t.video_url && (
-                          <span className="keep-dark-badge rounded-full border border-[#3f3f46] bg-[#18181b] px-1.5 py-0.5 font-mono text-[9.5px] font-semibold uppercase text-[#fafafa]">
-                            Video
-                          </span>
-                        )}
-                        {t.is_featured && (
-                          <span className="rounded-full border border-[#27272a] bg-[#09090b] px-1.5 py-0.5 text-[10px] font-medium text-[#e4e4e7]">
-                            Featured
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-[13.5px] font-semibold text-[#fafafa] truncate mt-0.5">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      {isSelected && (
+                        <span className="status-dot-accent w-1.5 h-1.5 rounded-full bg-[#fafafa] shrink-0" />
+                      )}
+                      <p className="text-[13.5px] font-semibold text-[#fafafa] truncate">
                         {t.title}
                       </p>
-                      <p className="text-[12px] text-[#a1a1aa] truncate mt-0.5">{t.subtitle}</p>
-                    </button>
-
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => onPreviewTutorial(t)}
-                        title="Im Player ansehen"
-                        aria-label="Im Player ansehen"
-                        className="w-7 h-7 rounded-lg border border-[#27272a] bg-[#09090b] hover:bg-[#27272a] flex items-center justify-center text-[#a1a1aa] hover:text-[#fafafa] transition-colors cursor-pointer"
-                      >
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          width="12"
-                          height="12"
-                          viewBox="0 0 24 24"
-                          fill="currentColor"
-                        >
-                          <polygon points="6 3 20 12 6 21 6 3" />
-                        </svg>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setConfirmDeleteId(isConfirming ? null : t.id)}
-                        title="Löschen"
-                        aria-label="Löschen"
-                        className="w-7 h-7 rounded-lg border border-[#27272a] bg-[#09090b] hover:border-[#dc2626]/50 hover:bg-[#dc2626]/10 flex items-center justify-center text-[#a1a1aa] hover:text-[#dc2626] transition-colors cursor-pointer"
-                      >
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          width="13"
-                          height="13"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        >
-                          <path d="M3 6h18" />
-                          <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
-                          <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
-                        </svg>
-                      </button>
                     </div>
+                    <p className="text-[11.5px] text-[#a1a1aa] mt-0.5 truncate">
+                      {t.category} · {t.duration}
+                      {t.video_url ? ' · Video aktiv' : ''}
+                      {t.is_featured ? ' · Featured' : ''}
+                    </p>
                   </div>
-
-                  {isConfirming && (
-                    <div className="mt-2.5 pt-2.5 border-t border-[#27272a] flex items-center justify-between gap-2">
-                      <span className="text-[12px] font-medium text-[#dc2626]">
-                        Tutorial löschen?
-                      </span>
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDeleteId(null)}
-                          className="rounded-lg border border-[#27272a] bg-[#09090b] hover:bg-[#27272a] px-2.5 py-1 text-[11.5px] font-medium text-[#e4e4e7] transition-colors cursor-pointer"
-                        >
-                          Abbrechen
-                        </button>
-                        <button
-                          type="button"
-                          disabled={deletingId === t.id}
-                          onClick={() => handleDelete(t)}
-                          className="rounded-lg bg-[#dc2626] hover:bg-[#b91c1c] px-2.5 py-1 text-[11.5px] font-semibold text-white transition-colors cursor-pointer"
-                        >
-                          {deletingId === t.id ? '...' : 'Löschen'}
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="15"
+                    height="15"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke={isSelected ? '#fafafa' : '#71717a'}
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="shrink-0"
+                  >
+                    <path d="m9 18 6-6-6-6" />
+                  </svg>
+                </button>
               );
             })
           )}
         </div>
       </div>
+      )}
 
       {/* Right Pane: Sticky Header + Scrollable Form + Sticky Save Footer */}
+      {showEditor && (
       <form
         onSubmit={handleSave}
-        className="md:col-span-7 md:h-full flex flex-col md:min-h-0 rounded-2xl border border-[#27272a] bg-[#141416] overflow-hidden"
+        className={`${
+          compact ? 'col-span-1' : 'col-span-7'
+        } h-full flex flex-col min-h-0 rounded-2xl border border-[#27272a] bg-[#141416] overflow-hidden animate-view-enter`}
       >
         {/* Sticky Header */}
-        <div className="shrink-0 px-5 py-3.5 border-b border-[#27272a] flex items-center justify-between gap-3">
+        <div className="shrink-0 px-5 py-3.5 border-b border-[#27272a] flex items-center justify-between gap-3 flex-wrap">
           <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
+            {compact && (
+              <button
+                type="button"
+                onClick={() => setMobilePane('list')}
+                className="inline-flex items-center gap-1 text-[12px] font-medium text-[#a1a1aa] hover:text-[#fafafa] mb-1 cursor-pointer"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="m15 18-6-6 6-6" />
+                </svg>
+                <span>Tutorials</span>
+              </button>
+            )}
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
               {draft.id ? 'Tutorial bearbeiten' : 'Neues Video-Tutorial'}
             </p>
             <h2 className="text-[16px] font-bold tracking-tight text-[#fafafa] truncate mt-0.5">
               {draft.title.trim() || 'Video hochladen & veröffentlichen'}
             </h2>
           </div>
-          {draft.id && (
-            <button
-              type="button"
-              onClick={handleResetNew}
-              className="rounded-xl border border-[#27272a] bg-[#18181b] hover:bg-[#27272a] px-3 py-1.5 text-[12px] font-medium text-[#fafafa] transition-colors cursor-pointer shrink-0"
-            >
-              Neu anlegen
-            </button>
+          {loadedTutorial && (
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => onPreviewTutorial(loadedTutorial)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#27272a] bg-[#18181b] hover:bg-[#27272a] px-3 py-2 text-[12px] font-semibold text-[#fafafa] transition-colors cursor-pointer"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="12"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                >
+                  <polygon points="6 3 20 12 6 21 6 3" />
+                </svg>
+                <span>Player</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteActive((v) => !v)}
+                title="Tutorial löschen"
+                aria-label="Tutorial löschen"
+                className="w-9 h-9 rounded-xl border border-[#27272a] bg-[#09090b] hover:border-[#dc2626]/50 hover:bg-[#dc2626]/10 flex items-center justify-center text-[#a1a1aa] hover:text-[#dc2626] transition-colors cursor-pointer"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M3 6h18" />
+                  <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+                  <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+                </svg>
+              </button>
+            </div>
           )}
         </div>
+
+        {confirmDeleteActive && loadedTutorial && (
+          <div className="shrink-0 px-5 py-2.5 bg-[#dc2626]/10 border-b border-[#dc2626]/30 flex items-center justify-between gap-3">
+            <span className="text-[12.5px] font-medium text-[#dc2626]">
+              Dieses Tutorial wirklich löschen?
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteActive(false)}
+                className="rounded-lg border border-[#27272a] bg-[#141416] px-3 py-1 text-[12px] font-medium text-[#fafafa] cursor-pointer"
+              >
+                Abbrechen
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={handleDeleteCurrent}
+                className="rounded-lg bg-[#dc2626] hover:bg-[#b91c1c] px-3 py-1 text-[12px] font-semibold text-white cursor-pointer"
+              >
+                {deleting ? 'Lösche...' : 'Löschen'}
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Scrollable Form Body */}
         <div className="flex-1 min-h-0 overflow-y-auto admin-scroll px-5 py-4 space-y-4">
@@ -603,33 +656,22 @@ export const AdminVideoManager: React.FC<AdminVideoManagerProps> = ({
 
             <div className="space-y-1.5">
               <label className={LABEL_CLASS}>Kategorie</label>
-              <select
+              <AppleWheelSelect
+                compact
                 value={draft.category}
-                onChange={(e) => setDraft({ ...draft, category: e.target.value })}
-                className={INPUT_CLASS}
-              >
-                {CATEGORIES.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
+                options={categoryOptions}
+                onChange={(val) => setDraft({ ...draft, category: val })}
+              />
             </div>
 
             <div className="space-y-1.5">
               <label className={LABEL_CLASS}>Zugeordneter Kurs</label>
-              <select
+              <AppleWheelSelect
+                compact
                 value={draft.course_id}
-                onChange={(e) => setDraft({ ...draft, course_id: e.target.value })}
-                className={INPUT_CLASS}
-              >
-                <option value="">Kein spezieller Kurs</option>
-                {courses.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.title}
-                  </option>
-                ))}
-              </select>
+                options={courseOptions}
+                onChange={(val) => setDraft({ ...draft, course_id: val })}
+              />
             </div>
           </div>
 
@@ -747,17 +789,12 @@ export const AdminVideoManager: React.FC<AdminVideoManagerProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1.5">
                     <label className={LABEL_CLASS}>Thumbnail-Typ</label>
-                    <select
+                    <AppleWheelSelect
+                      compact
                       value={draft.thumb_type}
-                      onChange={(e) => setDraft({ ...draft, thumb_type: e.target.value })}
-                      className="w-full rounded-xl border border-[#27272a] bg-[#141416] px-3 py-2 text-[12.5px] text-[#fafafa] focus:outline-none focus:border-[#52525b]"
-                    >
-                      {THUMB_TYPES.map((t) => (
-                        <option key={t.id} value={t.id}>
-                          {t.label}
-                        </option>
-                      ))}
-                    </select>
+                      options={THUMB_TYPES}
+                      onChange={(val) => setDraft({ ...draft, thumb_type: val })}
+                    />
                   </div>
 
                   <div className="flex items-center justify-between gap-2 rounded-xl border border-[#27272a] bg-[#141416] px-3.5 py-2 self-end">
@@ -882,7 +919,7 @@ export const AdminVideoManager: React.FC<AdminVideoManagerProps> = ({
           <button
             type="submit"
             disabled={saving}
-            className="keep-dark-btn w-full rounded-xl bg-[#fafafa] hover:bg-[#e4e4e7] disabled:opacity-60 text-[#18181b] py-2.5 text-[13.5px] font-semibold transition-colors cursor-pointer"
+            className="keep-dark-btn w-full rounded-xl bg-[#fafafa] hover:bg-[#e4e4e7] active:scale-[0.99] disabled:opacity-60 text-[#18181b] py-2.5 text-[13.5px] font-semibold transition-all cursor-pointer"
           >
             {uploading
               ? 'Video wird hochgeladen...'
@@ -894,6 +931,7 @@ export const AdminVideoManager: React.FC<AdminVideoManagerProps> = ({
           </button>
         </div>
       </form>
+      )}
     </div>
   );
 };

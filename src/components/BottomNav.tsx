@@ -27,8 +27,8 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeView, onSelectTab })
     <>
       <div className="bottom-fade-mask pointer-events-none absolute bottom-0 left-0 right-0 h-28 bg-gradient-to-t from-[#09090b] via-[#09090b]/90 to-transparent z-20" />
 
-      <div className="absolute bottom-6 left-4 right-4 z-30">
-        <nav className="relative rounded-full border border-[#27272a] bg-[#141416]/90 backdrop-blur-xl p-1.5 grid grid-cols-4 items-center shadow-2xl">
+      <div className="absolute bottom-6 left-4 right-4 z-30 flex justify-center pointer-events-none">
+        <nav className="pointer-events-auto relative w-full max-w-[380px] rounded-full border border-[#27272a] bg-[#141416]/90 backdrop-blur-xl p-1.5 grid grid-cols-4 items-center shadow-2xl">
           {/* Smooth Sliding Active Pill Indicator */}
           <span
             aria-hidden="true"
