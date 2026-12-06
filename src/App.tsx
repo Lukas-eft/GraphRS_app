@@ -17,6 +17,7 @@ import {
   AccountRevokedError,
   completeLessonInDb,
   fetchRealLeaderboard,
+  fetchTutorialsAndProgress,
   joinCourseByCode,
   loadUserWorkspace,
   removeUserAvatar,
@@ -559,6 +560,23 @@ export function App() {
     }
   };
 
+  // Pull fresh tutorials & watch progress directly from Supabase whenever the Videos tab opens
+  useEffect(() => {
+    if (view !== 'tutorials' || !userId) return;
+    let cancelled = false;
+    fetchTutorialsAndProgress(userId)
+      .then(({ tutorials, tutorialProgress }) => {
+        if (cancelled) return;
+        setWorkspace((prev) => (prev ? { ...prev, tutorials, tutorialProgress } : prev));
+      })
+      .catch(() => {
+        // keep cached state on transient network error
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [view, userId]);
+
   const effectiveView: AppView =
     view === 'admin' && !workspace?.profile.is_admin ? 'home' : view;
   const hideNav =
@@ -761,6 +779,9 @@ export function App() {
               <TutorialsView
                 tutorials={workspace.tutorials}
                 tutorialProgress={workspace.tutorialProgress}
+                activeCourseId={activeCourse?.id ?? null}
+                lessons={activeCourseLessons}
+                lessonProgress={workspace.lessonProgress}
                 onOpenVideo={(t) => setActiveVideoModal(t)}
               />
             )}

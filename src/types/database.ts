@@ -105,6 +105,7 @@ export interface UserTutorialProgress {
   tutorial_id: string;
   progress_percent: number;
   status: 'new' | 'in_progress' | 'completed';
+  updated_at?: string;
 }
 
 export interface DailyActivity {

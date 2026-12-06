@@ -1,9 +1,17 @@
 import React, { useMemo, useState } from 'react';
-import type { Tutorial, UserTutorialProgress } from '../types/database';
+import type {
+  Lesson,
+  Tutorial,
+  UserLessonProgress,
+  UserTutorialProgress,
+} from '../types/database';
 
 interface TutorialsViewProps {
   tutorials: Tutorial[];
   tutorialProgress: Record<string, UserTutorialProgress>;
+  activeCourseId?: string | null;
+  lessons?: Lesson[];
+  lessonProgress?: Record<string, UserLessonProgress>;
   onOpenVideo: (tutorial: Tutorial) => void;
 }
 
@@ -174,15 +182,83 @@ function formatSeconds(sec: number): string {
 export const TutorialsView: React.FC<TutorialsViewProps> = ({
   tutorials,
   tutorialProgress,
+  activeCourseId = null,
+  lessons = [],
+  lessonProgress = {},
   onOpenVideo,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState('Alle');
 
-  const featured = useMemo(
-    () => tutorials.find((t) => t.is_featured) || tutorials[0] || null,
-    [tutorials]
-  );
+  const heroItem = useMemo<{
+    tutorial: Tutorial;
+    mode: 'continue' | 'suggestion';
+  } | null>(() => {
+    if (tutorials.length === 0) return null;
+
+    // 1. Check if there is an actual in-progress video from the backend to continue watching
+    const inProgressList = tutorials
+      .filter((t) => {
+        const prog = tutorialProgress[t.id];
+        if (!prog) return false;
+        const pct = prog.progress_percent ?? 0;
+        return prog.status === 'in_progress' || (pct > 0 && pct < 100);
+      })
+      .sort((a, b) => {
+        const aTime = tutorialProgress[a.id]?.updated_at
+          ? Date.parse(tutorialProgress[a.id].updated_at!)
+          : 0;
+        const bTime = tutorialProgress[b.id]?.updated_at
+          ? Date.parse(tutorialProgress[b.id].updated_at!)
+          : 0;
+        return bTime - aTime;
+      });
+
+    if (inProgressList.length > 0) {
+      return { tutorial: inProgressList[0], mode: 'continue' };
+    }
+
+    // 2. Otherwise pick a real backend suggestion tailored to the user's current lesson / course
+    const isUnwatched = (t: Tutorial) => {
+      const prog = tutorialProgress[t.id];
+      return !prog || (prog.status !== 'completed' && (prog.progress_percent ?? 0) === 0);
+    };
+
+    const currentLesson =
+      lessons.find((l) => lessonProgress[l.id]?.status !== 'completed') || lessons[0] || null;
+
+    if (currentLesson?.related_tutorial_id) {
+      const linked = tutorials.find((t) => t.id === currentLesson.related_tutorial_id);
+      if (linked && isUnwatched(linked)) {
+        return { tutorial: linked, mode: 'suggestion' };
+      }
+    }
+
+    const unwatched = tutorials.filter(isUnwatched);
+
+    if (activeCourseId) {
+      const courseMatches = unwatched.filter((t) => t.course_id === activeCourseId);
+      const bestCourseMatch =
+        courseMatches.find((t) => t.is_featured) ||
+        courseMatches.find((t) => Boolean(t.video_url)) ||
+        courseMatches[0];
+      if (bestCourseMatch) {
+        return { tutorial: bestCourseMatch, mode: 'suggestion' };
+      }
+    }
+
+    const bestGeneral =
+      unwatched.find((t) => t.is_featured) ||
+      unwatched.find((t) => Boolean(t.video_url)) ||
+      unwatched[0] ||
+      tutorials.find((t) => t.is_featured) ||
+      tutorials[0];
+
+    return bestGeneral ? { tutorial: bestGeneral, mode: 'suggestion' } : null;
+  }, [tutorials, tutorialProgress, activeCourseId, lessons, lessonProgress]);
+
+  const featured = heroItem?.tutorial ?? null;
+  const isContinueWatching = heroItem?.mode === 'continue';
 
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -304,11 +380,7 @@ export const TutorialsView: React.FC<TutorialsViewProps> = ({
 
             <span className="keep-dark-badge absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full border border-[#3f3f46] bg-[#09090b]/85 backdrop-blur-sm px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-[#fafafa]">
               <span className="w-1.5 h-1.5 rounded-full bg-[#fafafa]" />
-              {featuredProgress > 0 ? 'Weiter ansehen' : 'Empfohlen'}
-            </span>
-
-            <span className="keep-dark-badge absolute top-3 right-3 rounded-md border border-[#27272a] bg-[#09090b]/85 backdrop-blur-sm px-2 py-0.5 font-mono text-[11px] font-medium text-[#e4e4e7]">
-              {featured.duration}
+              {isContinueWatching ? 'Weiter ansehen' : 'Vorschlag'}
             </span>
 
             <div className="keep-dark-btn relative z-10 w-14 h-14 rounded-full bg-[#fafafa] text-[#18181b] flex items-center justify-center play-pill-shadow group-hover:scale-105 transition-transform">
@@ -353,17 +425,19 @@ export const TutorialsView: React.FC<TutorialsViewProps> = ({
               </div>
             </div>
 
-            <div className="flex items-center gap-3">
-              <div className="flex-1 h-1.5 rounded-full bg-[#27272a] overflow-hidden">
-                <div
-                  className="progress-bar-fill h-full rounded-full bg-[#fafafa] transition-all"
-                  style={{ width: `${featuredProgress}%` }}
-                />
+            {isContinueWatching && (
+              <div className="flex items-center gap-3">
+                <div className="flex-1 h-1.5 rounded-full bg-[#27272a] overflow-hidden">
+                  <div
+                    className="progress-bar-fill h-full rounded-full bg-[#fafafa] transition-all"
+                    style={{ width: `${featuredProgress}%` }}
+                  />
+                </div>
+                <span className="font-sans text-[11px] font-medium tabular-nums text-[#a1a1aa] shrink-0">
+                  {featuredElapsed} / {featured.duration.replace(/^0/, '')}
+                </span>
               </div>
-              <span className="font-mono text-[11px] text-[#a1a1aa] shrink-0">
-                {featuredElapsed} / {featured.duration.replace(/^0/, '')}
-              </span>
-            </div>
+            )}
           </div>
         </div>
       )}

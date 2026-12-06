@@ -468,6 +468,34 @@ export async function fetchRealLeaderboard(): Promise<LeaderboardEntry[]> {
   return (data || []) as LeaderboardEntry[];
 }
 
+export async function fetchTutorialsAndProgress(userId: string): Promise<{
+  tutorials: Tutorial[];
+  tutorialProgress: Record<string, UserTutorialProgress>;
+}> {
+  const [tutorialsRes, tutProgRes] = await Promise.all([
+    supabase.from('tutorials').select('*').order('sort_order', { ascending: true }),
+    supabase
+      .from('user_tutorial_progress')
+      .select('*')
+      .eq('user_id', userId)
+      .order('updated_at', { ascending: false }),
+  ]);
+
+  if (tutorialsRes.error) {
+    throw new Error(tutorialsRes.error.message);
+  }
+
+  const tutorialProgress: Record<string, UserTutorialProgress> = {};
+  (tutProgRes.data || []).forEach((row) => {
+    tutorialProgress[row.tutorial_id] = row as UserTutorialProgress;
+  });
+
+  return {
+    tutorials: (tutorialsRes.data || []) as Tutorial[],
+    tutorialProgress,
+  };
+}
+
 export async function updateCurriculumInDb(
   userId: string,
   schoolType: string,
