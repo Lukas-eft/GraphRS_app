@@ -589,7 +589,7 @@ export function App() {
     ? deviceMode === 'phone' && orientation === 'portrait'
     : typeof window !== 'undefined' && window.innerWidth < 768;
 
-  // Native mobile swipe gestures:
+  // Native mobile swipe gestures with 60fps real-time finger tracking:
   // 1) Horizontal swipe between main tabs (Lernen <-> Tutorials <-> Liga <-> Profil)
   // 2) Left-edge swipe right to go back from Settings / Admin / VideoPlayerModal
   const swipeStartRef = useRef<{
@@ -597,7 +597,18 @@ export function App() {
     y: number;
     time: number;
     blocked: boolean;
+    lockedAxis: 'x' | 'y' | null;
   } | null>(null);
+  const [swipeDragX, setSwipeDragX] = useState(0);
+  const [isSwiping, setIsSwiping] = useState(false);
+  const [swipeAnimDir, setSwipeAnimDir] = useState<'from-right' | 'from-left' | null>(null);
+
+  const MAIN_TABS: Array<'home' | 'tutorials' | 'liga' | 'profil'> = [
+    'home',
+    'tutorials',
+    'liga',
+    'profil',
+  ];
 
   const handleShellTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
     if (e.touches.length !== 1) {
@@ -630,28 +641,86 @@ export function App() {
       y: t.clientY,
       time: Date.now(),
       blocked,
+      lockedAxis: null,
     };
+  };
+
+  const handleShellTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    const start = swipeStartRef.current;
+    if (!start || start.blocked || e.touches.length !== 1) return;
+    if (activeLessonModal || previewLessonModal || addCourseOpen || authModalOpen) return;
+
+    const t = e.touches[0];
+    const dx = t.clientX - start.x;
+    const dy = t.clientY - start.y;
+    const absX = Math.abs(dx);
+    const absY = Math.abs(dy);
+
+    if (!start.lockedAxis) {
+      if (absX < 10 && absY < 10) return;
+      if (absX > absY * 1.2) {
+        start.lockedAxis = 'x';
+      } else {
+        start.lockedAxis = 'y';
+        return;
+      }
+    }
+
+    if (start.lockedAxis !== 'x') return;
+
+    // Edge-swipe back on Settings / Admin
+    if (effectiveView === 'settings' || effectiveView === 'admin') {
+      if (start.x <= 44 && dx > 0) {
+        setIsSwiping(true);
+        setSwipeDragX(Math.min(120, dx * 0.72));
+      }
+      return;
+    }
+
+    if (activeVideoModal) return;
+
+    const currentIdx = MAIN_TABS.indexOf(effectiveView as 'home' | 'tutorials' | 'liga' | 'profil');
+    if (currentIdx === -1) return;
+
+    const atLeftEdge = currentIdx === 0 && dx > 0;
+    const atRightEdge = currentIdx === MAIN_TABS.length - 1 && dx < 0;
+    const damped = atLeftEdge || atRightEdge ? dx * 0.2 : dx * 0.65;
+    setIsSwiping(true);
+    setSwipeDragX(Math.max(-110, Math.min(110, damped)));
   };
 
   const handleShellTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
     const start = swipeStartRef.current;
     swipeStartRef.current = null;
-    if (!start || start.blocked || e.changedTouches.length !== 1) return;
+    setIsSwiping(false);
 
-    const dt = Date.now() - start.time;
-    if (dt > 600) return;
+    if (!start || start.blocked || e.changedTouches.length !== 1) {
+      setSwipeDragX(0);
+      return;
+    }
 
+    const dt = Math.max(1, Date.now() - start.time);
     const end = e.changedTouches[0];
     const dx = end.clientX - start.x;
     const dy = end.clientY - start.y;
     const absX = Math.abs(dx);
     const absY = Math.abs(dy);
+    const velocity = absX / dt;
 
-    if (absX < 56 || absX < absY * 1.45) return;
+    const isIntentionalHorizontal =
+      start.lockedAxis === 'x' &&
+      absX > absY * 1.15 &&
+      (absX >= 46 || (absX >= 26 && velocity >= 0.32));
+
+    if (!isIntentionalHorizontal) {
+      setSwipeDragX(0);
+      return;
+    }
 
     // Edge-swipe back from left edge when VideoPlayerModal is open
     if (activeVideoModal) {
-      if (start.x <= 36 && dx > 0) {
+      setSwipeDragX(0);
+      if (start.x <= 44 && dx > 0) {
         playTapSound();
         setActiveVideoModal(null);
       }
@@ -659,34 +728,46 @@ export function App() {
     }
 
     // Never hijack swipes while LessonModal, AddCourseModal, or AuthModal is open
-    if (activeLessonModal || addCourseOpen || authModalOpen) return;
+    if (activeLessonModal || previewLessonModal || addCourseOpen || authModalOpen) {
+      setSwipeDragX(0);
+      return;
+    }
 
     // Edge-swipe back from Settings or Admin to Profil
-    if ((effectiveView === 'settings' || effectiveView === 'admin') && start.x <= 40 && dx > 0) {
+    if ((effectiveView === 'settings' || effectiveView === 'admin') && start.x <= 44 && dx > 0) {
       playTapSound();
+      setSwipeDragX(0);
+      setSwipeAnimDir('from-left');
       setView('profil');
       return;
     }
 
     // Horizontal swipe between main tabs
-    const mainTabs: Array<'home' | 'tutorials' | 'liga' | 'profil'> = [
-      'home',
-      'tutorials',
-      'liga',
-      'profil',
-    ];
-    const currentIdx = mainTabs.indexOf(effectiveView as 'home' | 'tutorials' | 'liga' | 'profil');
-    if (currentIdx === -1) return;
+    const currentIdx = MAIN_TABS.indexOf(effectiveView as 'home' | 'tutorials' | 'liga' | 'profil');
+    if (currentIdx === -1) {
+      setSwipeDragX(0);
+      return;
+    }
 
     const nextIdx = dx < 0 ? currentIdx + 1 : currentIdx - 1;
-    if (nextIdx >= 0 && nextIdx < mainTabs.length) {
-      const nextTab = mainTabs[nextIdx];
+    if (nextIdx >= 0 && nextIdx < MAIN_TABS.length) {
+      const nextTab = MAIN_TABS[nextIdx];
       playTapSound();
+      setSwipeDragX(0);
+      setSwipeAnimDir(dx < 0 ? 'from-right' : 'from-left');
       if (nextTab === 'home') {
         setHomeScrollTrigger((n) => n + 1);
       }
       setView(nextTab);
+    } else {
+      setSwipeDragX(0);
     }
+  };
+
+  const handleShellTouchCancel = () => {
+    swipeStartRef.current = null;
+    setIsSwiping(false);
+    setSwipeDragX(0);
   };
 
   return (
@@ -803,7 +884,9 @@ export function App() {
 
       <div
         onTouchStart={handleShellTouchStart}
+        onTouchMove={handleShellTouchMove}
         onTouchEnd={handleShellTouchEnd}
+        onTouchCancel={handleShellTouchCancel}
         className={`app-shell flex flex-col select-none ${
           deviceMode === 'ipad' ? 'app-shell-ipad' : ''
         } ${orientation === 'landscape' ? 'app-shell-landscape' : ''} ${
@@ -837,7 +920,22 @@ export function App() {
               />
             )}
 
-            {/* Views */}
+            {/* Views (with live 60fps finger-tracking swipe container) */}
+            <div
+              key={`${effectiveView}-${swipeAnimDir || 'idle'}`}
+              style={{
+                transform: swipeDragX !== 0 ? `translate3d(${swipeDragX}px, 0, 0)` : undefined,
+                transition: isSwiping ? 'none' : 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
+                willChange: isSwiping ? 'transform' : undefined,
+              }}
+              className={`flex-1 flex flex-col min-h-0 ${
+                swipeAnimDir === 'from-right'
+                  ? 'animate-swipe-from-right'
+                  : swipeAnimDir === 'from-left'
+                  ? 'animate-swipe-from-left'
+                  : ''
+              }`}
+            >
             {view === 'welcome' && (
               <WelcomeScreen
                 onLoginClick={() => {
@@ -942,6 +1040,7 @@ export function App() {
                 onShowToast={showToast}
               />
             )}
+            </div>
 
             {/* Floating Bottom Navigation */}
             {!hideNav && (
@@ -949,6 +1048,7 @@ export function App() {
                 activeView={view}
                 onSelectTab={(tab) => {
                   if (tab !== view) playTapSound();
+                  setSwipeAnimDir(null);
                   if (tab === 'home') {
                     setHomeScrollTrigger((c) => c + 1);
                   }

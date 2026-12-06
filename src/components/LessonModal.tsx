@@ -151,13 +151,13 @@ export const LessonModal: React.FC<LessonModalProps> = ({
     : Math.round((completedCount / Math.max(1, baseQuestions.length)) * 100);
 
   return (
-    <div className="animate-modal-enter absolute inset-0 z-50 bg-[#09090b] flex flex-col">
+    <div className="safe-area-modal animate-modal-enter absolute inset-0 z-50 bg-[#09090b] flex flex-col">
       {/* Top bar */}
       <div className="shrink-0 flex items-center justify-between px-4 pt-3.5 pb-2.5 border-b border-[#27272a] bg-[#09090b]">
         <button
           type="button"
           onClick={onClose}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#a1a1aa] hover:text-[#fafafa] cursor-pointer"
+          className="inline-flex items-center gap-1.5 py-1 pr-2 -ml-1 text-xs font-medium text-[#a1a1aa] hover:text-[#fafafa] cursor-pointer"
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"

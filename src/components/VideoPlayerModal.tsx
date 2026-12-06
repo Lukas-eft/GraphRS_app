@@ -54,7 +54,9 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
 
   const draggingVolRef = useRef(false);
   const draggingSeekRef = useRef(false);
-  const swipeDownRef = useRef<{ x: number; y: number; time: number } | null>(null);
+  const swipeDownRef = useRef<{ x: number; y: number; time: number; locked: boolean } | null>(null);
+  const [swipeDownY, setSwipeDownY] = useState(0);
+  const [isSwipingDown, setIsSwipingDown] = useState(false);
   const seekTrackRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
   const hideOverlayTimerRef = useRef<number | null>(null);
@@ -300,7 +302,12 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
   return (
     <div
       onClick={() => setResMenuOpen(false)}
-      className="animate-modal-enter absolute inset-0 z-50 bg-[#09090b] flex flex-col"
+      style={{
+        transform: swipeDownY > 0 ? `translate3d(0, ${swipeDownY}px, 0)` : undefined,
+        opacity: swipeDownY > 0 ? Math.max(0.45, 1 - swipeDownY / 320) : undefined,
+        transition: isSwipingDown ? 'none' : 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease',
+      }}
+      className="safe-area-modal animate-modal-enter absolute inset-0 z-50 bg-[#09090b] flex flex-col"
     >
       {/* Top-Bar: Nur < Zurück */}
       <div className="flex items-center justify-between px-5 pt-5 pb-3 border-b border-[#27272a]">
@@ -337,19 +344,48 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
             x: e.touches[0].clientX,
             y: e.touches[0].clientY,
             time: Date.now(),
+            locked: false,
           };
+        }}
+        onTouchMove={(e) => {
+          const start = swipeDownRef.current;
+          if (!start || e.touches.length !== 1) return;
+          const dx = e.touches[0].clientX - start.x;
+          const dy = e.touches[0].clientY - start.y;
+          if (!start.locked) {
+            if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+            if (dy > 0 && dy > Math.abs(dx) * 1.35) {
+              start.locked = true;
+              setIsSwipingDown(true);
+            } else {
+              swipeDownRef.current = null;
+              return;
+            }
+          }
+          setSwipeDownY(Math.max(0, Math.min(200, dy * 0.85)));
         }}
         onTouchEnd={(e) => {
           const start = swipeDownRef.current;
           swipeDownRef.current = null;
-          if (!start || e.changedTouches.length !== 1) return;
-          const dt = Date.now() - start.time;
-          if (dt > 550) return;
-          const dx = e.changedTouches[0].clientX - start.x;
-          const dy = e.changedTouches[0].clientY - start.y;
-          if (dy >= 72 && dy > Math.abs(dx) * 1.5) {
-            handleClose();
+          setIsSwipingDown(false);
+          if (!start || !start.locked || e.changedTouches.length !== 1) {
+            setSwipeDownY(0);
+            return;
           }
+          const dt = Math.max(1, Date.now() - start.time);
+          const dy = e.changedTouches[0].clientY - start.y;
+          const velocity = dy / dt;
+          if (dy >= 64 || (dy >= 34 && velocity >= 0.35)) {
+            setSwipeDownY(0);
+            handleClose();
+          } else {
+            setSwipeDownY(0);
+          }
+        }}
+        onTouchCancel={() => {
+          swipeDownRef.current = null;
+          setIsSwipingDown(false);
+          setSwipeDownY(0);
         }}
         onMouseEnter={() => {
           setControlsVisible(true);
