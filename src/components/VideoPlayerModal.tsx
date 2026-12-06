@@ -325,7 +325,7 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
         </button>
       </div>
 
-      {/* Video Viewport (Click/Tap anywhere to play/pause + hover reveals overlay) */}
+      {/* Video Viewport (True 16:9 aspect-video + unclipped bottom-edge scrubber bubble) */}
       <div
         ref={viewportRef}
         onMouseEnter={() => {
@@ -356,47 +356,49 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
         className={`${
           isFullscreen && !document.fullscreenElement
             ? 'fixed inset-0 z-[100] h-[100dvh]'
-            : 'relative w-full h-[228px] md:h-[340px]'
+            : 'relative shrink-0 w-full aspect-video max-h-[52dvh]'
         } ${
           hasRealVideo ? 'bg-black' : 'bg-[#111113] math-grid'
-        } border-b border-[#27272a] flex flex-col items-center justify-center p-6 pb-14 text-center overflow-hidden select-none cursor-pointer`}
+        } border-b border-[#27272a] flex flex-col items-center justify-center p-6 pb-12 text-center select-none cursor-pointer`}
       >
-        {hasRealVideo && tutorial.video_url && (
-          <video
-            ref={videoRef}
-            src={tutorial.video_url}
-            playsInline
-            preload="metadata"
-            onLoadedMetadata={(e) => {
-              const vid = e.currentTarget;
-              if (vid.duration && Number.isFinite(vid.duration) && currentPct > 0) {
-                vid.currentTime = (vid.duration * currentPct) / 100;
-              }
-            }}
-            onTimeUpdate={(e) => {
-              if (draggingSeekRef.current) return;
-              const vid = e.currentTarget;
-              if (vid.duration && Number.isFinite(vid.duration) && vid.duration > 0) {
-                const pct = Math.max(0, Math.min(100, (vid.currentTime / vid.duration) * 100));
-                setCurrentPct(pct);
-              }
-            }}
-            onEnded={() => {
-              setIsPlaying(false);
-              setControlsVisible(true);
-              setCurrentPct(100);
-              onSaveProgress(tutorial.id, 100);
-            }}
-            className="absolute inset-0 w-full h-full object-contain bg-black"
-          />
-        )}
-        {hasRealVideo && (
-          <div
-            className={`pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-black/45 transition-opacity duration-300 ${
-              controlsVisible || !isPlaying ? 'opacity-100' : 'opacity-0'
-            }`}
-          />
-        )}
+        <div className="absolute inset-0 overflow-hidden pointer-events-none">
+          {hasRealVideo && tutorial.video_url && (
+            <video
+              ref={videoRef}
+              src={tutorial.video_url}
+              playsInline
+              preload="metadata"
+              onLoadedMetadata={(e) => {
+                const vid = e.currentTarget;
+                if (vid.duration && Number.isFinite(vid.duration) && currentPct > 0) {
+                  vid.currentTime = (vid.duration * currentPct) / 100;
+                }
+              }}
+              onTimeUpdate={(e) => {
+                if (draggingSeekRef.current) return;
+                const vid = e.currentTarget;
+                if (vid.duration && Number.isFinite(vid.duration) && vid.duration > 0) {
+                  const pct = Math.max(0, Math.min(100, (vid.currentTime / vid.duration) * 100));
+                  setCurrentPct(pct);
+                }
+              }}
+              onEnded={() => {
+                setIsPlaying(false);
+                setControlsVisible(true);
+                setCurrentPct(100);
+                onSaveProgress(tutorial.id, 100);
+              }}
+              className="absolute inset-0 w-full h-full object-contain bg-black pointer-events-auto"
+            />
+          )}
+          {hasRealVideo && (
+            <div
+              className={`pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-black/45 transition-opacity duration-300 ${
+                controlsVisible || !isPlaying ? 'opacity-100' : 'opacity-0'
+              }`}
+            />
+          )}
+        </div>
 
         {/* Top-Left Close Chevron & Top-Right Settings Gear (exact YouTube Mobile layout) */}
         <div
@@ -783,7 +785,7 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
           onPointerCancel={() => {
             draggingSeekRef.current = false;
           }}
-          className="group/seek absolute bottom-0 left-0 right-0 z-30 pt-2.5 cursor-pointer touch-none"
+          className="group/seek absolute -bottom-[1.5px] left-0 right-0 z-30 pt-3 pb-1 cursor-pointer touch-none"
         >
           <div className="relative h-[3px] group-hover/seek:h-[5px] w-full bg-white/25 transition-[height] duration-150">
             <div
@@ -794,7 +796,7 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
               className={`progress-bar-fill pointer-events-none absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-[#fafafa] shadow-md transition-opacity duration-200 ${
                 controlsVisible || !isPlaying ? 'opacity-100' : 'opacity-0 group-hover/seek:opacity-100'
               }`}
-              style={{ left: `${currentPct}%` }}
+              style={{ left: `clamp(6px, ${currentPct}%, calc(100% - 6px))` }}
             />
           </div>
         </div>
