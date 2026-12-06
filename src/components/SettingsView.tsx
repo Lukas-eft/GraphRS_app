@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { computeInitials } from '../lib/api';
 import { getSchoolConfig, SCHOOL_CONFIGS } from '../lib/curriculum';
+import { LANGUAGE_OPTIONS, useI18n } from '../lib/i18n';
 import type { Profile } from '../types/database';
 
 interface SettingsViewProps {
@@ -159,6 +160,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [savingCurriculum, setSavingCurriculum] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
+  const { lang, setLang, t } = useI18n();
+  const activeLangIdx = Math.max(
+    0,
+    LANGUAGE_OPTIONS.findIndex((o) => o.id === lang)
+  );
 
   const isDark = profile.theme === 'dark';
   const schoolCfg = getSchoolConfig(profile.school_type);
@@ -225,18 +231,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           >
             <path d="m15 18-6-6 6-6" />
           </svg>
-          <span>Zurück zum Profil</span>
+          <span>{t.setBack}</span>
         </button>
 
         <h1 className="text-[28px] font-bold tracking-tight text-[#fafafa] leading-tight">
-          Einstellungen
+          {t.setTitle}
         </h1>
       </div>
 
       {/* Section 0: Lehrplan & Schule (exact Tagesziel accordion + Apple Wheel-Spinner design) */}
       <div className="space-y-2.5">
         <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
-          Lehrplan &amp; Schule
+          {t.setCurriculumSection}
         </span>
 
         <div className="rounded-2xl border border-[#27272a] bg-[#141416] divide-y divide-[#27272a] overflow-hidden">
@@ -502,13 +508,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {/* Section 2: Darstellung */}
       <div className="space-y-2.5">
         <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
-          Darstellung
+          {t.setAppearanceSection}
         </span>
         <div className="rounded-2xl border border-[#27272a] bg-[#141416] divide-y divide-[#27272a] overflow-hidden">
           <div className="px-4 py-3.5 flex items-center justify-between gap-3">
             <div>
-              <p className="text-[13.5px] font-medium text-[#fafafa]">Theme</p>
-              <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">Erscheinungsbild</p>
+              <p className="text-[13.5px] font-medium text-[#fafafa]">{t.setTheme}</p>
+              <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">{t.setThemeSub}</p>
             </div>
 
             <div
@@ -552,7 +558,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <path d="m6.34 17.66-1.41 1.41" />
                   <path d="m19.07 4.93-1.41 1.41" />
                 </svg>
-                <span>Hell</span>
+                <span>{t.setLight}</span>
               </button>
               <button
                 type="button"
@@ -577,14 +583,57 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 >
                   <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
                 </svg>
-                <span>Dunkel</span>
+                <span>{t.setDark}</span>
               </button>
             </div>
           </div>
 
-          <div className="px-4 py-3.5 flex items-center justify-between">
-            <p className="text-[13.5px] font-medium text-[#fafafa]">Sprache</p>
-            <span className="text-[12px] font-medium text-[#a1a1aa]">Deutsch</span>
+          <div className="px-4 py-3.5 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <p className="text-[13.5px] font-medium text-[#fafafa]">{t.setLanguage}</p>
+                <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">{t.setLanguageSub}</p>
+              </div>
+              <span className="text-[11.5px] font-semibold text-[#a1a1aa]">
+                {LANGUAGE_OPTIONS[activeLangIdx]?.label}
+              </span>
+            </div>
+
+            <div
+              role="radiogroup"
+              aria-label={t.setLanguage}
+              className="theme-segmented-track relative grid grid-cols-3 p-1 rounded-full border border-[#27272a] bg-[#0e0e10] w-full"
+            >
+              <span
+                aria-hidden="true"
+                className="theme-segmented-slider pointer-events-none absolute top-1 bottom-1 left-1 w-[calc((100%-8px)/3)] rounded-full bg-[#fafafa] shadow-sm transition-transform duration-200 ease-out"
+                style={{ transform: `translateX(${activeLangIdx * 100}%)` }}
+              />
+              {LANGUAGE_OPTIONS.map((opt) => {
+                const isSelected = opt.id === lang;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={isSelected}
+                    onClick={() => setLang(opt.id)}
+                    style={{
+                      color: isSelected
+                        ? isDark
+                          ? '#18181b'
+                          : '#09090b'
+                        : isDark
+                        ? '#a1a1aa'
+                        : '#71717a',
+                    }}
+                    className="relative z-10 flex items-center justify-center py-1.5 text-[11.5px] font-semibold transition-colors cursor-pointer"
+                  >
+                    <span>{opt.label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
       </div>
@@ -592,7 +641,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {/* Section 3: Konto */}
       <div className="space-y-2.5">
         <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
-          Konto
+          {t.setAccountSection}
         </span>
         <div className="rounded-2xl border border-[#27272a] bg-[#141416] divide-y divide-[#27272a] overflow-hidden">
           {editingName ? (

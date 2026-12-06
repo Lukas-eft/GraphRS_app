@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useI18n } from '../lib/i18n';
 import { MathFormula } from './MathText';
 import type { Tutorial, UserTutorialProgress } from '../types/database';
 
@@ -57,6 +58,7 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
   const swipeDownRef = useRef<{ x: number; y: number; time: number; locked: boolean } | null>(null);
   const [swipeDownY, setSwipeDownY] = useState(0);
   const [isSwipingDown, setIsSwipingDown] = useState(false);
+  const { t } = useI18n();
   const seekTrackRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
   const hideOverlayTimerRef = useRef<number | null>(null);
@@ -329,7 +331,7 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
           >
             <path d="m15 18-6-6 6-6" />
           </svg>
-          Zurück
+          {t.vidBack}
         </button>
       </div>
 
@@ -522,7 +524,7 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
             {resMenuOpen && (
               <div className="animate-accordion-open absolute right-0 mt-1 w-36 rounded-xl border border-[#27272a] bg-[#09090b]/95 backdrop-blur-md p-1 shadow-2xl text-left z-50">
                 <div className="px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#71717a]">
-                  Qualität
+                  {t.vidQuality}
                 </div>
                 {RESOLUTIONS.map((res) => {
                   const isSel = res === resolution;
@@ -871,7 +873,7 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
 
         <div className="space-y-2.5">
           <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
-            Kapitel im Video
+            {t.vidChapters}
           </p>
           <div className="rounded-2xl border border-[#27272a] bg-[#141416] p-2 space-y-1">
             {tutorial.chapters.map((ch, idx) => {
@@ -1019,7 +1021,7 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
           }}
           className="keep-dark-btn w-full rounded-xl bg-[#fafafa] hover:bg-[#e4e4e7] text-[#18181b] py-3 text-[13px] font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
         >
-          <span>Passende Lektion starten</span>
+          <span>{t.vidStartLesson}</span>
           <svg
             xmlns="http://www.w3.org/2000/svg"
             width="15"

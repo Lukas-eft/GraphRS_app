@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useI18n } from '../lib/i18n';
 import type { LeaderboardEntry } from '../types/database';
 
 interface LigaViewProps {
@@ -29,6 +30,7 @@ export const LigaView: React.FC<LigaViewProps> = ({
   onRefresh,
 }) => {
   const [refreshing, setRefreshing] = useState(false);
+  const { t } = useI18n();
 
   const allRealUsers = entries.filter((e) => Boolean(e.user_id));
   const myEntry = allRealUsers.find((e) => e.user_id === currentUserId);
@@ -162,12 +164,12 @@ export const LigaView: React.FC<LigaViewProps> = ({
         </div>
 
         <h1 className="text-[24px] font-bold tracking-tight text-[#fafafa] leading-tight">
-          Graph-Liga {activeRoman}
+          {t.ligaTitle} {activeRoman}
         </h1>
         <p className="text-[12.5px] text-[#a1a1aa] mt-1">
           {nextRoman
-            ? `Die Top 3 steigen am Freitag in Liga ${nextRoman} auf`
-            : 'Höchste Liga erreicht — verteidige deinen Platz bis Freitag'}
+            ? `${t.ligaPromotePrefix} ${nextRoman}${t.ligaPromoteSuffix ? ` ${t.ligaPromoteSuffix}` : ''}`
+            : t.ligaMaxTier}
         </p>
 
         <div className="mt-3 flex items-center gap-2">
@@ -341,10 +343,10 @@ export const LigaView: React.FC<LigaViewProps> = ({
       {/* Leaderboard Section Header */}
       <div className="flex items-center justify-between pt-1 px-0.5">
         <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
-          Rangliste · {realUsers.length} {realUsers.length === 1 ? 'Mitglied' : 'Mitglieder'}
+          {t.ligaRankings} · {realUsers.length} {realUsers.length === 1 ? t.ligaMember : t.ligaMembers}
         </span>
         <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#71717a]">
-          XP diese Woche
+          {t.ligaXpWeek}
         </span>
       </div>
 
@@ -361,7 +363,7 @@ export const LigaView: React.FC<LigaViewProps> = ({
                 <div className="flex items-center gap-2.5 py-1.5 px-1">
                   <div className="flex-1 h-px border-t border-dashed border-[#3f3f46]" />
                   <span className="rounded-full border border-[#27272a] bg-[#141416] px-2.5 py-0.5 text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
-                    ↑ Aufstiegszone
+                    {t.ligaPromoZone}
                   </span>
                   <div className="flex-1 h-px border-t border-dashed border-[#3f3f46]" />
                 </div>

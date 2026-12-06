@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useI18n } from '../lib/i18n';
 import type {
   Lesson,
   Tutorial,
@@ -189,6 +190,7 @@ export const TutorialsView: React.FC<TutorialsViewProps> = ({
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState('Alle');
+  const { t: tr } = useI18n();
 
   const heroItem = useMemo<{
     tutorial: Tutorial;
@@ -289,10 +291,10 @@ export const TutorialsView: React.FC<TutorialsViewProps> = ({
       {/* Header */}
       <div className="pt-1">
         <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
-          Schritt für Schritt verstehen
+          {tr.tutEyebrow}
         </p>
         <h1 className="text-[28px] font-bold tracking-tight text-[#fafafa] leading-tight mt-1">
-          Video-Tutorials
+          {tr.tutTitle}
         </h1>
       </div>
 
@@ -317,7 +319,7 @@ export const TutorialsView: React.FC<TutorialsViewProps> = ({
           type="text"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Thema oder Video suchen..."
+          placeholder={tr.tutSearch}
           className="w-full rounded-xl border border-[#27272a] bg-[#141416] pl-10 pr-4 py-2.5 text-[13px] text-[#fafafa] placeholder-[#71717a] focus:outline-none focus:border-[#52525b] transition-colors"
         />
       </div>
@@ -388,7 +390,7 @@ export const TutorialsView: React.FC<TutorialsViewProps> = ({
 
             <span className="keep-dark-badge absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full border border-[#3f3f46] bg-[#09090b]/85 backdrop-blur-sm px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-[#fafafa]">
               <span className="w-1.5 h-1.5 rounded-full bg-[#fafafa]" />
-              {isContinueWatching ? 'Weiter ansehen' : 'Vorschlag'}
+              {isContinueWatching ? tr.tutContinue : tr.tutSuggestion}
             </span>
 
             <div className="keep-dark-btn relative z-10 w-14 h-14 rounded-full bg-[#fafafa] text-[#18181b] flex items-center justify-center play-pill-shadow group-hover:scale-105 transition-transform">
@@ -453,7 +455,7 @@ export const TutorialsView: React.FC<TutorialsViewProps> = ({
       {/* Section Header */}
       <div className="flex items-center justify-between pt-1">
         <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
-          Dein aktueller Abschnitt
+          {tr.tutCurrentSection}
         </span>
       </div>
 
@@ -461,9 +463,9 @@ export const TutorialsView: React.FC<TutorialsViewProps> = ({
       <div className="space-y-3">
         {filtered.length === 0 ? (
           <div className="rounded-2xl border border-[#27272a] bg-[#141416] p-6 text-center">
-            <p className="text-sm font-medium text-[#fafafa]">Keine Tutorials gefunden</p>
+            <p className="text-sm font-medium text-[#fafafa]">{tr.tutEmptyTitle}</p>
             <p className="text-xs text-[#a1a1aa] mt-1">
-              Versuche einen anderen Suchbegriff oder Filter.
+              {tr.tutEmptySub}
             </p>
           </div>
         ) : (

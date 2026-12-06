@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useI18n } from '../lib/i18n';
 import {
   playCorrectSound,
   playLessonCompleteSound,
@@ -51,6 +52,7 @@ export const LessonModal: React.FC<LessonModalProps> = ({
     baseQuestions.map((_, i) => ({ origIdx: i, isReview: false }))
   );
   const [stepIdx, setStepIdx] = useState(0);
+  const { t } = useI18n();
   const [completedCount, setCompletedCount] = useState(0);
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
   const [isCorrect, setIsCorrect] = useState<boolean | null>(null);
@@ -172,13 +174,13 @@ export const LessonModal: React.FC<LessonModalProps> = ({
           >
             <path d="m15 18-6-6 6-6" />
           </svg>
-          Abbrechen
+          {t.lesCancel}
         </button>
         <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
           {previewMode ? 'Vorschau · ' : ''}
           {currentItem?.isReview
-            ? 'Wiederholung'
-            : `${lesson.unit_label} · Aufgabe ${Math.min(
+            ? t.lesReview
+            : `${lesson.unit_label} · ${Math.min(
                 (currentItem?.origIdx ?? 0) + 1,
                 baseQuestions.length
               )}/${baseQuestions.length}`}
@@ -191,10 +193,10 @@ export const LessonModal: React.FC<LessonModalProps> = ({
           <PiMascot state="happy" theme={theme} size={132} />
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
-              {previewMode ? 'Vorschau beendet' : 'Lektion abgeschlossen'}
+              {previewMode ? 'Vorschau beendet' : t.lesFinished}
             </p>
             <h3 className="text-[24px] font-bold tracking-tight text-[#fafafa] mt-1">
-              Stark gemacht!
+              {t.lesGreatJob}
             </h3>
             <p className="text-[13px] text-[#a1a1aa] mt-1.5">
               {previewMode ? (
@@ -228,7 +230,7 @@ export const LessonModal: React.FC<LessonModalProps> = ({
             onClick={onClose}
             className="keep-dark-btn w-full rounded-full bg-[#fafafa] hover:bg-[#e4e4e7] text-[#18181b] py-3.5 text-[14px] font-semibold transition-colors cursor-pointer"
           >
-            Weiter zum Lernpfad
+            {t.lesBackToPath}
           </button>
         </div>
       ) : baseQuestions.length === 0 ? (

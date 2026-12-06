@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef } from 'react';
+import { useI18n } from '../lib/i18n';
 import type { Course, Lesson, UserLessonProgress } from '../types/database';
 
 interface HomeViewProps {
@@ -49,6 +50,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const activeSectionRef = useRef<HTMLDivElement>(null);
   const activeNodeRef = useRef<HTMLButtonElement>(null);
+  const { t } = useI18n();
   const orderedLessons = useMemo(
     () =>
       [...lessons].sort((a, b) => {
@@ -136,7 +138,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
           Jeden Tag ein bisschen weiter
         </p>
         <h1 className="text-[28px] font-bold tracking-tight text-[#fafafa] leading-tight mt-1">
-          {allDone ? 'Kurs abgeschlossen!' : 'Bereit für eine Lektion?'}
+          {allDone ? 'Kurs abgeschlossen!' : t.homeReady}
         </h1>
       </div>
 
@@ -147,7 +149,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
       >
         <div>
           <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
-            Dein Lernpfad
+            {t.homePath}
           </span>
         </div>
 
@@ -195,7 +197,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               >
                 <div className="min-w-0">
                   <p className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
-                    Abschnitt {String(section.sectionIndex).padStart(2, '0')}
+                    {t.homeSection} {String(section.sectionIndex).padStart(2, '0')}
                   </p>
                   <p className="text-[14.5px] font-bold text-[#fafafa] truncate mt-0.5">
                     {section.title}
@@ -203,7 +205,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 </div>
                 {secDone && (
                   <span className="shrink-0 rounded-full px-2.5 py-1 font-sans text-[10.5px] font-semibold keep-dark-btn bg-[#fafafa] text-[#18181b]">
-                    ✓ Fertig
+                    {t.homeDone}
                   </span>
                 )}
               </div>
@@ -302,7 +304,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                             </div>
                           </div>
                           <span className="mt-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[#fafafa]">
-                            Starten
+                            {t.homeStart}
                           </span>
                           {isFinalBonus && (
                             <span className="mt-0.5 max-w-[200px] truncate text-[11px] font-medium text-[#a1a1aa]">

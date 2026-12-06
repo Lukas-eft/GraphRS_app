@@ -1,4 +1,5 @@
 import React from 'react';
+import { useI18n } from '../lib/i18n';
 import type { AppView } from '../types/database';
 
 interface BottomNavProps {
@@ -7,6 +8,7 @@ interface BottomNavProps {
 }
 
 export const BottomNav: React.FC<BottomNavProps> = ({ activeView, onSelectTab }) => {
+  const { t } = useI18n();
   const activeIdx =
     activeView === 'home'
       ? 0
@@ -56,7 +58,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeView, onSelectTab })
               <path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
             </svg>
             <span className={`text-[11px] ${activeView === 'home' ? 'font-semibold' : 'font-medium'}`}>
-              Lernen
+              {t.navLearn}
             </span>
           </button>
 
@@ -83,7 +85,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeView, onSelectTab })
             <span
               className={`text-[11px] ${activeView === 'tutorials' ? 'font-semibold' : 'font-medium'}`}
             >
-              Tutorials
+              {t.navTutorials}
             </span>
           </button>
 
@@ -111,7 +113,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeView, onSelectTab })
               <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
             </svg>
             <span className={`text-[11px] ${activeView === 'liga' ? 'font-semibold' : 'font-medium'}`}>
-              Liga
+              {t.navLiga}
             </span>
           </button>
 
@@ -135,7 +137,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeView, onSelectTab })
               <circle cx="12" cy="7" r="4" />
             </svg>
             <span className={`text-[11px] ${isProfilActive ? 'font-semibold' : 'font-medium'}`}>
-              Profil
+              {t.navProfil}
             </span>
           </button>
         </nav>
