@@ -5,22 +5,154 @@ interface LessonScratchpadProps {
   resetKey: string | number;
 }
 
+type ToolKind = 'pen' | 'fineliner' | 'highlighter' | 'eraser' | 'pencil';
+
 interface StrokePoint {
   x: number;
   y: number;
 }
 
+interface StrokeRecord {
+  tool: ToolKind;
+  color: string;
+  size: number;
+  points: StrokePoint[];
+}
+
+const COLOR_SWATCHES = [
+  { id: 'auto', label: 'Standard', dark: '#fafafa', light: '#18181b' },
+  { id: 'blue', label: 'Blau', dark: '#3b82f6', light: '#2563eb' },
+  { id: 'red', label: 'Rot', dark: '#ef4444', light: '#dc2626' },
+  { id: 'green', label: 'Grün', dark: '#22c55e', light: '#16a34a' },
+  { id: 'yellow', label: 'Gelb', dark: '#facc15', light: '#eab308' },
+  { id: 'orange', label: 'Orange', dark: '#fb923c', light: '#ea580c' },
+  { id: 'purple', label: 'Lila', dark: '#c084fc', light: '#9333ea' },
+  { id: 'cyan', label: 'Türkis', dark: '#22d3ee', light: '#0891b2' },
+];
+
+const SIZE_SCALES = [
+  { id: 's', label: 'Fein', mult: 0.75, dot: 5 },
+  { id: 'm', label: 'Mittel', mult: 1.0, dot: 8 },
+  { id: 'l', label: 'Dick', mult: 1.5, dot: 11 },
+];
+
+function getToolStyle(tool: ToolKind, color: string, sizeMult: number) {
+  switch (tool) {
+    case 'fineliner':
+      return { width: 1.35 * sizeMult, alpha: 1, composite: 'source-over' as GlobalCompositeOperation };
+    case 'highlighter':
+      return { width: 14 * sizeMult, alpha: 0.32, composite: 'source-over' as GlobalCompositeOperation };
+    case 'eraser':
+      return { width: 18 * sizeMult, alpha: 1, composite: 'destination-out' as GlobalCompositeOperation };
+    case 'pencil':
+      return { width: 2.0 * sizeMult, alpha: 0.68, composite: 'source-over' as GlobalCompositeOperation };
+    case 'pen':
+    default:
+      return { width: 2.4 * sizeMult, alpha: 1, composite: 'source-over' as GlobalCompositeOperation, color };
+  }
+}
+
+/* 1:1 Apple Notes Style Realistic Tool SVGs */
+function ApplePenSvg({ color }: { color: string }) {
+  return (
+    <svg viewBox="0 0 28 54" className="w-[24px] h-[46px] drop-shadow-sm">
+      <path d="M14 2 L19 15 L9 15 Z" fill="#e4e4e7" />
+      <path d="M14 2 L16.2 7.8 L11.8 7.8 Z" fill={color} />
+      <rect x="8" y="15" width="12" height="39" rx="2" fill="#f4f4f5" />
+      <rect x="8" y="21" width="12" height="3.2" fill={color} />
+      <rect x="17.5" y="15" width="2.5" height="39" fill="rgba(0,0,0,0.08)" />
+    </svg>
+  );
+}
+
+function AppleFinelinerSvg({ color }: { color: string }) {
+  return (
+    <svg viewBox="0 0 28 54" className="w-[24px] h-[46px] drop-shadow-sm">
+      <rect x="13" y="4" width="2" height="6" rx="1" fill={color} />
+      <rect x="11" y="10" width="6" height="5" rx="1" fill="#d4d4d8" />
+      <rect x="9" y="15" width="10" height="8" rx="1.5" fill="#e4e4e7" />
+      <rect x="7.5" y="23" width="13" height="31" rx="2" fill="#f4f4f5" />
+      <rect x="7.5" y="30" width="13" height="2.6" fill={color} />
+      <rect x="18" y="23" width="2.5" height="31" fill="rgba(0,0,0,0.08)" />
+    </svg>
+  );
+}
+
+function AppleHighlighterSvg({ color }: { color: string }) {
+  return (
+    <svg viewBox="0 0 28 54" className="w-[24px] h-[46px] drop-shadow-sm">
+      <path d="M10.5 7 L17.5 4.5 L17.5 13 L10.5 13 Z" fill={color} />
+      <path d="M9 13 L19 13 L20.5 23 L7.5 23 Z" fill="#e4e4e7" />
+      <rect x="7.5" y="23" width="13" height="31" rx="2" fill="#f4f4f5" />
+      <rect x="7.5" y="27" width="13" height="5.5" fill={color} />
+      <text
+        x="14"
+        y="46"
+        textAnchor="middle"
+        fill="#71717a"
+        fontFamily="Inter, sans-serif"
+        fontSize="6.5"
+        fontWeight="700"
+      >
+        80
+      </text>
+      <rect x="18" y="23" width="2.5" height="31" fill="rgba(0,0,0,0.08)" />
+    </svg>
+  );
+}
+
+function AppleEraserSvg() {
+  return (
+    <svg viewBox="0 0 28 54" className="w-[24px] h-[46px] drop-shadow-sm">
+      <rect x="7.5" y="6" width="13" height="12" rx="4" fill="#f48b94" />
+      <rect x="7.5" y="14" width="13" height="4" fill="#e87983" />
+      <rect x="7.5" y="18" width="13" height="36" rx="2" fill="#f4f4f5" />
+      <rect x="7.5" y="18" width="13" height="2" fill="#d4d4d8" />
+      <rect x="18" y="18" width="2.5" height="36" fill="rgba(0,0,0,0.08)" />
+    </svg>
+  );
+}
+
+function ApplePencilSvg({ color }: { color: string }) {
+  return (
+    <svg viewBox="0 0 28 54" className="w-[24px] h-[46px] drop-shadow-sm">
+      <path d="M14 4 L20 20 L8 20 Z" fill="#e4e4e7" />
+      <path d="M14 4 L16 9.5 L12 9.5 Z" fill={color} />
+      <path d="M10.5 13 L17.5 13 M9.5 16.5 L18.5 16.5" stroke="#a1a1aa" strokeWidth="1.2" />
+      <rect x="8" y="20" width="12" height="34" rx="2" fill="#f4f4f5" />
+      <rect x="17.5" y="20" width="2.5" height="34" fill="rgba(0,0,0,0.08)" />
+    </svg>
+  );
+}
+
 export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, resetKey }) => {
   const [mode, setMode] = useState<'draw' | 'type'>('draw');
+  const [tool, setTool] = useState<ToolKind>('pen');
+  const [swatchId, setSwatchId] = useState<string>('auto');
+  const [customColor, setCustomColor] = useState<string | null>(null);
+  const [sizeId, setSizeId] = useState<string>('m');
+  const [colorPopoverOpen, setColorPopoverOpen] = useState(false);
+
   const [noteText, setNoteText] = useState('');
   const [strokeCount, setStrokeCount] = useState(0);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const strokesRef = useRef<StrokePoint[][]>([]);
-  const activeStrokeRef = useRef<StrokePoint[] | null>(null);
+  const strokesRef = useRef<StrokeRecord[]>([]);
+  const activeStrokeRef = useRef<StrokeRecord | null>(null);
 
-  const inkColor = theme === 'light' ? '#18181b' : '#fafafa';
+  const activeColor = (() => {
+    if (customColor) return customColor;
+    const found = COLOR_SWATCHES.find((s) => s.id === swatchId) || COLOR_SWATCHES[0];
+    return theme === 'light' ? found.light : found.dark;
+  })();
+
+  const highlighterColor =
+    swatchId === 'auto' && !customColor
+      ? '#facc15'
+      : activeColor;
+
+  const sizeMult = SIZE_SCALES.find((s) => s.id === sizeId)?.mult ?? 1.0;
 
   const redrawCanvas = useCallback(() => {
     const canvas = canvasRef.current;
@@ -42,38 +174,44 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    ctx.strokeStyle = inkColor;
-    ctx.lineWidth = 2.2;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
 
-    const drawStroke = (pts: StrokePoint[]) => {
-      if (pts.length === 0) return;
+    const drawRecord = (rec: StrokeRecord) => {
+      if (rec.points.length === 0) return;
+      const st = getToolStyle(rec.tool, rec.color, rec.size);
+      ctx.save();
+      ctx.globalCompositeOperation = st.composite;
+      ctx.globalAlpha = st.alpha;
+      ctx.strokeStyle = rec.color;
+      ctx.fillStyle = rec.color;
+      ctx.lineWidth = st.width;
+      ctx.lineCap = rec.tool === 'highlighter' ? 'butt' : 'round';
+      ctx.lineJoin = 'round';
+
       ctx.beginPath();
-      if (pts.length === 1) {
-        ctx.fillStyle = inkColor;
-        ctx.arc(pts[0].x, pts[0].y, 1.3, 0, Math.PI * 2);
+      if (rec.points.length === 1) {
+        ctx.arc(rec.points[0].x, rec.points[0].y, st.width / 2, 0, Math.PI * 2);
         ctx.fill();
-        return;
+      } else {
+        ctx.moveTo(rec.points[0].x, rec.points[0].y);
+        for (let i = 1; i < rec.points.length; i++) {
+          const midX = (rec.points[i - 1].x + rec.points[i].x) / 2;
+          const midY = (rec.points[i - 1].y + rec.points[i].y) / 2;
+          ctx.quadraticCurveTo(rec.points[i - 1].x, rec.points[i - 1].y, midX, midY);
+        }
+        const last = rec.points[rec.points.length - 1];
+        ctx.lineTo(last.x, last.y);
+        ctx.stroke();
       }
-      ctx.moveTo(pts[0].x, pts[0].y);
-      for (let i = 1; i < pts.length; i++) {
-        const midX = (pts[i - 1].x + pts[i].x) / 2;
-        const midY = (pts[i - 1].y + pts[i].y) / 2;
-        ctx.quadraticCurveTo(pts[i - 1].x, pts[i - 1].y, midX, midY);
-      }
-      const last = pts[pts.length - 1];
-      ctx.lineTo(last.x, last.y);
-      ctx.stroke();
+      ctx.restore();
     };
 
     for (const s of strokesRef.current) {
-      drawStroke(s);
+      drawRecord(s);
     }
     if (activeStrokeRef.current) {
-      drawStroke(activeStrokeRef.current);
+      drawRecord(activeStrokeRef.current);
     }
-  }, [inkColor]);
+  }, []);
 
   // Reset scratchpad cleanly when moving to a new question
   useEffect(() => {
@@ -81,10 +219,11 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
     activeStrokeRef.current = null;
     setStrokeCount(0);
     setNoteText('');
+    setColorPopoverOpen(false);
     redrawCanvas();
   }, [resetKey, redrawCanvas]);
 
-  // Keep canvas crisp on resize / orientation change / theme switch
+  // Keep canvas crisp on resize / orientation change
   useEffect(() => {
     if (mode !== 'draw') return;
     redrawCanvas();
@@ -104,14 +243,21 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (colorPopoverOpen) setColorPopoverOpen(false);
     e.currentTarget.setPointerCapture(e.pointerId);
-    activeStrokeRef.current = [getLocalPoint(e)];
+    const drawColor = tool === 'highlighter' ? highlighterColor : activeColor;
+    activeStrokeRef.current = {
+      tool,
+      color: drawColor,
+      size: sizeMult,
+      points: [getLocalPoint(e)],
+    };
     redrawCanvas();
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (!activeStrokeRef.current) return;
-    activeStrokeRef.current.push(getLocalPoint(e));
+    activeStrokeRef.current.points.push(getLocalPoint(e));
     redrawCanvas();
   };
 
@@ -144,9 +290,9 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
   const hasContent = mode === 'draw' ? strokeCount > 0 : noteText.trim().length > 0;
 
   return (
-    <div className="flex-1 min-h-[126px] flex flex-col rounded-2xl border border-[#27272a] bg-[#141416] overflow-hidden">
-      {/* Subtle Top Bar */}
-      <div className="shrink-0 px-3 py-2 border-b border-[#27272a] flex items-center justify-between gap-2">
+    <div className="flex-1 min-h-[170px] flex flex-col rounded-2xl border border-[#27272a] bg-[#141416] overflow-hidden">
+      {/* Compact Top Header */}
+      <div className="shrink-0 px-3 py-1.5 border-b border-[#27272a] flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span className="text-[11px] font-medium text-[#71717a]">Nebenrechnung</span>
           <div className="inline-grid grid-cols-2 rounded-lg border border-[#27272a] bg-[#09090b] p-0.5">
@@ -163,7 +309,10 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
             </button>
             <button
               type="button"
-              onClick={() => setMode('type')}
+              onClick={() => {
+                setMode('type');
+                setColorPopoverOpen(false);
+              }}
               className={`rounded-md px-2 py-0.5 text-[10.5px] font-semibold transition-colors cursor-pointer ${
                 mode === 'type'
                   ? 'keep-dark-btn bg-[#fafafa] text-[#18181b]'
@@ -181,10 +330,23 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
               type="button"
               onClick={handleUndo}
               title="Rückgängig"
-              aria-label="Letzten Strich rückgängig machen"
-              className="rounded-lg border border-[#27272a] bg-[#09090b] hover:bg-[#18181b] px-2 py-1 text-[10.5px] font-medium text-[#a1a1aa] hover:text-[#fafafa] transition-colors cursor-pointer"
+              aria-label="Rückgängig"
+              className="w-7 h-7 rounded-lg border border-[#27272a] bg-[#09090b] hover:bg-[#18181b] flex items-center justify-center text-[#a1a1aa] hover:text-[#fafafa] transition-colors cursor-pointer"
             >
-              Zurück
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="13"
+                height="13"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M3 7v6h6" />
+                <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13" />
+              </svg>
             </button>
           )}
           {hasContent && (
@@ -205,15 +367,16 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
       {mode === 'draw' ? (
         <div
           ref={containerRef}
-          className="relative flex-1 min-h-[86px] math-grid bg-[#0e0e10] cursor-crosshair"
+          className="relative flex-1 min-h-[132px] math-grid bg-[#0e0e10] cursor-crosshair overflow-hidden"
         >
           {strokeCount === 0 && (
-            <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+            <div className="pointer-events-none absolute inset-x-0 top-5 flex justify-center">
               <span className="text-[11.5px] text-[#52525b]">
                 Hier rechnen oder skizzieren...
               </span>
             </div>
           )}
+
           <canvas
             ref={canvasRef}
             onPointerDown={handlePointerDown}
@@ -222,13 +385,198 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
             onPointerCancel={handlePointerUp}
             className="absolute inset-0 w-full h-full touch-none"
           />
+
+          {/* Floating Color & Size Popover above the Apple Notes Dock */}
+          {colorPopoverOpen && (
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="animate-accordion-open absolute bottom-[62px] left-1/2 -translate-x-1/2 z-30 w-[264px] rounded-2xl border border-[#27272a] bg-[#141416]/95 backdrop-blur-xl p-3 shadow-2xl space-y-2.5"
+            >
+              <div className="flex items-center justify-between gap-1.5 flex-wrap">
+                {COLOR_SWATCHES.map((sw) => {
+                  const col = theme === 'light' ? sw.light : sw.dark;
+                  const isSel = !customColor && swatchId === sw.id;
+                  return (
+                    <button
+                      key={sw.id}
+                      type="button"
+                      onClick={() => {
+                        setCustomColor(null);
+                        setSwatchId(sw.id);
+                        if (tool === 'eraser') setTool('pen');
+                        setColorPopoverOpen(false);
+                      }}
+                      title={sw.label}
+                      aria-label={sw.label}
+                      className={`w-6 h-6 rounded-full transition-transform cursor-pointer ${
+                        isSel
+                          ? 'scale-110 ring-2 ring-[#fafafa] ring-offset-2 ring-offset-[#141416]'
+                          : 'hover:scale-105 border border-[#3f3f46]'
+                      }`}
+                      style={{ backgroundColor: col }}
+                    />
+                  );
+                })}
+                {/* Native Custom Color Wheel */}
+                <label
+                  title="Eigene Farbe"
+                  className="relative w-6 h-6 rounded-full cursor-pointer hover:scale-105 transition-transform border border-[#3f3f46] overflow-hidden"
+                  style={{
+                    background:
+                      'conic-gradient(#ef4444, #f59e0b, #22c55e, #06b6d4, #3b82f6, #a855f7, #ef4444)',
+                  }}
+                >
+                  <input
+                    type="color"
+                    value={activeColor}
+                    onChange={(e) => {
+                      setCustomColor(e.target.value);
+                      if (tool === 'eraser') setTool('pen');
+                    }}
+                    className="opacity-0 absolute inset-0 w-full h-full cursor-pointer"
+                  />
+                </label>
+              </div>
+
+              <div className="pt-2 border-t border-[#27272a] flex items-center justify-between">
+                <span className="text-[11px] font-medium text-[#a1a1aa]">Strichstärke</span>
+                <div className="flex items-center gap-1.5">
+                  {SIZE_SCALES.map((s) => {
+                    const isSel = sizeId === s.id;
+                    return (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => setSizeId(s.id)}
+                        title={s.label}
+                        className={`w-7 h-7 rounded-lg border flex items-center justify-center transition-colors cursor-pointer ${
+                          isSel
+                            ? 'border-[#fafafa] bg-[#27272a]'
+                            : 'border-[#27272a] bg-[#09090b] hover:bg-[#18181b]'
+                        }`}
+                      >
+                        <span
+                          className="rounded-full bg-[#fafafa]"
+                          style={{ width: s.dot, height: s.dot }}
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 1:1 Apple Notes Floating PencilKit Dock */}
+          <div className="pointer-events-none absolute bottom-2 left-2 right-2 z-20 flex justify-center">
+            <div className="pointer-events-auto relative flex items-end gap-2 sm:gap-3 rounded-[22px] border border-[#27272a] bg-[#18181b]/92 backdrop-blur-xl px-4 pt-2.5 pb-0 h-[52px] shadow-2xl overflow-hidden">
+              {/* Top subtle Apple Notes pill grabber */}
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1 left-1/2 -translate-x-1/2 w-6 h-[2.5px] rounded-full bg-[#3f3f46]"
+              />
+
+              {/* 1. Pen */}
+              <button
+                type="button"
+                onClick={() => setTool('pen')}
+                title="Stift"
+                aria-label="Stift"
+                className={`transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer ${
+                  tool === 'pen' ? 'translate-y-0.5' : 'translate-y-3 opacity-80 hover:opacity-100'
+                }`}
+              >
+                <ApplePenSvg color={activeColor} />
+              </button>
+
+              {/* 2. Fineliner */}
+              <button
+                type="button"
+                onClick={() => setTool('fineliner')}
+                title="Fineliner"
+                aria-label="Fineliner"
+                className={`transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer ${
+                  tool === 'fineliner'
+                    ? 'translate-y-0.5'
+                    : 'translate-y-3 opacity-80 hover:opacity-100'
+                }`}
+              >
+                <AppleFinelinerSvg color={activeColor} />
+              </button>
+
+              {/* 3. Highlighter */}
+              <button
+                type="button"
+                onClick={() => setTool('highlighter')}
+                title="Textmarker"
+                aria-label="Textmarker"
+                className={`transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer ${
+                  tool === 'highlighter'
+                    ? 'translate-y-0.5'
+                    : 'translate-y-3 opacity-80 hover:opacity-100'
+                }`}
+              >
+                <AppleHighlighterSvg color={highlighterColor} />
+              </button>
+
+              {/* 4. Eraser */}
+              <button
+                type="button"
+                onClick={() => setTool('eraser')}
+                title="Radiergummi"
+                aria-label="Radiergummi"
+                className={`transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer ${
+                  tool === 'eraser'
+                    ? 'translate-y-0.5'
+                    : 'translate-y-3 opacity-80 hover:opacity-100'
+                }`}
+              >
+                <AppleEraserSvg />
+              </button>
+
+              {/* 5. Pencil */}
+              <button
+                type="button"
+                onClick={() => setTool('pencil')}
+                title="Bleistift"
+                aria-label="Bleistift"
+                className={`transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer ${
+                  tool === 'pencil'
+                    ? 'translate-y-0.5'
+                    : 'translate-y-3 opacity-80 hover:opacity-100'
+                }`}
+              >
+                <ApplePencilSvg color={activeColor} />
+              </button>
+
+              {/* Divider + Rainbow Color Wheel Button */}
+              <div className="self-center h-6 w-px bg-[#27272a] mx-0.5" />
+
+              <button
+                type="button"
+                onClick={() => setColorPopoverOpen((v) => !v)}
+                title="Farbe & Strichstärke"
+                aria-label="Farbe und Strichstärke wählen"
+                className="self-center w-7 h-7 rounded-full p-[2.5px] transition-transform hover:scale-105 active:scale-95 cursor-pointer shrink-0"
+                style={{
+                  background:
+                    'conic-gradient(#ef4444, #f59e0b, #22c55e, #06b6d4, #3b82f6, #a855f7, #ef4444)',
+                }}
+              >
+                <span
+                  className="block w-full h-full rounded-full border-2 border-[#18181b]"
+                  style={{ backgroundColor: activeColor }}
+                />
+              </button>
+            </div>
+          </div>
         </div>
       ) : (
         <textarea
           value={noteText}
           onChange={(e) => setNoteText(e.target.value)}
           placeholder="Nebenrechnung oder Zwischenschritte tippen..."
-          className="flex-1 w-full min-h-[86px] resize-none bg-[#0e0e10] px-3.5 py-2.5 font-mono text-[12.5px] text-[#fafafa] placeholder-[#52525b] focus:outline-none select-text"
+          className="flex-1 w-full min-h-[132px] resize-none bg-[#0e0e10] px-3.5 py-2.5 font-mono text-[12.5px] text-[#fafafa] placeholder-[#52525b] focus:outline-none select-text"
         />
       )}
     </div>
