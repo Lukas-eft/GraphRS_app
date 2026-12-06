@@ -36,7 +36,10 @@ const SIZE_SCALES = [
   { id: 'l', label: 'Dick', mult: 1.5, dot: 11 },
 ];
 
-function getToolStyle(tool: ToolKind, color: string, sizeMult: number) {
+const MIN_ZOOM = 0.5;
+const MAX_ZOOM = 3.0;
+
+function getToolStyle(tool: ToolKind, sizeMult: number) {
   switch (tool) {
     case 'fineliner':
       return { width: 1.35 * sizeMult, alpha: 1, composite: 'source-over' as GlobalCompositeOperation };
@@ -48,7 +51,7 @@ function getToolStyle(tool: ToolKind, color: string, sizeMult: number) {
       return { width: 2.0 * sizeMult, alpha: 0.68, composite: 'source-over' as GlobalCompositeOperation };
     case 'pen':
     default:
-      return { width: 2.4 * sizeMult, alpha: 1, composite: 'source-over' as GlobalCompositeOperation, color };
+      return { width: 2.4 * sizeMult, alpha: 1, composite: 'source-over' as GlobalCompositeOperation };
   }
 }
 
@@ -133,6 +136,8 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
   const [sizeId, setSizeId] = useState<string>('m');
   const [colorPopoverOpen, setColorPopoverOpen] = useState(false);
 
+  const [zoom, setZoom] = useState<number>(1);
+  const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [noteText, setNoteText] = useState('');
   const [strokeCount, setStrokeCount] = useState(0);
   const [eraserCursor, setEraserCursor] = useState<{ x: number; y: number } | null>(null);
@@ -142,17 +147,24 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
   const strokesRef = useRef<StrokeRecord[]>([]);
   const activeStrokeRef = useRef<StrokeRecord | null>(null);
 
+  // Multi-touch pinch-to-zoom & two-finger pan tracking
+  const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const pinchStartRef = useRef<{
+    dist: number;
+    zoom: number;
+    panX: number;
+    panY: number;
+    midX: number;
+    midY: number;
+  } | null>(null);
+
   const activeColor = (() => {
     if (customColor) return customColor;
     const found = COLOR_SWATCHES.find((s) => s.id === swatchId) || COLOR_SWATCHES[0];
     return theme === 'light' ? found.light : found.dark;
   })();
 
-  const highlighterColor =
-    swatchId === 'auto' && !customColor
-      ? '#facc15'
-      : activeColor;
-
+  const highlighterColor = swatchId === 'auto' && !customColor ? '#facc15' : activeColor;
   const sizeMult = SIZE_SCALES.find((s) => s.id === sizeId)?.mult ?? 1.0;
 
   const redrawCanvas = useCallback(() => {
@@ -176,9 +188,14 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
 
+    // Apply zoom & pan transform in canvas space
+    ctx.save();
+    ctx.translate(pan.x, pan.y);
+    ctx.scale(zoom, zoom);
+
     const drawRecord = (rec: StrokeRecord) => {
       if (rec.points.length === 0) return;
-      const st = getToolStyle(rec.tool, rec.color, rec.size);
+      const st = getToolStyle(rec.tool, rec.size);
       ctx.save();
       ctx.globalCompositeOperation = st.composite;
       ctx.globalAlpha = st.alpha;
@@ -212,19 +229,24 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
     if (activeStrokeRef.current) {
       drawRecord(activeStrokeRef.current);
     }
-  }, []);
+    ctx.restore();
+  }, [zoom, pan]);
 
   // Reset scratchpad cleanly when moving to a new question
   useEffect(() => {
     strokesRef.current = [];
     activeStrokeRef.current = null;
+    pointersRef.current.clear();
+    pinchStartRef.current = null;
     setStrokeCount(0);
     setNoteText('');
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
     setColorPopoverOpen(false);
-    redrawCanvas();
-  }, [resetKey, redrawCanvas]);
+    setEraserCursor(null);
+  }, [resetKey]);
 
-  // Keep canvas crisp on resize / orientation change
+  // Redraw whenever zoom, pan, or container size changes
   useEffect(() => {
     if (mode !== 'draw') return;
     redrawCanvas();
@@ -235,42 +257,118 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
     return () => ro.disconnect();
   }, [mode, redrawCanvas]);
 
-  const getLocalPoint = (e: React.PointerEvent<HTMLCanvasElement>): StrokePoint => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    return {
-      x: e.clientX - rect.left,
-      y: e.clientY - rect.top,
-    };
+  const applyZoomCentered = (nextZoomRaw: number) => {
+    const nextZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Math.round(nextZoomRaw * 100) / 100));
+    const rect = containerRef.current?.getBoundingClientRect();
+    if (!rect || nextZoom === zoom) {
+      setZoom(nextZoom);
+      return;
+    }
+    const cx = rect.width / 2;
+    const cy = rect.height / 2;
+    const worldX = (cx - pan.x) / zoom;
+    const worldY = (cy - pan.y) / zoom;
+    setZoom(nextZoom);
+    if (nextZoom === 1) {
+      setPan({ x: 0, y: 0 });
+    } else {
+      setPan({
+        x: cx - worldX * nextZoom,
+        y: cy - worldY * nextZoom,
+      });
+    }
   };
+
+  const toWorldPoint = (screenX: number, screenY: number): StrokePoint => ({
+    x: (screenX - pan.x) / zoom,
+    y: (screenY - pan.y) / zoom,
+  });
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (colorPopoverOpen) setColorPopoverOpen(false);
     e.currentTarget.setPointerCapture(e.pointerId);
-    const pt = getLocalPoint(e);
-    if (tool === 'eraser') setEraserCursor(pt);
+    const rect = e.currentTarget.getBoundingClientRect();
+    const sx = e.clientX - rect.left;
+    const sy = e.clientY - rect.top;
+
+    pointersRef.current.set(e.pointerId, { x: sx, y: sy });
+
+    // Two-finger pinch-to-zoom & pan
+    if (pointersRef.current.size === 2) {
+      activeStrokeRef.current = null;
+      setEraserCursor(null);
+      const pts = Array.from(pointersRef.current.values());
+      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      pinchStartRef.current = {
+        dist: Math.max(10, dist),
+        zoom,
+        panX: pan.x,
+        panY: pan.y,
+        midX: (pts[0].x + pts[1].x) / 2,
+        midY: (pts[0].y + pts[1].y) / 2,
+      };
+      return;
+    }
+
+    if (tool === 'eraser' && sx >= 0 && sy >= 0 && sx <= rect.width && sy <= rect.height) {
+      setEraserCursor({ x: sx, y: sy });
+    }
+
     const drawColor = tool === 'highlighter' ? highlighterColor : activeColor;
     activeStrokeRef.current = {
       tool,
       color: drawColor,
-      size: sizeMult,
-      points: [pt],
+      size: sizeMult / zoom,
+      points: [toWorldPoint(sx, sy)],
     };
     redrawCanvas();
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const pt = getLocalPoint(e);
-    if (tool === 'eraser') {
-      setEraserCursor(pt);
+    const rect = e.currentTarget.getBoundingClientRect();
+    const sx = e.clientX - rect.left;
+    const sy = e.clientY - rect.top;
+    const insideCanvas = sx >= 0 && sy >= 0 && sx <= rect.width && sy <= rect.height;
+
+    if (pointersRef.current.has(e.pointerId)) {
+      pointersRef.current.set(e.pointerId, { x: sx, y: sy });
+    }
+
+    // Handle active pinch-zoom & pan
+    if (pointersRef.current.size === 2 && pinchStartRef.current) {
+      const pts = Array.from(pointersRef.current.values());
+      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      const midX = (pts[0].x + pts[1].x) / 2;
+      const midY = (pts[0].y + pts[1].y) / 2;
+      const start = pinchStartRef.current;
+      const nextZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, start.zoom * (dist / start.dist)));
+      const worldMidX = (start.midX - start.panX) / start.zoom;
+      const worldMidY = (start.midY - start.panY) / start.zoom;
+      setZoom(nextZoom);
+      setPan({
+        x: midX - worldMidX * nextZoom,
+        y: midY - worldMidY * nextZoom,
+      });
+      return;
+    }
+
+    // Only show eraser circle strictly inside the canvas bounds (never under header or over popover)
+    if (tool === 'eraser' && !colorPopoverOpen && insideCanvas) {
+      setEraserCursor({ x: sx, y: sy });
     } else if (eraserCursor) {
       setEraserCursor(null);
     }
-    if (!activeStrokeRef.current) return;
-    activeStrokeRef.current.points.push(pt);
+
+    if (!activeStrokeRef.current || !insideCanvas) return;
+    activeStrokeRef.current.points.push(toWorldPoint(sx, sy));
     redrawCanvas();
   };
 
-  const handlePointerUp = () => {
+  const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    pointersRef.current.delete(e.pointerId);
+    if (pointersRef.current.size < 2) {
+      pinchStartRef.current = null;
+    }
     if (!activeStrokeRef.current) return;
     strokesRef.current.push(activeStrokeRef.current);
     activeStrokeRef.current = null;
@@ -278,9 +376,18 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
     redrawCanvas();
   };
 
-  const handlePointerLeave = () => {
+  const handlePointerLeave = (e: React.PointerEvent<HTMLCanvasElement>) => {
     setEraserCursor(null);
-    handlePointerUp();
+    if (pointersRef.current.has(e.pointerId)) {
+      handlePointerUp(e);
+    }
+  };
+
+  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    if (!e.ctrlKey && !e.metaKey) return;
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.12 : 0.89;
+    applyZoomCentered(zoom * factor);
   };
 
   const handleUndo = () => {
@@ -302,14 +409,14 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
   };
 
   const hasContent = mode === 'draw' ? strokeCount > 0 : noteText.trim().length > 0;
+  const gridPx = Math.max(8, 16 * zoom);
 
   return (
-    <div className="flex-1 min-h-[170px] flex flex-col rounded-2xl border border-[#27272a] bg-[#141416] overflow-hidden">
-      {/* Compact Top Header */}
-      <div className="shrink-0 px-3 py-1.5 border-b border-[#27272a] flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <span className="text-[11px] font-medium text-[#71717a]">Nebenrechnung</span>
-          <div className="inline-grid grid-cols-2 rounded-lg border border-[#27272a] bg-[#09090b] p-0.5">
+    <div className="flex-1 min-h-[175px] flex flex-col rounded-2xl border border-[#27272a] bg-[#141416] overflow-hidden">
+      {/* Compact Top Header with Stift/Text, Zoom & Undo/Clear */}
+      <div className="shrink-0 px-2.5 py-1.5 border-b border-[#27272a] flex items-center justify-between gap-1.5 bg-[#141416] relative z-30">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <div className="inline-grid grid-cols-2 rounded-lg border border-[#27272a] bg-[#09090b] p-0.5 shrink-0">
             <button
               type="button"
               onClick={() => setMode('draw')}
@@ -326,6 +433,7 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
               onClick={() => {
                 setMode('type');
                 setColorPopoverOpen(false);
+                setEraserCursor(null);
               }}
               className={`rounded-md px-2 py-0.5 text-[10.5px] font-semibold transition-colors cursor-pointer ${
                 mode === 'type'
@@ -336,21 +444,81 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
               Text
             </button>
           </div>
+
+          {/* Zoom Controls (- | 100% | +) */}
+          {mode === 'draw' && (
+            <div className="inline-flex items-center rounded-lg border border-[#27272a] bg-[#09090b] overflow-hidden shrink-0">
+              <button
+                type="button"
+                disabled={zoom <= MIN_ZOOM}
+                onClick={() => applyZoomCentered(zoom - 0.25)}
+                title="Rauszoomen"
+                aria-label="Rauszoomen"
+                className="w-6 h-6 flex items-center justify-center text-[#a1a1aa] hover:text-[#fafafa] hover:bg-[#18181b] disabled:opacity-35 transition-colors cursor-pointer"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="11"
+                  height="11"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                >
+                  <line x1="5" x2="19" y1="12" y2="12" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setZoom(1);
+                  setPan({ x: 0, y: 0 });
+                }}
+                title="Zoom zurücksetzen (100%)"
+                className="px-1.5 h-6 font-mono text-[10px] font-medium tabular-nums text-[#e4e4e7] hover:bg-[#18181b] transition-colors cursor-pointer"
+              >
+                {Math.round(zoom * 100)}%
+              </button>
+              <button
+                type="button"
+                disabled={zoom >= MAX_ZOOM}
+                onClick={() => applyZoomCentered(zoom + 0.25)}
+                title="Reinzoomen"
+                aria-label="Reinzoomen"
+                className="w-6 h-6 flex items-center justify-center text-[#a1a1aa] hover:text-[#fafafa] hover:bg-[#18181b] disabled:opacity-35 transition-colors cursor-pointer"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="11"
+                  height="11"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                >
+                  <line x1="12" x2="12" y1="5" y2="19" />
+                  <line x1="5" x2="19" y1="12" y2="12" />
+                </svg>
+              </button>
+            </div>
+          )}
         </div>
 
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 shrink-0">
           {mode === 'draw' && strokeCount > 0 && (
             <button
               type="button"
               onClick={handleUndo}
               title="Rückgängig"
               aria-label="Rückgängig"
-              className="w-7 h-7 rounded-lg border border-[#27272a] bg-[#09090b] hover:bg-[#18181b] flex items-center justify-center text-[#a1a1aa] hover:text-[#fafafa] transition-colors cursor-pointer"
+              className="w-6 h-6 rounded-lg border border-[#27272a] bg-[#09090b] hover:bg-[#18181b] flex items-center justify-center text-[#a1a1aa] hover:text-[#fafafa] transition-colors cursor-pointer"
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
-                width="13"
-                height="13"
+                width="12"
+                height="12"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
@@ -369,7 +537,7 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
               onClick={handleClear}
               title="Leeren"
               aria-label="Notizfeld leeren"
-              className="rounded-lg border border-[#27272a] bg-[#09090b] hover:bg-[#18181b] px-2 py-1 text-[10.5px] font-medium text-[#a1a1aa] hover:text-[#fafafa] transition-colors cursor-pointer"
+              className="rounded-lg border border-[#27272a] bg-[#09090b] hover:bg-[#18181b] px-2 h-6 text-[10.5px] font-medium text-[#a1a1aa] hover:text-[#fafafa] transition-colors cursor-pointer"
             >
               Leeren
             </button>
@@ -381,9 +549,12 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
       {mode === 'draw' ? (
         <div
           ref={containerRef}
-          className={`relative flex-1 min-h-[132px] math-grid bg-[#0e0e10] overflow-hidden ${
-            tool === 'eraser' ? 'cursor-none' : 'cursor-crosshair'
-          }`}
+          onWheel={handleWheel}
+          className="relative flex-1 min-h-[136px] math-grid bg-[#0e0e10] overflow-hidden"
+          style={{
+            backgroundSize: `${gridPx}px ${gridPx}px`,
+            backgroundPosition: `${pan.x}px ${pan.y}px`,
+          }}
         >
           {strokeCount === 0 && (
             <div className="pointer-events-none absolute inset-x-0 top-5 flex justify-center">
@@ -393,6 +564,7 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
             </div>
           )}
 
+          {/* Cursor-none ONLY on the canvas itself (and disabled while color popover is open) */}
           <canvas
             ref={canvasRef}
             onPointerDown={handlePointerDown}
@@ -400,14 +572,16 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
             onPointerUp={handlePointerUp}
             onPointerCancel={handlePointerUp}
             onPointerLeave={handlePointerLeave}
-            className="absolute inset-0 w-full h-full touch-none"
+            className={`absolute inset-0 w-full h-full touch-none ${
+              tool === 'eraser' && !colorPopoverOpen ? 'cursor-none' : 'cursor-crosshair'
+            }`}
           />
 
-          {/* Apple-Style Circular Eraser Cursor */}
-          {tool === 'eraser' && eraserCursor && (
+          {/* Apple-Style Circular Eraser Cursor (strictly bounded inside canvas) */}
+          {tool === 'eraser' && !colorPopoverOpen && eraserCursor && (
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute z-10 rounded-full -translate-x-1/2 -translate-y-1/2 transition-[width,height] duration-150"
+              className="pointer-events-none absolute z-10 rounded-full -translate-x-1/2 -translate-y-1/2"
               style={{
                 left: eraserCursor.x,
                 top: eraserCursor.y,
@@ -429,100 +603,107 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
             />
           )}
 
-          {/* Floating Color & Size Popover above the Apple Notes Dock */}
+          {/* Centered Color & Size Popover (never clips outside card, always shows normal cursor) */}
           {colorPopoverOpen && (
             <div
+              onPointerEnter={() => setEraserCursor(null)}
               onClick={(e) => e.stopPropagation()}
-              className="animate-accordion-open absolute bottom-[62px] left-1/2 -translate-x-1/2 z-30 w-[264px] rounded-2xl border border-[#27272a] bg-[#141416]/95 backdrop-blur-xl p-3 shadow-2xl space-y-2.5"
+              className="pointer-events-none absolute inset-x-2 bottom-[60px] z-30 flex justify-center"
             >
-              <div className="flex items-center justify-between gap-1.5 flex-wrap">
-                {COLOR_SWATCHES.map((sw) => {
-                  const col = theme === 'light' ? sw.light : sw.dark;
-                  const isSel = !customColor && swatchId === sw.id;
-                  return (
-                    <button
-                      key={sw.id}
-                      type="button"
-                      onClick={() => {
-                        setCustomColor(null);
-                        setSwatchId(sw.id);
-                        if (tool === 'eraser') setTool('pen');
-                        setColorPopoverOpen(false);
-                      }}
-                      title={sw.label}
-                      aria-label={sw.label}
-                      className={`w-6 h-6 rounded-full transition-transform cursor-pointer ${
-                        isSel
-                          ? 'scale-110 ring-2 ring-[#fafafa] ring-offset-2 ring-offset-[#141416]'
-                          : 'hover:scale-105 border border-[#3f3f46]'
-                      }`}
-                      style={{ backgroundColor: col }}
-                    />
-                  );
-                })}
-                {/* Native Custom Color Wheel */}
-                <label
-                  title="Eigene Farbe"
-                  className="relative w-6 h-6 rounded-full cursor-pointer hover:scale-105 transition-transform border border-[#3f3f46] overflow-hidden"
-                  style={{
-                    background:
-                      'conic-gradient(#ef4444, #f59e0b, #22c55e, #06b6d4, #3b82f6, #a855f7, #ef4444)',
-                  }}
-                >
-                  <input
-                    type="color"
-                    value={activeColor}
-                    onChange={(e) => {
-                      setCustomColor(e.target.value);
-                      if (tool === 'eraser') setTool('pen');
-                    }}
-                    className="opacity-0 absolute inset-0 w-full h-full cursor-pointer"
-                  />
-                </label>
-              </div>
-
-              <div className="pt-2 border-t border-[#27272a] flex items-center justify-between">
-                <span className="text-[11px] font-medium text-[#a1a1aa]">Strichstärke</span>
-                <div className="flex items-center gap-1.5">
-                  {SIZE_SCALES.map((s) => {
-                    const isSel = sizeId === s.id;
+              <div className="animate-accordion-open pointer-events-auto cursor-default w-full max-w-[272px] rounded-2xl border border-[#27272a] bg-[#141416]/95 backdrop-blur-xl p-3 shadow-2xl space-y-2.5">
+                <div className="grid grid-cols-5 gap-2 place-items-center">
+                  {COLOR_SWATCHES.map((sw) => {
+                    const col = theme === 'light' ? sw.light : sw.dark;
+                    const isSel = !customColor && swatchId === sw.id;
                     return (
                       <button
-                        key={s.id}
+                        key={sw.id}
                         type="button"
-                        onClick={() => setSizeId(s.id)}
-                        title={s.label}
-                        className={`w-7 h-7 rounded-lg border flex items-center justify-center transition-colors cursor-pointer ${
+                        onClick={() => {
+                          setCustomColor(null);
+                          setSwatchId(sw.id);
+                          if (tool === 'eraser') setTool('pen');
+                          setColorPopoverOpen(false);
+                        }}
+                        title={sw.label}
+                        aria-label={sw.label}
+                        className={`w-6 h-6 rounded-full transition-transform cursor-pointer ${
                           isSel
-                            ? 'border-[#fafafa] bg-[#27272a]'
-                            : 'border-[#27272a] bg-[#09090b] hover:bg-[#18181b]'
+                            ? 'scale-110 ring-2 ring-[#fafafa] ring-offset-2 ring-offset-[#141416]'
+                            : 'hover:scale-105 border border-[#3f3f46]'
                         }`}
-                      >
-                        <span
-                          className="rounded-full bg-[#fafafa]"
-                          style={{ width: s.dot, height: s.dot }}
-                        />
-                      </button>
+                        style={{ backgroundColor: col }}
+                      />
                     );
                   })}
+                  {/* Native Custom Color Wheel */}
+                  <label
+                    title="Eigene Farbe"
+                    className="relative w-6 h-6 rounded-full cursor-pointer hover:scale-105 transition-transform border border-[#3f3f46] overflow-hidden"
+                    style={{
+                      background:
+                        'conic-gradient(#ef4444, #f59e0b, #22c55e, #06b6d4, #3b82f6, #a855f7, #ef4444)',
+                    }}
+                  >
+                    <input
+                      type="color"
+                      value={activeColor}
+                      onChange={(e) => {
+                        setCustomColor(e.target.value);
+                        if (tool === 'eraser') setTool('pen');
+                      }}
+                      className="opacity-0 absolute inset-0 w-full h-full cursor-pointer"
+                    />
+                  </label>
+                </div>
+
+                <div className="pt-2 border-t border-[#27272a] flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-medium text-[#a1a1aa]">Strichstärke</span>
+                  <div className="flex items-center gap-1.5">
+                    {SIZE_SCALES.map((s) => {
+                      const isSel = sizeId === s.id;
+                      return (
+                        <button
+                          key={s.id}
+                          type="button"
+                          onClick={() => setSizeId(s.id)}
+                          title={s.label}
+                          className={`w-7 h-7 rounded-lg border flex items-center justify-center transition-colors cursor-pointer ${
+                            isSel
+                              ? 'border-[#fafafa] bg-[#27272a]'
+                              : 'border-[#27272a] bg-[#09090b] hover:bg-[#18181b]'
+                          }`}
+                        >
+                          <span
+                            className="rounded-full bg-[#fafafa]"
+                            style={{ width: s.dot, height: s.dot }}
+                          />
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
             </div>
           )}
 
           {/* 1:1 Apple Notes Floating PencilKit Dock */}
-          <div className="pointer-events-none absolute bottom-2 left-2 right-2 z-20 flex justify-center">
-            <div className="pointer-events-auto relative flex items-end gap-2 sm:gap-3 rounded-[22px] border border-[#27272a] bg-[#18181b]/92 backdrop-blur-xl px-4 pt-2.5 pb-0 h-[52px] shadow-2xl overflow-hidden">
-              {/* Top subtle Apple Notes pill grabber */}
+          <div
+            onPointerEnter={() => setEraserCursor(null)}
+            className="pointer-events-none absolute bottom-2 left-2 right-2 z-20 flex justify-center"
+          >
+            <div className="pointer-events-auto cursor-default relative flex items-end gap-2 sm:gap-3 rounded-[22px] border border-[#27272a] bg-[#18181b]/92 backdrop-blur-xl px-4 pt-2.5 pb-0 h-[52px] shadow-2xl overflow-hidden">
               <span
                 aria-hidden="true"
                 className="pointer-events-none absolute top-1 left-1/2 -translate-x-1/2 w-6 h-[2.5px] rounded-full bg-[#3f3f46]"
               />
 
-              {/* 1. Pen */}
               <button
                 type="button"
-                onClick={() => setTool('pen')}
+                onClick={() => {
+                  setTool('pen');
+                  setEraserCursor(null);
+                }}
                 title="Stift"
                 aria-label="Stift"
                 className={`transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer ${
@@ -532,10 +713,12 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
                 <ApplePenSvg color={activeColor} />
               </button>
 
-              {/* 2. Fineliner */}
               <button
                 type="button"
-                onClick={() => setTool('fineliner')}
+                onClick={() => {
+                  setTool('fineliner');
+                  setEraserCursor(null);
+                }}
                 title="Fineliner"
                 aria-label="Fineliner"
                 className={`transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer ${
@@ -547,10 +730,12 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
                 <AppleFinelinerSvg color={activeColor} />
               </button>
 
-              {/* 3. Highlighter */}
               <button
                 type="button"
-                onClick={() => setTool('highlighter')}
+                onClick={() => {
+                  setTool('highlighter');
+                  setEraserCursor(null);
+                }}
                 title="Textmarker"
                 aria-label="Textmarker"
                 className={`transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer ${
@@ -562,7 +747,6 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
                 <AppleHighlighterSvg color={highlighterColor} />
               </button>
 
-              {/* 4. Eraser */}
               <button
                 type="button"
                 onClick={() => setTool('eraser')}
@@ -577,10 +761,12 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
                 <AppleEraserSvg />
               </button>
 
-              {/* 5. Pencil */}
               <button
                 type="button"
-                onClick={() => setTool('pencil')}
+                onClick={() => {
+                  setTool('pencil');
+                  setEraserCursor(null);
+                }}
                 title="Bleistift"
                 aria-label="Bleistift"
                 className={`transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer ${
@@ -592,12 +778,14 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
                 <ApplePencilSvg color={activeColor} />
               </button>
 
-              {/* Divider + Rainbow Color Wheel Button */}
               <div className="self-center h-6 w-px bg-[#27272a] mx-0.5" />
 
               <button
                 type="button"
-                onClick={() => setColorPopoverOpen((v) => !v)}
+                onClick={() => {
+                  setColorPopoverOpen((v) => !v);
+                  setEraserCursor(null);
+                }}
                 title="Farbe & Strichstärke"
                 aria-label="Farbe und Strichstärke wählen"
                 className="self-center w-7 h-7 rounded-full p-[2.5px] transition-transform hover:scale-105 active:scale-95 cursor-pointer shrink-0"
@@ -619,7 +807,7 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
           value={noteText}
           onChange={(e) => setNoteText(e.target.value)}
           placeholder="Nebenrechnung oder Zwischenschritte tippen..."
-          className="flex-1 w-full min-h-[132px] resize-none bg-[#0e0e10] px-3.5 py-2.5 font-mono text-[12.5px] text-[#fafafa] placeholder-[#52525b] focus:outline-none select-text"
+          className="flex-1 w-full min-h-[136px] resize-none bg-[#0e0e10] px-3.5 py-2.5 font-mono text-[12.5px] text-[#fafafa] placeholder-[#52525b] focus:outline-none select-text"
         />
       )}
     </div>
