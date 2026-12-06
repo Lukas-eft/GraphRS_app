@@ -392,6 +392,13 @@ export async function loadUserWorkspace(userId: string): Promise<WorkspaceData> 
 
   const courseIds = courses.map((c) => c.id);
 
+  // Trigger idempotent Friday end-of-week Top-3 promotion rollover if a Friday just passed
+  try {
+    await supabase.rpc('process_league_week_rollover');
+  } catch {
+    // non-fatal if RPC is temporarily unreachable
+  }
+
   // Pull lessons, progress, tutorials, activity, and 100% REAL leaderboard entries from Supabase
   const [
     lessonsRes,
@@ -455,6 +462,12 @@ export async function loadUserWorkspace(userId: string): Promise<WorkspaceData> 
 }
 
 export async function fetchRealLeaderboard(): Promise<LeaderboardEntry[]> {
+  try {
+    await supabase.rpc('process_league_week_rollover');
+  } catch {
+    // non-fatal
+  }
+
   const { data, error } = await supabase
     .from('leaderboard_entries')
     .select('*')

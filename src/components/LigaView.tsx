@@ -7,18 +7,20 @@ interface LigaViewProps {
   onRefresh: () => Promise<void>;
 }
 
+const LEAGUE_ROMANS = ['I', 'II', 'III', 'IV', 'V'] as const;
+
 function getWeekCountdownLabel(): string {
   const now = new Date();
-  const day = now.getDay(); // 0 = Sun, 1 = Mon ... 6 = Sat
-  const daysUntilSunday = day === 0 ? 0 : 7 - day;
+  const day = now.getDay(); // 0 = Sun, 1 = Mon ... 5 = Fri, 6 = Sat
+  const daysUntilFriday = (5 - day + 7) % 7;
   const endOfWeek = new Date(now);
-  endOfWeek.setDate(now.getDate() + daysUntilSunday);
+  endOfWeek.setDate(now.getDate() + daysUntilFriday);
   endOfWeek.setHours(23, 59, 59, 999);
   const diffMs = Math.max(0, endOfWeek.getTime() - now.getTime());
   const totalHours = Math.floor(diffMs / (1000 * 60 * 60));
   const days = Math.floor(totalHours / 24);
   const hours = totalHours % 24;
-  return `${days} ${days === 1 ? 'Tag' : 'Tage'} ${hours} Std.`;
+  return `${days} ${days === 1 ? 'Tag' : 'Tage'} ${hours} Std. · bis Fr.`;
 }
 
 export const LigaView: React.FC<LigaViewProps> = ({
@@ -28,12 +30,16 @@ export const LigaView: React.FC<LigaViewProps> = ({
 }) => {
   const [refreshing, setRefreshing] = useState(false);
 
-  const realUsers = entries
-    .filter((e) => Boolean(e.user_id))
+  const allRealUsers = entries.filter((e) => Boolean(e.user_id));
+  const myEntry = allRealUsers.find((e) => e.user_id === currentUserId);
+  const activeTier = Math.max(1, Math.min(5, myEntry?.league_tier ?? 1));
+  const activeRoman = LEAGUE_ROMANS[activeTier - 1];
+  const nextRoman = activeTier < 5 ? LEAGUE_ROMANS[activeTier] : null;
+
+  const realUsers = allRealUsers
+    .filter((e) => Math.max(1, Math.min(5, e.league_tier ?? 1)) === activeTier)
     .sort((a, b) => b.weekly_xp - a.weekly_xp);
 
-  const myEntry = realUsers.find((e) => e.user_id === currentUserId);
-  const activeTier = Math.max(1, Math.min(5, myEntry?.league_tier ?? 4));
   const countdownLabel = useMemo(() => getWeekCountdownLabel(), []);
 
   const top1 = realUsers[0];
@@ -156,10 +162,12 @@ export const LigaView: React.FC<LigaViewProps> = ({
         </div>
 
         <h1 className="text-[24px] font-bold tracking-tight text-[#fafafa] leading-tight">
-          Graph-Liga
+          Graph-Liga {activeRoman}
         </h1>
         <p className="text-[12.5px] text-[#a1a1aa] mt-1">
-          Die Top 3 steigen in die nächste Liga auf
+          {nextRoman
+            ? `Die Top 3 steigen am Freitag in Liga ${nextRoman} auf`
+            : 'Höchste Liga erreicht — verteidige deinen Platz bis Freitag'}
         </p>
 
         <div className="mt-3 flex items-center gap-2">
@@ -349,7 +357,7 @@ export const LigaView: React.FC<LigaViewProps> = ({
 
           return (
             <React.Fragment key={entry.id}>
-              {rank === 4 && (
+              {rank === 4 && activeTier < 5 && (
                 <div className="flex items-center gap-2.5 py-1.5 px-1">
                   <div className="flex-1 h-px border-t border-dashed border-[#3f3f46]" />
                   <span className="rounded-full border border-[#27272a] bg-[#141416] px-2.5 py-0.5 text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
