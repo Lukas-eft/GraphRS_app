@@ -60,6 +60,7 @@ export function App() {
   const [previewLessonModal, setPreviewLessonModal] = useState<Lesson | null>(null);
   const [activeVideoModal, setActiveVideoModal] = useState<Tutorial | null>(null);
   const [settingsFocusGoal, setSettingsFocusGoal] = useState(false);
+  const [homeScrollTrigger, setHomeScrollTrigger] = useState(0);
   const [deviceMode, setDeviceMode] = useState<'phone' | 'ipad'>(() => {
     try {
       return localStorage.getItem('graphrs_device_mode') === 'ipad' ? 'ipad' : 'phone';
@@ -705,6 +706,7 @@ export function App() {
                 lessonProgress={workspace.lessonProgress}
                 dailyLessonsGoal={workspace.profile.daily_lessons_goal}
                 completedTodayCount={completedTodayCount}
+                scrollTrigger={homeScrollTrigger}
                 onStartLesson={(lesson) => {
                   playTapSound();
                   setActiveLessonModal(lesson);
@@ -779,6 +781,9 @@ export function App() {
                 activeView={view}
                 onSelectTab={(tab) => {
                   if (tab !== view) playTapSound();
+                  if (tab === 'home') {
+                    setHomeScrollTrigger((c) => c + 1);
+                  }
                   setView(tab);
                 }}
               />

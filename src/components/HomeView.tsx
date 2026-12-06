@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import type { Course, Lesson, UserLessonProgress } from '../types/database';
 
 interface HomeViewProps {
@@ -7,6 +7,7 @@ interface HomeViewProps {
   lessonProgress: Record<string, UserLessonProgress>;
   dailyLessonsGoal: number;
   completedTodayCount: number;
+  scrollTrigger?: number;
   onStartLesson: (lesson: Lesson) => void;
   onShowToast: (msg: string) => void;
 }
@@ -41,9 +42,12 @@ export const HomeView: React.FC<HomeViewProps> = ({
   lessonProgress,
   dailyLessonsGoal,
   completedTodayCount,
+  scrollTrigger = 0,
   onStartLesson,
   onShowToast,
 }) => {
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const activeNodeRef = useRef<HTMLButtonElement>(null);
   const orderedLessons = useMemo(
     () =>
       [...lessons].sort((a, b) => {
@@ -81,6 +85,25 @@ export const HomeView: React.FC<HomeViewProps> = ({
     orderedLessons.find((l) => lessonProgress[l.id]?.status !== 'completed') || null;
   const allDone = orderedLessons.length > 0 && !activeLesson;
 
+  // Automatically scroll smoothly to the user's current active lesson
+  useEffect(() => {
+    if (!activeLesson) return;
+    const timer = window.setTimeout(() => {
+      const container = scrollContainerRef.current;
+      const target = activeNodeRef.current;
+      if (!container || !target) return;
+      const containerRect = container.getBoundingClientRect();
+      const targetRect = target.getBoundingClientRect();
+      const relativeTop = targetRect.top - containerRect.top + container.scrollTop;
+      const desiredTop = Math.max(
+        0,
+        relativeTop - container.clientHeight / 2 + targetRect.height / 2
+      );
+      container.scrollTo({ top: desiredTop, behavior: 'smooth' });
+    }, 90);
+    return () => window.clearTimeout(timer);
+  }, [activeLesson?.id, course?.id, scrollTrigger]);
+
   const remainingToday = Math.max(0, dailyLessonsGoal - completedTodayCount);
   const dailyPct = Math.min(
     100,
@@ -100,7 +123,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
       </div>
 
       {/* Scrollable Multi-Section Duolingo Roadmap */}
-      <div className="animate-view-enter flex-1 overflow-y-auto no-scrollbar px-5 pt-1 pb-36 space-y-6 max-w-[540px] mx-auto w-full">
+      <div
+        ref={scrollContainerRef}
+        className="animate-view-enter flex-1 overflow-y-auto no-scrollbar px-5 pt-1 pb-36 space-y-6 max-w-[540px] mx-auto w-full"
+      >
         <div>
           <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
             Dein Lernpfad
@@ -210,6 +236,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     return (
                       <React.Fragment key={lesson.id}>
                         <button
+                          ref={activeNodeRef}
                           type="button"
                           onClick={() => onStartLesson(lesson)}
                           style={{ left: leftPct, top: `${pos.y - 46}px` }}
