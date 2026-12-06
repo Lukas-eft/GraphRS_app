@@ -48,12 +48,14 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
   const [resolution, setResolution] = useState<string>('1080p');
   const [resMenuOpen, setResMenuOpen] = useState(false);
   const [controlsVisible, setControlsVisible] = useState(true);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [volume, setVolume] = useState(75);
   const [lastNonZeroVol, setLastNonZeroVol] = useState(75);
 
   const draggingVolRef = useRef(false);
   const draggingSeekRef = useRef(false);
   const seekTrackRef = useRef<HTMLDivElement>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
   const hideOverlayTimerRef = useRef<number | null>(null);
   const volTrackRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -84,7 +86,19 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
     }
   }, [tutorial?.id]);
 
-  // YouTube-style auto-hide overlay while playing (tap video to toggle)
+  const scheduleAutoHide = () => {
+    if (hideOverlayTimerRef.current) {
+      window.clearTimeout(hideOverlayTimerRef.current);
+      hideOverlayTimerRef.current = null;
+    }
+    if (isPlaying && !resMenuOpen && !draggingVolRef.current && !draggingSeekRef.current) {
+      hideOverlayTimerRef.current = window.setTimeout(() => {
+        setControlsVisible(false);
+      }, 1600);
+    }
+  };
+
+  // YouTube-style auto-hide overlay while playing (1.6s, reappears on hover/tap)
   useEffect(() => {
     if (hideOverlayTimerRef.current) {
       window.clearTimeout(hideOverlayTimerRef.current);
@@ -93,7 +107,7 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
     if (isPlaying && controlsVisible && !resMenuOpen && !draggingVolRef.current) {
       hideOverlayTimerRef.current = window.setTimeout(() => {
         setControlsVisible(false);
-      }, 2100);
+      }, 1600);
     }
     return () => {
       if (hideOverlayTimerRef.current) {
@@ -101,6 +115,36 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
       }
     };
   }, [isPlaying, controlsVisible, resMenuOpen]);
+
+  // Sync native Fullscreen API state
+  useEffect(() => {
+    const onFsChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, []);
+
+  const handleToggleFullscreen = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    const el = viewportRef.current;
+    const vid = videoRef.current as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null;
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+        setIsFullscreen(false);
+      } else if (el && el.requestFullscreen) {
+        await el.requestFullscreen();
+        setIsFullscreen(true);
+      } else if (vid && vid.webkitEnterFullscreen) {
+        vid.webkitEnterFullscreen();
+      } else {
+        setIsFullscreen((v) => !v);
+      }
+    } catch {
+      setIsFullscreen((v) => !v);
+    }
+  };
 
   // Sync HTML5 <video> play/pause state
   useEffect(() => {
@@ -240,8 +284,22 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
         </button>
       </div>
 
-      {/* Video Viewport (Click/Tap anywhere to play/pause + YouTube auto-hide overlay) */}
+      {/* Video Viewport (Click/Tap anywhere to play/pause + hover reveals overlay) */}
       <div
+        ref={viewportRef}
+        onMouseEnter={() => {
+          setControlsVisible(true);
+          scheduleAutoHide();
+        }}
+        onMouseMove={() => {
+          if (!controlsVisible) setControlsVisible(true);
+          scheduleAutoHide();
+        }}
+        onMouseLeave={() => {
+          if (isPlaying && !resMenuOpen && !draggingVolRef.current && !draggingSeekRef.current) {
+            setControlsVisible(false);
+          }
+        }}
         onClick={() => {
           if (resMenuOpen) {
             setResMenuOpen(false);
@@ -254,7 +312,11 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
             return next;
           });
         }}
-        className={`relative w-full h-[228px] md:h-[340px] ${
+        className={`${
+          isFullscreen && !document.fullscreenElement
+            ? 'fixed inset-0 z-[100] h-[100dvh]'
+            : 'relative w-full h-[228px] md:h-[340px]'
+        } ${
           hasRealVideo ? 'bg-black' : 'bg-[#111113] math-grid'
         } border-b border-[#27272a] flex flex-col items-center justify-center p-6 pb-14 text-center overflow-hidden select-none cursor-pointer`}
       >
@@ -522,6 +584,55 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
             </svg>
           </button>
         </div>
+
+        {/* Bottom-Left Fullscreen Button */}
+        <button
+          type="button"
+          onClick={handleToggleFullscreen}
+          title={isFullscreen ? 'Vollbild beenden' : 'Vollbild'}
+          aria-label={isFullscreen ? 'Vollbild beenden' : 'Vollbild'}
+          className={`absolute left-3 bottom-11 z-20 w-8 h-8 rounded-lg border border-[#27272a] bg-[#09090b]/85 hover:bg-[#18181b] backdrop-blur-sm text-[#e4e4e7] hover:text-[#fafafa] flex items-center justify-center shadow-lg transition-all duration-300 cursor-pointer ${
+            controlsVisible || !isPlaying
+              ? 'opacity-100 translate-y-0'
+              : 'opacity-0 translate-y-1 pointer-events-none'
+          }`}
+        >
+          {isFullscreen ? (
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M8 3v3a2 2 0 0 1-2 2H3" />
+              <path d="M21 8h-3a2 2 0 0 1-2-2V3" />
+              <path d="M3 16h3a2 2 0 0 1 2 2v3" />
+              <path d="M16 21v-3a2 2 0 0 1 2-2h3" />
+            </svg>
+          ) : (
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M8 3H5a2 2 0 0 0-2 2v3" />
+              <path d="M21 8V5a2 2 0 0 0-2-2h-3" />
+              <path d="M3 16v3a2 2 0 0 0 2 2h3" />
+              <path d="M16 21h3a2 2 0 0 0 2-2v-3" />
+            </svg>
+          )}
+        </button>
 
         {/* Bottom Timestamp & Progress Bar */}
         <div
