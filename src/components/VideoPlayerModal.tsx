@@ -93,7 +93,7 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
     if (isPlaying && controlsVisible && !resMenuOpen && !draggingVolRef.current) {
       hideOverlayTimerRef.current = window.setTimeout(() => {
         setControlsVisible(false);
-      }, 2800);
+      }, 2100);
     }
     return () => {
       if (hideOverlayTimerRef.current) {
