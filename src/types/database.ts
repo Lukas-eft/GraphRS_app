@@ -3,6 +3,7 @@ export interface Profile {
   full_name: string;
   username: string;
   avatar_initials: string;
+  avatar_url?: string | null;
   school_type: string;
   branch: string;
   grade_level: string;
@@ -118,6 +119,7 @@ export interface LeaderboardEntry {
   user_id: string;
   display_name: string;
   avatar_initials: string;
+  avatar_url?: string | null;
   streak_days: number;
   weekly_xp: number;
   trend: 'up' | 'same' | 'down';

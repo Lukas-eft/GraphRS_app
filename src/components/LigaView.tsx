@@ -214,8 +214,16 @@ export const LigaView: React.FC<LigaViewProps> = ({
         <div className="flex flex-col items-center">
           {top2 ? (
             <>
-              <div className="w-11 h-11 rounded-full border border-[#52525b] bg-[#1e1e22] flex items-center justify-center text-xs font-bold text-[#fafafa] shadow-md">
-                {top2.avatar_initials}
+              <div className="w-11 h-11 rounded-full border border-[#52525b] bg-[#1e1e22] flex items-center justify-center text-xs font-bold text-[#fafafa] shadow-md overflow-hidden">
+                {top2.avatar_url ? (
+                  <img
+                    src={top2.avatar_url}
+                    alt={top2.display_name}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  top2.avatar_initials
+                )}
               </div>
               <p className="text-[12px] font-semibold text-[#fafafa] mt-2 truncate max-w-full">
                 {isMe(top2) ? 'Du' : top2.display_name}
@@ -255,8 +263,16 @@ export const LigaView: React.FC<LigaViewProps> = ({
           </svg>
           {top1 ? (
             <>
-              <div className="w-14 h-14 rounded-full border-2 border-[#fafafa] bg-[#18181b] flex items-center justify-center text-sm font-bold text-[#fafafa] shadow-[0_0_24px_rgba(250,250,250,0.16)]">
-                {top1.avatar_initials}
+              <div className="w-14 h-14 rounded-full border-2 border-[#fafafa] bg-[#18181b] flex items-center justify-center text-sm font-bold text-[#fafafa] shadow-[0_0_24px_rgba(250,250,250,0.16)] overflow-hidden">
+                {top1.avatar_url ? (
+                  <img
+                    src={top1.avatar_url}
+                    alt={top1.display_name}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  top1.avatar_initials
+                )}
               </div>
               <p className="text-[13px] font-bold text-[#fafafa] mt-2 truncate max-w-full">
                 {isMe(top1) ? 'Du' : top1.display_name}
@@ -283,8 +299,16 @@ export const LigaView: React.FC<LigaViewProps> = ({
         <div className="flex flex-col items-center">
           {top3 ? (
             <>
-              <div className="w-11 h-11 rounded-full border-2 border-[#a1a1aa] bg-[#27272a] flex items-center justify-center text-xs font-bold text-[#fafafa] shadow-md">
-                {top3.avatar_initials}
+              <div className="w-11 h-11 rounded-full border-2 border-[#a1a1aa] bg-[#27272a] flex items-center justify-center text-xs font-bold text-[#fafafa] shadow-md overflow-hidden">
+                {top3.avatar_url ? (
+                  <img
+                    src={top3.avatar_url}
+                    alt={top3.display_name}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  top3.avatar_initials
+                )}
               </div>
               <p className="text-[12px] font-semibold text-[#fafafa] mt-2 truncate max-w-full">
                 {isMe(top3) ? 'Du' : top3.display_name}
@@ -364,13 +388,21 @@ export const LigaView: React.FC<LigaViewProps> = ({
                   </div>
 
                   <div
-                    className={`w-9 h-9 rounded-full flex items-center justify-center text-[11px] font-bold shrink-0 ${
+                    className={`w-9 h-9 rounded-full flex items-center justify-center text-[11px] font-bold shrink-0 overflow-hidden ${
                       me
                         ? 'border-2 border-[#fafafa] bg-[#27272a] text-[#fafafa]'
                         : 'border border-[#3f3f46] bg-[#18181b] text-[#e4e4e7]'
                     }`}
                   >
-                    {entry.avatar_initials}
+                    {entry.avatar_url ? (
+                      <img
+                        src={entry.avatar_url}
+                        alt={entry.display_name}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      entry.avatar_initials
+                    )}
                   </div>
 
                   <div className="min-w-0">

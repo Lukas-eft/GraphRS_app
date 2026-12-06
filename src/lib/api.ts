@@ -520,19 +520,113 @@ export async function updateProfileInDb(
     throw new Error(error?.message || 'Änderung konnte nicht gespeichert werden.');
   }
 
-  if (patch.full_name || patch.avatar_initials) {
+  if (patch.full_name || patch.avatar_initials || 'avatar_url' in patch) {
     const updated = data as Profile;
     await supabase
       .from('leaderboard_entries')
       .update({
         display_name: updated.full_name.split(/\s+/)[0] || updated.full_name,
         avatar_initials: updated.avatar_initials,
+        avatar_url: updated.avatar_url ?? null,
         updated_at: new Date().toISOString(),
       })
       .eq('user_id', userId);
   }
 
   return data as Profile;
+}
+
+const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
+
+async function compressAvatarToBlob(file: File): Promise<{ blob: Blob; ext: string; contentType: string }> {
+  if (typeof document === 'undefined' || file.type === 'image/gif') {
+    const ext = file.type === 'image/png' ? 'png' : file.type === 'image/gif' ? 'gif' : 'jpg';
+    return { blob: file, ext, contentType: file.type || 'image/jpeg' };
+  }
+
+  const bitmapUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Bild konnte nicht gelesen werden.'));
+      el.src = bitmapUrl;
+    });
+
+    const size = 256;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return { blob: file, ext: 'jpg', contentType: file.type || 'image/jpeg' };
+
+    // Center-crop square
+    const minSide = Math.min(img.width, img.height);
+    const sx = (img.width - minSide) / 2;
+    const sy = (img.height - minSide) / 2;
+    ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob((b) => resolve(b), 'image/webp', 0.86)
+    );
+    if (blob) {
+      return { blob, ext: 'webp', contentType: 'image/webp' };
+    }
+    const jpgBlob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob((b) => resolve(b), 'image/jpeg', 0.86)
+    );
+    if (jpgBlob) {
+      return { blob: jpgBlob, ext: 'jpg', contentType: 'image/jpeg' };
+    }
+    return { blob: file, ext: 'jpg', contentType: file.type || 'image/jpeg' };
+  } finally {
+    URL.revokeObjectURL(bitmapUrl);
+  }
+}
+
+export async function uploadUserAvatar(userId: string, file: File): Promise<Profile> {
+  if (!file.type.startsWith('image/')) {
+    throw new Error('Bitte wähle eine gültige Bilddatei (JPG, PNG, WebP oder GIF).');
+  }
+  if (file.size > MAX_AVATAR_BYTES) {
+    throw new Error('Das Bild darf maximal 5 MB groß sein.');
+  }
+
+  const { blob, ext, contentType } = await compressAvatarToBlob(file);
+  const storagePath = `${userId}/avatar-${Date.now()}.${ext}`;
+
+  // Clean up previous avatar files in user's folder (best effort)
+  const { data: existingFiles } = await supabase.storage.from('avatars').list(userId);
+  if (existingFiles && existingFiles.length > 0) {
+    const oldPaths = existingFiles.map((f) => `${userId}/${f.name}`);
+    await supabase.storage.from('avatars').remove(oldPaths);
+  }
+
+  const { error: uploadErr } = await supabase.storage
+    .from('avatars')
+    .upload(storagePath, blob, {
+      cacheControl: '3600',
+      upsert: true,
+      contentType,
+    });
+
+  if (uploadErr) {
+    throw new Error(`Profilbild-Upload fehlgeschlagen: ${uploadErr.message}`);
+  }
+
+  const { data: pub } = supabase.storage.from('avatars').getPublicUrl(storagePath);
+  const publicUrl = `${pub.publicUrl}?v=${Date.now()}`;
+
+  return updateProfileInDb(userId, { avatar_url: publicUrl });
+}
+
+export async function removeUserAvatar(userId: string): Promise<Profile> {
+  const { data: existingFiles } = await supabase.storage.from('avatars').list(userId);
+  if (existingFiles && existingFiles.length > 0) {
+    const oldPaths = existingFiles.map((f) => `${userId}/${f.name}`);
+    await supabase.storage.from('avatars').remove(oldPaths);
+  }
+  return updateProfileInDb(userId, { avatar_url: null });
 }
 
 export async function joinCourseByCode(

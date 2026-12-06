@@ -494,7 +494,7 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
         {/* Bottom-Right Vertical ("Hochkant") YouTube Volume Capsule */}
         <div
           onClick={(e) => e.stopPropagation()}
-          className={`absolute right-3 bottom-10 z-20 flex flex-col items-center gap-2 rounded-full border border-[#27272a] bg-[#09090b]/85 backdrop-blur-sm px-2 py-2.5 shadow-lg transition-all duration-300 ${
+          className={`absolute right-3 bottom-12 z-20 flex flex-col items-center gap-2 rounded-full border border-[#27272a] bg-[#09090b]/85 backdrop-blur-sm px-2 py-2.5 shadow-lg transition-all duration-300 ${
             controlsVisible || !isPlaying
               ? 'opacity-100 translate-x-0'
               : 'opacity-0 translate-x-2 pointer-events-none'
@@ -585,59 +585,10 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
           </button>
         </div>
 
-        {/* Bottom-Left Fullscreen Button */}
-        <button
-          type="button"
-          onClick={handleToggleFullscreen}
-          title={isFullscreen ? 'Vollbild beenden' : 'Vollbild'}
-          aria-label={isFullscreen ? 'Vollbild beenden' : 'Vollbild'}
-          className={`absolute left-3 bottom-11 z-20 w-8 h-8 rounded-lg border border-[#27272a] bg-[#09090b]/85 hover:bg-[#18181b] backdrop-blur-sm text-[#e4e4e7] hover:text-[#fafafa] flex items-center justify-center shadow-lg transition-all duration-300 cursor-pointer ${
-            controlsVisible || !isPlaying
-              ? 'opacity-100 translate-y-0'
-              : 'opacity-0 translate-y-1 pointer-events-none'
-          }`}
-        >
-          {isFullscreen ? (
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M8 3v3a2 2 0 0 1-2 2H3" />
-              <path d="M21 8h-3a2 2 0 0 1-2-2V3" />
-              <path d="M3 16h3a2 2 0 0 1 2 2v3" />
-              <path d="M16 21v-3a2 2 0 0 1 2-2h3" />
-            </svg>
-          ) : (
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M8 3H5a2 2 0 0 0-2 2v3" />
-              <path d="M21 8V5a2 2 0 0 0-2-2h-3" />
-              <path d="M3 16v3a2 2 0 0 0 2 2h3" />
-              <path d="M16 21h3a2 2 0 0 0 2-2v-3" />
-            </svg>
-          )}
-        </button>
-
-        {/* Bottom Timestamp & Progress Bar */}
+        {/* Bottom Timestamp, Progress Bar & Bottom-Right Fullscreen Button */}
         <div
           onClick={(e) => e.stopPropagation()}
-          className={`absolute bottom-2.5 left-4 right-4 space-y-1.5 transition-all duration-300 ${
+          className={`absolute bottom-2.5 left-4 right-3 space-y-1 transition-all duration-300 ${
             controlsVisible || !isPlaying
               ? 'opacity-100 translate-y-0'
               : 'opacity-0 translate-y-1 pointer-events-none'
@@ -649,46 +600,92 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
               <span>{tutorial.duration}</span>
             </div>
           </div>
-          <div
-            ref={seekTrackRef}
-            role="slider"
-            aria-label="Videoposition"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.round(currentPct)}
-            tabIndex={0}
-            onPointerDown={(e) => {
-              e.stopPropagation();
-              hasInteractedRef.current = true;
-              draggingSeekRef.current = true;
-              setControlsVisible(true);
-              e.currentTarget.setPointerCapture(e.pointerId);
-              updateSeekFromPointer(e.clientX, false);
-            }}
-            onPointerMove={(e) => {
-              if (!draggingSeekRef.current) return;
-              updateSeekFromPointer(e.clientX, false);
-            }}
-            onPointerUp={(e) => {
-              if (!draggingSeekRef.current) return;
-              draggingSeekRef.current = false;
-              updateSeekFromPointer(e.clientX, true);
-            }}
-            onPointerCancel={() => {
-              draggingSeekRef.current = false;
-            }}
-            className="group/seek relative py-2 -my-2 cursor-pointer touch-none"
-          >
-            <div className="relative h-1 group-hover/seek:h-1.5 w-full rounded-full bg-[#27272a] transition-[height] duration-150">
-              <div
-                className="progress-bar-fill absolute inset-y-0 left-0 bg-[#fafafa] rounded-full will-change-[width]"
-                style={{ width: `${currentPct}%` }}
-              />
-              <div
-                className="progress-bar-fill pointer-events-none absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-[#fafafa] shadow-md scale-75 group-hover/seek:scale-100 transition-transform duration-150"
-                style={{ left: `${currentPct}%` }}
-              />
+          <div className="flex items-center gap-2.5">
+            <div
+              ref={seekTrackRef}
+              role="slider"
+              aria-label="Videoposition"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(currentPct)}
+              tabIndex={0}
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                hasInteractedRef.current = true;
+                draggingSeekRef.current = true;
+                setControlsVisible(true);
+                e.currentTarget.setPointerCapture(e.pointerId);
+                updateSeekFromPointer(e.clientX, false);
+              }}
+              onPointerMove={(e) => {
+                if (!draggingSeekRef.current) return;
+                updateSeekFromPointer(e.clientX, false);
+              }}
+              onPointerUp={(e) => {
+                if (!draggingSeekRef.current) return;
+                draggingSeekRef.current = false;
+                updateSeekFromPointer(e.clientX, true);
+              }}
+              onPointerCancel={() => {
+                draggingSeekRef.current = false;
+              }}
+              className="group/seek relative flex-1 py-2 -my-2 cursor-pointer touch-none"
+            >
+              <div className="relative h-1 group-hover/seek:h-1.5 w-full rounded-full bg-[#27272a] transition-[height] duration-150">
+                <div
+                  className="progress-bar-fill absolute inset-y-0 left-0 bg-[#fafafa] rounded-full will-change-[width]"
+                  style={{ width: `${currentPct}%` }}
+                />
+                <div
+                  className="progress-bar-fill pointer-events-none absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-[#fafafa] shadow-md scale-75 group-hover/seek:scale-100 transition-transform duration-150"
+                  style={{ left: `${currentPct}%` }}
+                />
+              </div>
             </div>
+
+            <button
+              type="button"
+              onClick={handleToggleFullscreen}
+              title={isFullscreen ? 'Vollbild beenden' : 'Vollbild'}
+              aria-label={isFullscreen ? 'Vollbild beenden' : 'Vollbild'}
+              className="w-7 h-7 rounded-lg text-[#e4e4e7] hover:text-[#fafafa] hover:bg-[#18181b]/80 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+            >
+              {isFullscreen ? (
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M8 3v3a2 2 0 0 1-2 2H3" />
+                  <path d="M21 8h-3a2 2 0 0 1-2-2V3" />
+                  <path d="M3 16h3a2 2 0 0 1 2 2v3" />
+                  <path d="M16 21v-3a2 2 0 0 1 2-2h3" />
+                </svg>
+              ) : (
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M8 3H5a2 2 0 0 0-2 2v3" />
+                  <path d="M21 8V5a2 2 0 0 0-2-2h-3" />
+                  <path d="M3 16v3a2 2 0 0 0 2 2h3" />
+                  <path d="M16 21h3a2 2 0 0 0 2-2v-3" />
+                </svg>
+              )}
+            </button>
           </div>
         </div>
       </div>

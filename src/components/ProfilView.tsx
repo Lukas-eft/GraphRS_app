@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import type { DailyActivity, Profile } from '../types/database';
 
 interface ProfilViewProps {
@@ -7,6 +7,7 @@ interface ProfilViewProps {
   onOpenSettings: (focusGoal?: boolean) => void;
   onOpenAdmin?: () => void;
   onToggleReminder: () => void;
+  onUploadAvatar?: (file: File) => Promise<void>;
 }
 
 const DAY_NAMES_SHORT = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
@@ -82,7 +83,21 @@ export const ProfilView: React.FC<ProfilViewProps> = ({
   onOpenSettings,
   onOpenAdmin,
   onToggleReminder,
+  onUploadAvatar,
 }) => {
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
+
+  const handleAvatarFile = async (file: File | undefined) => {
+    if (!file || !onUploadAvatar) return;
+    setUploadingAvatar(true);
+    try {
+      await onUploadAvatar(file);
+    } finally {
+      setUploadingAvatar(false);
+      if (avatarInputRef.current) avatarInputRef.current.value = '';
+    }
+  };
   const weekBars = useMemo(() => {
     const map = new Map<string, DailyActivity>();
     dailyActivity.forEach((a) => map.set(a.activity_date, a));
@@ -159,9 +174,73 @@ export const ProfilView: React.FC<ProfilViewProps> = ({
 
       {/* User Identity Card */}
       <div className="rounded-[22px] border border-[#27272a] bg-[#141416] p-4 flex items-center gap-3.5">
-        <div className="w-14 h-14 rounded-full border border-[#3f3f46] bg-[#1e1e22] flex items-center justify-center shrink-0">
-          <span className="text-[17px] font-bold tracking-tight text-[#fafafa]">
-            {profile.avatar_initials}
+        <div className="relative shrink-0">
+          <input
+            ref={avatarInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/gif"
+            onChange={(e) => void handleAvatarFile(e.target.files?.[0])}
+            className="hidden"
+          />
+          <button
+            type="button"
+            disabled={uploadingAvatar || !onUploadAvatar}
+            onClick={() => avatarInputRef.current?.click()}
+            title="Profilbild ändern"
+            aria-label="Profilbild ändern"
+            className="group relative w-14 h-14 rounded-full border border-[#3f3f46] bg-[#1e1e22] flex items-center justify-center overflow-hidden cursor-pointer transition-transform active:scale-95"
+          >
+            {profile.avatar_url ? (
+              <img
+                src={profile.avatar_url}
+                alt={profile.full_name || 'Profilbild'}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <span className="text-[17px] font-bold tracking-tight text-[#fafafa]">
+                {profile.avatar_initials}
+              </span>
+            )}
+            <div
+              className={`absolute inset-0 bg-[#09090b]/60 flex items-center justify-center transition-opacity ${
+                uploadingAvatar ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+              }`}
+            >
+              {uploadingAvatar ? (
+                <div className="w-4 h-4 rounded-full border-2 border-[#fafafa]/30 border-t-[#fafafa] animate-spin" />
+              ) : (
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="#fafafa"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
+                  <circle cx="12" cy="13" r="3" />
+                </svg>
+              )}
+            </div>
+          </button>
+          <span className="pointer-events-none absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full border border-[#27272a] bg-[#141416] flex items-center justify-center text-[#e4e4e7]">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="10"
+              height="10"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
+              <circle cx="12" cy="13" r="3" />
+            </svg>
           </span>
         </div>
         <div className="flex-1 min-w-0">

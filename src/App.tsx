@@ -19,10 +19,12 @@ import {
   fetchRealLeaderboard,
   joinCourseByCode,
   loadUserWorkspace,
+  removeUserAvatar,
   saveTutorialProgressInDb,
   signOutUser,
   updateCurriculumInDb,
   updateProfileInDb,
+  uploadUserAvatar,
   verifyActiveSession,
   type WorkspaceData,
 } from './lib/api';
@@ -345,6 +347,46 @@ export function App() {
       setAudioPreferences(previousProfile.sound_effects, previousProfile.haptic_feedback);
       setWorkspace((prev) => (prev ? { ...prev, profile: previousProfile } : prev));
       showToast(err instanceof Error ? err.message : 'Speichern fehlgeschlagen.');
+    }
+  };
+
+  const handleUploadAvatar = async (file: File) => {
+    if (!userId) return;
+    try {
+      const updated = await uploadUserAvatar(userId, file);
+      setWorkspace((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          profile: updated,
+          leaderboard: prev.leaderboard.map((e) =>
+            e.user_id === userId ? { ...e, avatar_url: updated.avatar_url ?? null } : e
+          ),
+        };
+      });
+      showToast('Profilbild aktualisiert!');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Profilbild konnte nicht hochgeladen werden.');
+    }
+  };
+
+  const handleRemoveAvatar = async () => {
+    if (!userId) return;
+    try {
+      const updated = await removeUserAvatar(userId);
+      setWorkspace((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          profile: updated,
+          leaderboard: prev.leaderboard.map((e) =>
+            e.user_id === userId ? { ...e, avatar_url: null } : e
+          ),
+        };
+      });
+      showToast('Profilbild entfernt');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Profilbild konnte nicht entfernt werden.');
     }
   };
 
@@ -740,6 +782,7 @@ export function App() {
                   setView('settings');
                 }}
                 onOpenAdmin={() => setView('admin')}
+                onUploadAvatar={handleUploadAvatar}
                 onToggleReminder={() =>
                   handleUpdateProfile(
                     { daily_reminder: !workspace.profile.daily_reminder },
@@ -759,6 +802,8 @@ export function App() {
                 onOpenAdmin={() => setView('admin')}
                 onUpdateProfile={handleUpdateProfile}
                 onUpdateCurriculum={handleUpdateCurriculum}
+                onUploadAvatar={handleUploadAvatar}
+                onRemoveAvatar={handleRemoveAvatar}
                 onExportData={handleExportData}
                 onLogout={handleLogout}
               />

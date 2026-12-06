@@ -14,6 +14,8 @@ interface SettingsViewProps {
     branch: string,
     gradeLevel: string
   ) => Promise<void>;
+  onUploadAvatar?: (file: File) => Promise<void>;
+  onRemoveAvatar?: () => Promise<void>;
   onExportData: () => void;
   onLogout: () => Promise<void>;
 }
@@ -142,6 +144,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onOpenAdmin,
   onUpdateProfile,
   onUpdateCurriculum,
+  onUploadAvatar,
+  onRemoveAvatar,
   onExportData,
   onLogout,
 }) => {
@@ -153,6 +157,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [nameInput, setNameInput] = useState(profile.full_name);
   const [nameError, setNameError] = useState<string | null>(null);
   const [savingCurriculum, setSavingCurriculum] = useState(false);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
 
   const isDark = profile.theme === 'dark';
   const schoolCfg = getSchoolConfig(profile.school_type);
@@ -649,6 +655,81 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <path d="m9 18 6-6-6-6" />
               </svg>
             </button>
+          )}
+
+          {/* Custom Profile Picture Row */}
+          {onUploadAvatar && (
+            <div className="px-4 py-3.5 flex items-center justify-between gap-3">
+              <input
+                ref={avatarInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  setUploadingAvatar(true);
+                  try {
+                    await onUploadAvatar(file);
+                  } finally {
+                    setUploadingAvatar(false);
+                    if (avatarInputRef.current) avatarInputRef.current.value = '';
+                  }
+                }}
+                className="hidden"
+              />
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-full border border-[#3f3f46] bg-[#1e1e22] flex items-center justify-center overflow-hidden shrink-0">
+                  {profile.avatar_url ? (
+                    <img
+                      src={profile.avatar_url}
+                      alt={profile.full_name || 'Profilbild'}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <span className="text-xs font-bold text-[#fafafa]">
+                      {profile.avatar_initials}
+                    </span>
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[13.5px] font-medium text-[#fafafa]">Profilbild</p>
+                  <p className="text-[11.5px] text-[#a1a1aa] truncate">
+                    {uploadingAvatar
+                      ? 'Wird hochgeladen...'
+                      : profile.avatar_url
+                      ? 'Eigenes Bild aktiv'
+                      : 'Initialen werden angezeigt'}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {profile.avatar_url && onRemoveAvatar && (
+                  <button
+                    type="button"
+                    disabled={uploadingAvatar}
+                    onClick={async () => {
+                      setUploadingAvatar(true);
+                      try {
+                        await onRemoveAvatar();
+                      } finally {
+                        setUploadingAvatar(false);
+                      }
+                    }}
+                    className="rounded-lg border border-[#27272a] bg-[#09090b] hover:border-[#dc2626]/50 hover:text-[#dc2626] px-2.5 py-1.5 text-[11.5px] font-medium text-[#a1a1aa] transition-colors cursor-pointer"
+                  >
+                    Entfernen
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={uploadingAvatar}
+                  onClick={() => avatarInputRef.current?.click()}
+                  className="rounded-lg border border-[#27272a] bg-[#18181b] hover:bg-[#27272a] px-2.5 py-1.5 text-[11.5px] font-semibold text-[#fafafa] transition-colors cursor-pointer"
+                >
+                  {uploadingAvatar ? '...' : 'Ändern'}
+                </button>
+              </div>
+            </div>
           )}
 
           <button
