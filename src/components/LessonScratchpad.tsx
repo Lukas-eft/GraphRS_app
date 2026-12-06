@@ -708,7 +708,7 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
             tabIndex={dockMinimized ? 0 : -1}
             className={`absolute bottom-2.5 ${
               dockSide === 'left' ? 'left-2.5' : 'right-2.5'
-            } z-20 w-11 h-11 rounded-full border border-[#27272a] bg-[#18181b]/95 hover:bg-[#27272a] backdrop-blur-xl shadow-2xl flex items-end justify-center overflow-hidden pt-1.5 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer ${
+            } z-20 w-11 h-11 rounded-full border border-[#27272a] bg-[#18181b]/95 hover:bg-[#27272a] backdrop-blur-xl shadow-2xl flex items-end justify-center overflow-hidden pt-1.5 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer ${
               dockMinimized
                 ? 'opacity-100 scale-100 translate-x-0 pointer-events-auto'
                 : `opacity-0 scale-75 ${
@@ -775,7 +775,7 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
                 dockMinimized ? 'pointer-events-none' : 'pointer-events-auto'
               } cursor-default relative flex items-end gap-2 sm:gap-3 rounded-[22px] border border-[#27272a] bg-[#18181b]/92 backdrop-blur-xl px-4 pt-2.5 pb-0 h-[52px] shadow-2xl overflow-hidden touch-pan-y ${
                 dockDragX === 0
-                  ? 'transition-all duration-350 ease-[cubic-bezier(0.22,1,0.36,1)]'
+                  ? 'transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]'
                   : ''
               }`}
             >

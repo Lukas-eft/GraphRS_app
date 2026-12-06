@@ -42,7 +42,16 @@ export const LessonModal: React.FC<LessonModalProps> = ({
   onCompleteLesson,
   onOpenRelatedTutorial,
 }) => {
-  const [questionIdx, setQuestionIdx] = useState(0);
+  const baseQuestions = useMemo(
+    () => (lesson && lesson.questions.length > 0 ? lesson.questions : []),
+    [lesson]
+  );
+
+  const [queue, setQueue] = useState<{ origIdx: number; isReview: boolean }[]>(() =>
+    baseQuestions.map((_, i) => ({ origIdx: i, isReview: false }))
+  );
+  const [stepIdx, setStepIdx] = useState(0);
+  const [completedCount, setCompletedCount] = useState(0);
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
   const [isCorrect, setIsCorrect] = useState<boolean | null>(null);
   const [firstTryCorrectCount, setFirstTryCorrectCount] = useState(0);
@@ -53,7 +62,9 @@ export const LessonModal: React.FC<LessonModalProps> = ({
   const [saveError, setSaveError] = useState<string | null>(null);
 
   useEffect(() => {
-    setQuestionIdx(0);
+    setQueue(baseQuestions.map((_, i) => ({ origIdx: i, isReview: false })));
+    setStepIdx(0);
+    setCompletedCount(0);
     setSelectedOption(null);
     setIsCorrect(null);
     setFirstTryCorrectCount(0);
@@ -62,13 +73,10 @@ export const LessonModal: React.FC<LessonModalProps> = ({
     setFinished(false);
     setSaving(false);
     setSaveError(null);
-  }, [lesson?.id]);
+  }, [lesson?.id, baseQuestions]);
 
-  const questions = useMemo(
-    () => (lesson && lesson.questions.length > 0 ? lesson.questions : []),
-    [lesson]
-  );
-  const currentQ = questions[questionIdx];
+  const currentItem = queue[stepIdx];
+  const currentQ = currentItem ? baseQuestions[currentItem.origIdx] : undefined;
   const displayOptions = useMemo(
     () => (currentQ ? deduplicateOptions(currentQ.options || [], currentQ.correctAnswer) : []),
     [currentQ]
@@ -77,23 +85,26 @@ export const LessonModal: React.FC<LessonModalProps> = ({
   if (!lesson) return null;
 
   const handleSelectOption = (opt: string) => {
-    if (!currentQ || selectedOption !== null) return;
+    if (!currentQ || !currentItem || selectedOption !== null) return;
     setSelectedOption(opt);
     setSaveError(null);
     const right = opt === currentQ.correctAnswer;
     setIsCorrect(right);
     if (right) {
-      if (!wrongIndices.has(questionIdx)) {
+      if (!wrongIndices.has(currentItem.origIdx)) {
         setFirstTryCorrectCount((prev) => prev + 1);
       }
+      setCompletedCount((prev) => Math.min(baseQuestions.length, prev + 1));
       setMascotMood('happy');
       playCorrectSound();
     } else {
       setWrongIndices((prev) => {
         const next = new Set(prev);
-        next.add(questionIdx);
+        next.add(currentItem.origIdx);
         return next;
       });
+      // Re-queue wrong question at the end of the lesson (Duolingo-style review)
+      setQueue((prev) => [...prev, { origIdx: currentItem.origIdx, isReview: true }]);
       setMascotMood('sad');
       playWrongSound();
     }
@@ -101,16 +112,18 @@ export const LessonModal: React.FC<LessonModalProps> = ({
 
   const handleNext = async () => {
     setSaveError(null);
-    if (questionIdx + 1 < questions.length) {
+    if (stepIdx + 1 < queue.length) {
       playTapSound();
-      setQuestionIdx((prev) => prev + 1);
+      setStepIdx((prev) => prev + 1);
       setSelectedOption(null);
       setIsCorrect(null);
       setMascotMood('thinking');
     } else {
       setSaving(true);
       setMascotMood('happy');
-      const finalScore = Math.round((firstTryCorrectCount / Math.max(1, questions.length)) * 100);
+      const finalScore = Math.round(
+        (firstTryCorrectCount / Math.max(1, baseQuestions.length)) * 100
+      );
       if (previewMode) {
         playLessonCompleteSound();
         setFinished(true);
@@ -133,15 +146,9 @@ export const LessonModal: React.FC<LessonModalProps> = ({
     }
   };
 
-  const handleRetryWrong = () => {
-    setSelectedOption(null);
-    setIsCorrect(null);
-    setMascotMood('thinking');
-  };
-
   const progressPct = finished
     ? 100
-    : Math.round(((questionIdx + (selectedOption ? 1 : 0)) / Math.max(1, questions.length)) * 100);
+    : Math.round((completedCount / Math.max(1, baseQuestions.length)) * 100);
 
   return (
     <div className="animate-modal-enter absolute inset-0 z-50 bg-[#09090b] flex flex-col">
@@ -169,7 +176,12 @@ export const LessonModal: React.FC<LessonModalProps> = ({
         </button>
         <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
           {previewMode ? 'Vorschau · ' : ''}
-          {lesson.unit_label} · Aufgabe {Math.min(questionIdx + 1, questions.length)}/{questions.length}
+          {currentItem?.isReview
+            ? 'Wiederholung'
+            : `${lesson.unit_label} · Aufgabe ${Math.min(
+                (currentItem?.origIdx ?? 0) + 1,
+                baseQuestions.length
+              )}/${baseQuestions.length}`}
         </span>
         <span className="w-12" />
       </div>
@@ -206,7 +218,7 @@ export const LessonModal: React.FC<LessonModalProps> = ({
             <div className="rounded-2xl border border-[#27272a] bg-[#141416] p-3">
               <p className="text-[10px] uppercase tracking-[0.12em] text-[#a1a1aa]">Treffer</p>
               <p className="font-mono text-[20px] font-bold text-[#fafafa] mt-0.5">
-                {firstTryCorrectCount}/{questions.length}
+                {firstTryCorrectCount}/{baseQuestions.length}
               </p>
             </div>
           </div>
@@ -219,7 +231,7 @@ export const LessonModal: React.FC<LessonModalProps> = ({
             Weiter zum Lernpfad
           </button>
         </div>
-      ) : questions.length === 0 ? (
+      ) : baseQuestions.length === 0 ? (
         <div className="flex-1 p-6 flex flex-col items-center justify-center text-center space-y-4 bg-[#09090b]">
           <PiMascot state="thinking" theme={theme} size={110} />
           <p className="text-sm font-semibold text-[#fafafa]">
@@ -244,15 +256,51 @@ export const LessonModal: React.FC<LessonModalProps> = ({
               />
             </div>
 
+            {/* Top Explanation Banner (when wrong — or right — shown cleanly at top!) */}
+            {selectedOption !== null && currentQ && (
+              <div
+                className={`animate-accordion-open rounded-2xl border p-3.5 space-y-1 ${
+                  isCorrect
+                    ? 'border-[#27272a] bg-[#141416]'
+                    : 'border-[#dc2626]/40 bg-[#dc2626]/10'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <p
+                    className={`text-[12.5px] font-semibold ${
+                      isCorrect ? 'text-[#fafafa]' : 'text-[#dc2626]'
+                    }`}
+                  >
+                    {isCorrect ? 'Richtig gelöst!' : 'Noch nicht ganz richtig'}
+                  </p>
+                  {!isCorrect && (
+                    <span className="text-[10.5px] font-medium text-[#a1a1aa]">
+                      Kommt am Ende nochmal
+                    </span>
+                  )}
+                </div>
+                <p className="text-[12px] text-[#e4e4e7] leading-relaxed">
+                  <SmartMath text={currentQ.explanation} />
+                </p>
+              </div>
+            )}
+
             {/* Mascot + Question Header */}
             <div className="flex items-center gap-3.5">
               <div className="w-16 h-16 rounded-2xl border border-[#27272a] bg-[#141416] flex items-center justify-center shrink-0">
                 <PiMascot state={mascotMood} theme={theme} size={52} />
               </div>
               <div className="min-w-0">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
-                  {lesson.title}
-                </p>
+                <div className="flex items-center gap-2">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa] truncate">
+                    {lesson.title}
+                  </p>
+                  {currentItem?.isReview && (
+                    <span className="shrink-0 rounded-full border border-[#3f3f46] bg-[#18181b] px-2 py-0.5 text-[9.5px] font-semibold text-[#fafafa]">
+                      Wiederholung
+                    </span>
+                  )}
+                </div>
                 <h3 className="text-[17px] font-bold text-[#fafafa] leading-snug mt-0.5">
                   {currentQ ? <SmartMath text={currentQ.prompt} /> : null}
                 </h3>
@@ -338,7 +386,7 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                 }
                 return (
                   <button
-                    key={`${questionIdx}-${optIdx}`}
+                    key={`${stepIdx}-${optIdx}`}
                     type="button"
                     onClick={() => handleSelectOption(opt)}
                     className={cls}
@@ -348,22 +396,10 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                 );
               })}
             </div>
-
-            {/* Feedback with LaTeX */}
-            {selectedOption !== null && currentQ && (
-              <div className="rounded-2xl border border-[#27272a] bg-[#141416] p-3.5 space-y-1">
-                <p className="text-[12px] font-semibold text-[#fafafa]">
-                  {isCorrect ? 'Richtig gelöst!' : 'Noch nicht ganz richtig'}
-                </p>
-                <p className="text-[12px] text-[#a1a1aa] leading-relaxed">
-                  <SmartMath text={currentQ.explanation} />
-                </p>
-              </div>
-            )}
           </div>
 
           {/* Interactive Scratchpad (Draw with finger/Pencil/mouse or Type) filling empty space */}
-          <LessonScratchpad theme={theme} resetKey={`${lesson.id}-${questionIdx}`} />
+          <LessonScratchpad theme={theme} resetKey={`${lesson.id}-${stepIdx}`} />
 
           <div className="space-y-2.5 shrink-0">
             {saveError && (
@@ -375,15 +411,15 @@ export const LessonModal: React.FC<LessonModalProps> = ({
               <button
                 type="button"
                 disabled={saving}
-                onClick={isCorrect ? handleNext : handleRetryWrong}
+                onClick={handleNext}
                 className="keep-dark-btn w-full rounded-xl bg-[#fafafa] hover:bg-[#e4e4e7] text-[#18181b] py-3 text-[13px] font-semibold transition-colors cursor-pointer"
               >
                 {saving
                   ? 'Fortschritt wird gespeichert...'
-                  : !isCorrect
-                  ? 'Nochmal versuchen'
-                  : questionIdx + 1 < questions.length
-                  ? 'Nächste Aufgabe →'
+                  : stepIdx + 1 < queue.length
+                  ? !isCorrect
+                    ? 'Verstanden · Weiter →'
+                    : 'Nächste Aufgabe →'
                   : 'Lektion abschließen'}
               </button>
             )}
