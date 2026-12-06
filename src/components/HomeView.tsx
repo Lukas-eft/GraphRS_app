@@ -201,15 +201,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     {section.title}
                   </p>
                 </div>
-                <span
-                  className={`shrink-0 rounded-full px-2.5 py-1 font-mono text-[10.5px] font-semibold ${
-                    secDone
-                      ? 'keep-dark-btn bg-[#fafafa] text-[#18181b]'
-                      : 'border border-[#27272a] bg-[#0e0e10] text-[#a1a1aa]'
-                  }`}
-                >
-                  {secDone ? '✓ Fertig' : `${secCompletedCount}/${totalSec}`}
-                </span>
+                {secDone && (
+                  <span className="shrink-0 rounded-full px-2.5 py-1 font-sans text-[10.5px] font-semibold keep-dark-btn bg-[#fafafa] text-[#18181b]">
+                    ✓ Fertig
+                  </span>
+                )}
               </div>
 
               {/* Collision-Free Winding S-Curve Path for this Section */}
