@@ -695,87 +695,103 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
             </div>
           )}
 
-          {/* 1:1 Apple Notes Floating PencilKit Dock (Swipe left/right to minimize to corner!) */}
-          {dockMinimized ? (
-            <button
-              type="button"
-              onPointerEnter={() => setEraserCursor(null)}
-              onClick={() => {
-                setDockMinimized(false);
-                setDockDragX(0);
-              }}
-              title="Werkzeugleiste öffnen"
-              aria-label="Werkzeugleiste öffnen"
-              className={`animate-accordion-open absolute bottom-2.5 ${
-                dockSide === 'left' ? 'left-2.5' : 'right-2.5'
-              } z-20 w-10 h-10 rounded-full border border-[#27272a] bg-[#18181b]/92 hover:bg-[#27272a] backdrop-blur-xl shadow-2xl flex items-center justify-center text-[#fafafa] transition-transform hover:scale-105 active:scale-95 cursor-pointer`}
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke={tool === 'eraser' ? '#f48b94' : activeColor}
-                strokeWidth="2.1"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
-              </svg>
-            </button>
-          ) : (
+          {/* 1:1 Apple Notes Minimized Corner Tool Pill (exact same active tool SVG!) */}
+          <button
+            type="button"
+            onPointerEnter={() => setEraserCursor(null)}
+            onClick={() => {
+              setDockMinimized(false);
+              setDockDragX(0);
+            }}
+            title="Werkzeugleiste öffnen"
+            aria-label="Werkzeugleiste öffnen"
+            tabIndex={dockMinimized ? 0 : -1}
+            className={`absolute bottom-2.5 ${
+              dockSide === 'left' ? 'left-2.5' : 'right-2.5'
+            } z-20 w-11 h-11 rounded-full border border-[#27272a] bg-[#18181b]/95 hover:bg-[#27272a] backdrop-blur-xl shadow-2xl flex items-end justify-center overflow-hidden pt-1.5 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer ${
+              dockMinimized
+                ? 'opacity-100 scale-100 translate-x-0 pointer-events-auto'
+                : `opacity-0 scale-75 ${
+                    dockSide === 'left' ? '-translate-x-4' : 'translate-x-4'
+                  } pointer-events-none`
+            }`}
+          >
+            <div className="translate-y-1.5 scale-[0.88] pointer-events-none">
+              {tool === 'fineliner' ? (
+                <AppleFinelinerSvg color={activeColor} />
+              ) : tool === 'highlighter' ? (
+                <AppleHighlighterSvg color={highlighterColor} />
+              ) : tool === 'eraser' ? (
+                <AppleEraserSvg />
+              ) : tool === 'pencil' ? (
+                <ApplePencilSvg color={activeColor} />
+              ) : (
+                <ApplePenSvg color={activeColor} />
+              )}
+            </div>
+          </button>
+
+          {/* 1:1 Apple Notes Floating PencilKit Dock (Swipe left/right to slide cleanly away!) */}
+          <div
+            onPointerEnter={() => setEraserCursor(null)}
+            className="pointer-events-none absolute bottom-2 left-2 right-2 z-20 flex justify-center"
+          >
             <div
-              onPointerEnter={() => setEraserCursor(null)}
-              className="pointer-events-none absolute bottom-2 left-2 right-2 z-20 flex justify-center"
+              onPointerDown={(e) => {
+                if (dockMinimized) return;
+                dockSwipeRef.current = { startX: e.clientX, moved: false };
+              }}
+              onPointerMove={(e) => {
+                if (!dockSwipeRef.current || dockMinimized) return;
+                const dx = e.clientX - dockSwipeRef.current.startX;
+                if (Math.abs(dx) > 6) {
+                  dockSwipeRef.current.moved = true;
+                  setDockDragX(dx);
+                }
+              }}
+              onPointerUp={() => {
+                if (!dockSwipeRef.current) return;
+                if (Math.abs(dockDragX) > 40) {
+                  setDockSide(dockDragX < 0 ? 'left' : 'right');
+                  setColorPopoverOpen(false);
+                  setDockMinimized(true);
+                }
+                setDockDragX(0);
+                dockSwipeRef.current = null;
+              }}
+              onPointerCancel={() => {
+                setDockDragX(0);
+                dockSwipeRef.current = null;
+              }}
+              style={{
+                transform: dockMinimized
+                  ? `translateX(${dockSide === 'left' ? '-115%' : '115%'}) scale(0.92)`
+                  : `translateX(${dockDragX}px)`,
+                opacity: dockMinimized
+                  ? 0
+                  : Math.max(0.35, 1 - Math.abs(dockDragX) / 140),
+              }}
+              className={`${
+                dockMinimized ? 'pointer-events-none' : 'pointer-events-auto'
+              } cursor-default relative flex items-end gap-2 sm:gap-3 rounded-[22px] border border-[#27272a] bg-[#18181b]/92 backdrop-blur-xl px-4 pt-2.5 pb-0 h-[52px] shadow-2xl overflow-hidden touch-pan-y ${
+                dockDragX === 0
+                  ? 'transition-all duration-350 ease-[cubic-bezier(0.22,1,0.36,1)]'
+                  : ''
+              }`}
             >
-              <div
-                onPointerDown={(e) => {
-                  dockSwipeRef.current = { startX: e.clientX, moved: false };
+              {/* Top Apple Notes grabber (tap or swipe dock left/right to hide) */}
+              <button
+                type="button"
+                onClick={() => {
+                  setColorPopoverOpen(false);
+                  setDockMinimized(true);
                 }}
-                onPointerMove={(e) => {
-                  if (!dockSwipeRef.current) return;
-                  const dx = e.clientX - dockSwipeRef.current.startX;
-                  if (Math.abs(dx) > 6) {
-                    dockSwipeRef.current.moved = true;
-                    setDockDragX(dx);
-                  }
-                }}
-                onPointerUp={() => {
-                  if (!dockSwipeRef.current) return;
-                  if (Math.abs(dockDragX) > 42) {
-                    setDockSide(dockDragX < 0 ? 'left' : 'right');
-                    setColorPopoverOpen(false);
-                    setDockMinimized(true);
-                  }
-                  setDockDragX(0);
-                  dockSwipeRef.current = null;
-                }}
-                onPointerCancel={() => {
-                  setDockDragX(0);
-                  dockSwipeRef.current = null;
-                }}
-                style={{
-                  transform: `translateX(${dockDragX}px)`,
-                  opacity: Math.max(0.35, 1 - Math.abs(dockDragX) / 140),
-                }}
-                className={`pointer-events-auto cursor-default relative flex items-end gap-2 sm:gap-3 rounded-[22px] border border-[#27272a] bg-[#18181b]/92 backdrop-blur-xl px-4 pt-2.5 pb-0 h-[52px] shadow-2xl overflow-hidden touch-pan-y ${
-                  dockDragX === 0 ? 'transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]' : ''
-                }`}
+                title="Werkzeugleiste ausblenden (oder zur Seite wischen)"
+                aria-label="Werkzeugleiste ausblenden"
+                className="absolute top-0 left-1/2 -translate-x-1/2 px-4 py-1.5 cursor-pointer group"
               >
-                {/* Top Apple Notes grabber (tap or swipe dock left/right to hide) */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setColorPopoverOpen(false);
-                    setDockMinimized(true);
-                  }}
-                  title="Werkzeugleiste ausblenden (oder zur Seite wischen)"
-                  aria-label="Werkzeugleiste ausblenden"
-                  className="absolute top-0 left-1/2 -translate-x-1/2 px-4 py-1.5 cursor-pointer group"
-                >
-                  <span className="block w-6 h-[2.5px] rounded-full bg-[#3f3f46] group-hover:bg-[#71717a] transition-colors" />
-                </button>
+                <span className="block w-6 h-[2.5px] rounded-full bg-[#3f3f46] group-hover:bg-[#71717a] transition-colors" />
+              </button>
 
               <button
                 type="button"
@@ -880,7 +896,6 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
                 </button>
               </div>
             </div>
-          )}
         </div>
       ) : (
         <textarea
