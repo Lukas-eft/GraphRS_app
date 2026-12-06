@@ -244,16 +244,9 @@ export const ProfilView: React.FC<ProfilViewProps> = ({
           </span>
         </div>
         <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2">
-            <h2 className="text-[17px] font-bold tracking-tight text-[#fafafa] truncate">
-              {profile.full_name || 'Lernender'}
-            </h2>
-            {profile.is_admin && (
-              <span className="keep-dark-badge shrink-0 rounded-full border border-[#3f3f46] bg-[#18181b] px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-[#fafafa]">
-                Admin
-              </span>
-            )}
-          </div>
+          <h2 className="text-[17px] font-bold tracking-tight text-[#fafafa] truncate">
+            {profile.full_name || 'Lernender'}
+          </h2>
           <p className="text-[12px] text-[#a1a1aa] mt-0.5 truncate">
             @{profile.username} · {profile.school_type} ({profile.branch}) · {profile.grade_level}
           </p>
