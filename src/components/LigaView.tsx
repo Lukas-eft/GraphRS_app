@@ -20,7 +20,7 @@ function getWeekCountdownLabel(): string {
   const totalHours = Math.floor(diffMs / (1000 * 60 * 60));
   const days = Math.floor(totalHours / 24);
   const hours = totalHours % 24;
-  return `${days} ${days === 1 ? 'Tag' : 'Tage'} ${hours} Std. · bis Fr.`;
+  return `${days} ${days === 1 ? 'Tag' : 'Tage'} ${hours} Std.`;
 }
 
 export const LigaView: React.FC<LigaViewProps> = ({
