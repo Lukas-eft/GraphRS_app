@@ -32,10 +32,9 @@ const LATEX_SNIPPETS = [
 ];
 
 const INPUT_CLASS =
-  'w-full rounded-xl border border-[#27272a] bg-[#09090b] px-3 py-2 text-[12.5px] text-[#fafafa] placeholder-[#71717a] focus:outline-none focus:border-[#52525b] transition-colors';
+  'w-full rounded-xl border border-[#27272a] bg-[#09090b] px-3 py-2 text-[13px] text-[#fafafa] placeholder-[#71717a] focus:outline-none focus:border-[#52525b] transition-colors';
 
-const LABEL_CLASS =
-  'block text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]';
+const LABEL_CLASS = 'block text-[12px] font-medium text-[#a1a1aa]';
 
 function createEmptyQuestion(idx = 1): LessonQuestion {
   return {
@@ -103,6 +102,7 @@ export const AdminLessonEditor: React.FC<AdminLessonEditorProps> = ({
   const [selectedCourseId, setSelectedCourseId] = useState<string>(courses[0]?.id || 'math-1');
   const [courseSearch, setCourseSearch] = useState('');
   const [showNewCourse, setShowNewCourse] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
 
   const [newCourseTitle, setNewCourseTitle] = useState('');
   const [newCourseCode, setNewCourseCode] = useState('');
@@ -397,41 +397,41 @@ export const AdminLessonEditor: React.FC<AdminLessonEditorProps> = ({
   const schoolCfg = getSchoolConfig(newCourseSchool);
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
-      {/* Left Column: Course & Lesson Selector */}
-      <div className="md:col-span-4 space-y-4">
-        {/* Course Picker Card */}
-        <div className="space-y-2">
+    <div className="md:h-full grid grid-cols-1 md:grid-cols-12 gap-5 md:min-h-0">
+      {/* Left Sidebar: Full-height split-pane with independent scrolling */}
+      <div className="md:col-span-4 md:h-full flex flex-col gap-3.5 md:min-h-0">
+        {/* Course Picker */}
+        <div className="shrink-0 space-y-2">
           <div className="flex items-center justify-between gap-2 px-0.5">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
               Kurs
             </span>
             <button
               type="button"
               onClick={() => setShowNewCourse((v) => !v)}
-              className="inline-flex items-center gap-1 rounded-lg border border-[#27272a] bg-[#141416] hover:bg-[#18181b] px-2.5 py-1 text-[11px] font-medium text-[#fafafa] transition-colors cursor-pointer"
+              className="rounded-lg border border-[#27272a] bg-[#141416] hover:bg-[#18181b] px-2.5 py-1 text-[11.5px] font-medium text-[#fafafa] transition-colors cursor-pointer"
             >
               {showNewCourse ? 'Abbrechen' : '+ Neuer Kurs'}
             </button>
           </div>
 
-          <div className="rounded-2xl border border-[#27272a] bg-[#141416] p-3.5 space-y-2.5">
+          <div className="rounded-2xl border border-[#27272a] bg-[#141416] p-3 space-y-2">
             {showNewCourse && (
-              <div className="rounded-xl border border-[#27272a] bg-[#09090b] p-3 space-y-2.5">
+              <div className="rounded-xl border border-[#27272a] bg-[#09090b] p-3 space-y-2">
                 <input
                   type="text"
                   value={newCourseTitle}
                   onChange={(e) => setNewCourseTitle(e.target.value)}
                   placeholder="Kurstitel (z. B. Gym 10 Zusatz)"
-                  className="w-full rounded-xl border border-[#27272a] bg-[#141416] px-2.5 py-1.5 text-xs text-[#fafafa] placeholder-[#71717a] focus:outline-none focus:border-[#52525b]"
+                  className="w-full rounded-xl border border-[#27272a] bg-[#141416] px-2.5 py-1.5 text-[12.5px] text-[#fafafa] placeholder-[#71717a] focus:outline-none focus:border-[#52525b]"
                 />
                 <div className="grid grid-cols-2 gap-2">
                   <input
                     type="text"
                     value={newCourseCode}
                     onChange={(e) => setNewCourseCode(e.target.value)}
-                    placeholder="Code (z. B. GYM-X)"
-                    className="w-full rounded-xl border border-[#27272a] bg-[#141416] px-2.5 py-1.5 font-mono text-xs text-[#fafafa] placeholder-[#71717a] focus:outline-none focus:border-[#52525b]"
+                    placeholder="Code (GYM-X)"
+                    className="w-full rounded-xl border border-[#27272a] bg-[#141416] px-2.5 py-1.5 font-mono text-[12px] text-[#fafafa] placeholder-[#71717a] focus:outline-none focus:border-[#52525b]"
                   />
                   <select
                     value={newCourseSchool}
@@ -441,7 +441,7 @@ export const AdminLessonEditor: React.FC<AdminLessonEditorProps> = ({
                       setNewCourseBranch(cfg.branches[0].id);
                       setNewCourseGrade(cfg.defaultGrade);
                     }}
-                    className="w-full rounded-xl border border-[#27272a] bg-[#141416] px-2.5 py-1.5 text-xs text-[#fafafa] focus:outline-none focus:border-[#52525b]"
+                    className="w-full rounded-xl border border-[#27272a] bg-[#141416] px-2.5 py-1.5 text-[12.5px] text-[#fafafa] focus:outline-none focus:border-[#52525b]"
                   >
                     {SCHOOL_CONFIGS.map((s) => (
                       <option key={s.id} value={s.id}>
@@ -452,7 +452,7 @@ export const AdminLessonEditor: React.FC<AdminLessonEditorProps> = ({
                   <select
                     value={newCourseBranch}
                     onChange={(e) => setNewCourseBranch(e.target.value)}
-                    className="w-full rounded-xl border border-[#27272a] bg-[#141416] px-2.5 py-1.5 text-xs text-[#fafafa] focus:outline-none focus:border-[#52525b]"
+                    className="w-full rounded-xl border border-[#27272a] bg-[#141416] px-2.5 py-1.5 text-[12.5px] text-[#fafafa] focus:outline-none focus:border-[#52525b]"
                   >
                     {schoolCfg.branches.map((b) => (
                       <option key={b.id} value={b.id}>
@@ -464,7 +464,7 @@ export const AdminLessonEditor: React.FC<AdminLessonEditorProps> = ({
                   <select
                     value={newCourseGrade}
                     onChange={(e) => setNewCourseGrade(e.target.value)}
-                    className="w-full rounded-xl border border-[#27272a] bg-[#141416] px-2.5 py-1.5 text-xs text-[#fafafa] focus:outline-none focus:border-[#52525b]"
+                    className="w-full rounded-xl border border-[#27272a] bg-[#141416] px-2.5 py-1.5 text-[12.5px] text-[#fafafa] focus:outline-none focus:border-[#52525b]"
                   >
                     {schoolCfg.grades.map((g) => (
                       <option key={g} value={g}>
@@ -478,13 +478,13 @@ export const AdminLessonEditor: React.FC<AdminLessonEditorProps> = ({
                   value={newCourseUnit}
                   onChange={(e) => setNewCourseUnit(e.target.value)}
                   placeholder="Kurzbeschreibung"
-                  className="w-full rounded-xl border border-[#27272a] bg-[#141416] px-2.5 py-1.5 text-xs text-[#fafafa] placeholder-[#71717a] focus:outline-none focus:border-[#52525b]"
+                  className="w-full rounded-xl border border-[#27272a] bg-[#141416] px-2.5 py-1.5 text-[12.5px] text-[#fafafa] placeholder-[#71717a] focus:outline-none focus:border-[#52525b]"
                 />
                 <button
                   type="button"
                   disabled={creatingCourse}
                   onClick={handleCreateCourse}
-                  className="keep-dark-btn w-full rounded-xl bg-[#fafafa] hover:bg-[#e4e4e7] text-[#18181b] py-2 text-xs font-semibold transition-colors cursor-pointer"
+                  className="keep-dark-btn w-full rounded-xl bg-[#fafafa] hover:bg-[#e4e4e7] text-[#18181b] py-2 text-[12.5px] font-semibold transition-colors cursor-pointer"
                 >
                   {creatingCourse ? 'Wird erstellt...' : 'Kurs anlegen'}
                 </button>
@@ -512,14 +512,14 @@ export const AdminLessonEditor: React.FC<AdminLessonEditorProps> = ({
                 value={courseSearch}
                 onChange={(e) => setCourseSearch(e.target.value)}
                 placeholder="Kurs filtern..."
-                className="w-full rounded-xl border border-[#27272a] bg-[#09090b] pl-8 pr-3 py-2 text-xs text-[#fafafa] placeholder-[#71717a] focus:outline-none focus:border-[#52525b] transition-colors"
+                className="w-full rounded-xl border border-[#27272a] bg-[#09090b] pl-8 pr-3 py-1.5 text-[12.5px] text-[#fafafa] placeholder-[#71717a] focus:outline-none focus:border-[#52525b] transition-colors"
               />
             </div>
 
             <select
               value={selectedCourseId}
               onChange={(e) => handleSelectCourse(e.target.value)}
-              className="w-full rounded-xl border border-[#27272a] bg-[#09090b] px-3 py-2 text-xs font-medium text-[#fafafa] focus:outline-none focus:border-[#52525b] transition-colors"
+              className="w-full rounded-xl border border-[#27272a] bg-[#09090b] px-3 py-2 text-[12.5px] font-medium text-[#fafafa] focus:outline-none focus:border-[#52525b] transition-colors"
             >
               {filteredCourses.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -530,10 +530,10 @@ export const AdminLessonEditor: React.FC<AdminLessonEditorProps> = ({
           </div>
         </div>
 
-        {/* Lessons List */}
-        <div className="space-y-2">
-          <div className="flex items-center justify-between gap-2 px-0.5">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
+        {/* Lessons List (fills remaining sidebar height & scrolls smoothly) */}
+        <div className="flex-1 flex flex-col min-h-[260px] md:min-h-0 gap-2">
+          <div className="shrink-0 flex items-center justify-between gap-2 px-0.5">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
               Lektionen ({courseLessons.length})
             </span>
             <button
@@ -541,17 +541,18 @@ export const AdminLessonEditor: React.FC<AdminLessonEditorProps> = ({
               onClick={() => {
                 setDraft(createEmptyLessonDraft(selectedCourseId, courseLessons));
                 setActiveQIdx(0);
+                setDetailsOpen(true);
                 setFormError(null);
               }}
-              className="keep-dark-btn rounded-lg bg-[#fafafa] hover:bg-[#e4e4e7] text-[#18181b] px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer"
+              className="keep-dark-btn rounded-lg bg-[#fafafa] hover:bg-[#e4e4e7] text-[#18181b] px-2.5 py-1 text-[11.5px] font-semibold transition-colors cursor-pointer"
             >
               + Neue Lektion
             </button>
           </div>
 
-          <div className="rounded-2xl border border-[#27272a] bg-[#141416] divide-y divide-[#27272a] max-h-[500px] overflow-y-auto no-scrollbar">
+          <div className="flex-1 min-h-0 rounded-2xl border border-[#27272a] bg-[#141416] divide-y divide-[#27272a] overflow-y-auto admin-scroll">
             {courseLessons.length === 0 ? (
-              <div className="p-5 text-center text-xs text-[#a1a1aa]">
+              <div className="p-6 text-center text-[12.5px] text-[#a1a1aa]">
                 Noch keine Lektionen in diesem Kurs.
               </div>
             ) : (
@@ -561,7 +562,7 @@ export const AdminLessonEditor: React.FC<AdminLessonEditorProps> = ({
                 return (
                   <div
                     key={l.id}
-                    className={`p-3.5 transition-colors ${
+                    className={`px-3.5 py-3 transition-colors ${
                       isSelected ? 'bg-[#18181b]' : 'hover:bg-[#18181b]/60'
                     }`}
                   >
@@ -575,15 +576,15 @@ export const AdminLessonEditor: React.FC<AdminLessonEditorProps> = ({
                           {isSelected && (
                             <span className="status-dot-accent w-1.5 h-1.5 rounded-full bg-[#fafafa] shrink-0" />
                           )}
-                          <p className="text-[10px] font-mono uppercase tracking-[0.08em] text-[#a1a1aa] truncate">
-                            Abschn. {l.section_index ?? 1} · #{l.sort_order} ·{' '}
-                            {l.node_type === 'bonus' ? 'Bonus' : `${l.questions.length} Aufg.`}
+                          <p className="text-[11px] font-medium text-[#a1a1aa] truncate">
+                            Abschnitt {l.section_index ?? 1} · #{l.sort_order} ·{' '}
+                            {l.node_type === 'bonus' ? 'Bonus' : `${l.questions.length} Aufgaben`}
                           </p>
                         </div>
-                        <p className="text-[13px] font-semibold text-[#fafafa] truncate mt-0.5">
+                        <p className="text-[13.5px] font-semibold text-[#fafafa] truncate mt-0.5">
                           {l.title}
                         </p>
-                        <p className="text-[11px] font-mono text-[#71717a] mt-0.5">
+                        <p className="text-[11.5px] font-mono tabular-nums text-[#71717a] mt-0.5">
                           +{l.xp_reward} XP · {l.duration_minutes} Min.
                         </p>
                       </button>
@@ -639,14 +640,14 @@ export const AdminLessonEditor: React.FC<AdminLessonEditorProps> = ({
 
                     {isConfirming && (
                       <div className="mt-2.5 pt-2.5 border-t border-[#27272a] flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-medium text-[#dc2626]">
+                        <span className="text-[12px] font-medium text-[#dc2626]">
                           Lektion löschen?
                         </span>
                         <div className="flex items-center gap-1.5">
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteId(null)}
-                            className="rounded-lg border border-[#27272a] bg-[#09090b] hover:bg-[#27272a] px-2.5 py-1 text-[11px] font-medium text-[#e4e4e7] transition-colors cursor-pointer"
+                            className="rounded-lg border border-[#27272a] bg-[#09090b] hover:bg-[#27272a] px-2.5 py-1 text-[11.5px] font-medium text-[#e4e4e7] transition-colors cursor-pointer"
                           >
                             Abbrechen
                           </button>
@@ -654,7 +655,7 @@ export const AdminLessonEditor: React.FC<AdminLessonEditorProps> = ({
                             type="button"
                             disabled={deletingId === l.id}
                             onClick={() => handleDeleteLesson(l)}
-                            className="rounded-lg bg-[#dc2626] hover:bg-[#b91c1c] px-2.5 py-1 text-[11px] font-semibold text-white transition-colors cursor-pointer"
+                            className="rounded-lg bg-[#dc2626] hover:bg-[#b91c1c] px-2.5 py-1 text-[11.5px] font-semibold text-white transition-colors cursor-pointer"
                           >
                             {deletingId === l.id ? '...' : 'Löschen'}
                           </button>
@@ -669,29 +670,30 @@ export const AdminLessonEditor: React.FC<AdminLessonEditorProps> = ({
         </div>
       </div>
 
-      {/* Right Column: Rich Lesson & Question Builder */}
+      {/* Right Pane: Sticky Header + Smooth Scrollable Body + Sticky Footer */}
       <form
         onSubmit={handleSaveLesson}
-        className="md:col-span-8 rounded-2xl border border-[#27272a] bg-[#141416] p-5 space-y-5"
+        className="md:col-span-8 md:h-full flex flex-col md:min-h-0 rounded-2xl border border-[#27272a] bg-[#141416] overflow-hidden"
       >
-        <div className="flex items-center justify-between gap-3 flex-wrap pb-4 border-b border-[#27272a]">
-          <div>
-            <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
+        {/* Sticky Editor Header */}
+        <div className="shrink-0 px-5 py-3.5 border-b border-[#27272a] flex items-center justify-between gap-3 flex-wrap">
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
               {draft.id ? 'Lektion bearbeiten' : 'Neue Lektion'}
             </p>
-            <h2 className="text-[18px] font-bold tracking-tight text-[#fafafa] mt-0.5">
-              Lektionseditor &amp; Aufgaben
+            <h2 className="text-[16px] font-bold tracking-tight text-[#fafafa] truncate mt-0.5">
+              {draft.title.trim() || 'Unbenannte Lektion'}
             </h2>
           </div>
           <button
             type="button"
             onClick={handlePreviewDraft}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#27272a] bg-[#18181b] hover:bg-[#27272a] px-3.5 py-2 text-xs font-semibold text-[#fafafa] transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#27272a] bg-[#18181b] hover:bg-[#27272a] px-3.5 py-2 text-[12.5px] font-semibold text-[#fafafa] transition-colors cursor-pointer shrink-0"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
-              width="14"
-              height="14"
+              width="13"
+              height="13"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -705,493 +707,545 @@ export const AdminLessonEditor: React.FC<AdminLessonEditorProps> = ({
           </button>
         </div>
 
-        {/* Lesson Metadata */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          <div className="sm:col-span-2 space-y-1.5">
-            <label className={LABEL_CLASS}>Lektionstitel *</label>
-            <input
-              type="text"
-              value={draft.title}
-              onChange={(e) => setDraft({ ...draft, title: e.target.value })}
-              placeholder="z. B. Lineare Gleichungen · Grundlagen"
-              className={INPUT_CLASS}
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label className={LABEL_CLASS}>Typ</label>
-            <select
-              value={draft.node_type}
-              onChange={(e) =>
-                setDraft({ ...draft, node_type: e.target.value as 'lesson' | 'bonus' })
-              }
-              className={INPUT_CLASS}
-            >
-              <option value="lesson">Normale Lektion</option>
-              <option value="bonus">Abschnitts-Bonus</option>
-            </select>
-          </div>
-
-          <div className="space-y-1.5">
-            <label className={LABEL_CLASS}>Abschnitt (Nr. &amp; Titel)</label>
-            <div className="flex gap-1.5">
-              <input
-                type="number"
-                min={1}
-                max={10}
-                value={draft.section_index}
-                onChange={(e) => setDraft({ ...draft, section_index: Number(e.target.value) || 1 })}
-                className="w-14 rounded-xl border border-[#27272a] bg-[#09090b] px-2.5 py-2 font-mono text-[12.5px] text-[#fafafa] focus:outline-none focus:border-[#52525b]"
-              />
-              <input
-                type="text"
-                value={draft.section_title}
-                onChange={(e) => setDraft({ ...draft, section_title: e.target.value })}
-                placeholder="Abschnittstitel"
-                className="flex-1 min-w-0 rounded-xl border border-[#27272a] bg-[#09090b] px-2.5 py-2 text-[12.5px] text-[#fafafa] placeholder-[#71717a] focus:outline-none focus:border-[#52525b]"
-              />
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <label className={LABEL_CLASS}>Einheit &amp; Position</label>
-            <div className="flex gap-1.5">
-              <input
-                type="text"
-                value={draft.unit_label}
-                onChange={(e) => setDraft({ ...draft, unit_label: e.target.value })}
-                placeholder="Lektion 01"
-                className="flex-1 min-w-0 rounded-xl border border-[#27272a] bg-[#09090b] px-2.5 py-2 text-[12.5px] text-[#fafafa] placeholder-[#71717a] focus:outline-none focus:border-[#52525b]"
-              />
-              <input
-                type="number"
-                min={1}
-                value={draft.sort_order}
-                onChange={(e) => setDraft({ ...draft, sort_order: Number(e.target.value) || 1 })}
-                className="w-16 rounded-xl border border-[#27272a] bg-[#09090b] px-2.5 py-2 font-mono text-[12.5px] text-[#fafafa] focus:outline-none focus:border-[#52525b]"
-              />
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <label className={LABEL_CLASS}>Dauer (Min.) &amp; XP</label>
-            <div className="grid grid-cols-2 gap-1.5">
-              <input
-                type="number"
-                min={1}
-                value={draft.duration_minutes}
-                onChange={(e) =>
-                  setDraft({ ...draft, duration_minutes: Number(e.target.value) || 1 })
-                }
-                className="w-full rounded-xl border border-[#27272a] bg-[#09090b] px-2.5 py-2 font-mono text-[12.5px] text-[#fafafa] focus:outline-none focus:border-[#52525b]"
-              />
-              <input
-                type="number"
-                min={10}
-                step={5}
-                value={draft.xp_reward}
-                onChange={(e) => setDraft({ ...draft, xp_reward: Number(e.target.value) || 50 })}
-                className="w-full rounded-xl border border-[#27272a] bg-[#09090b] px-2.5 py-2 font-mono text-[12.5px] text-[#fafafa] focus:outline-none focus:border-[#52525b]"
-              />
-            </div>
-          </div>
-
-          <div className="sm:col-span-2 space-y-1.5">
-            <label className={LABEL_CLASS}>Untertitel / Lehrplan-Hinweis</label>
-            <input
-              type="text"
-              value={draft.subtitle}
-              onChange={(e) => setDraft({ ...draft, subtitle: e.target.value })}
-              className={INPUT_CLASS}
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label className={LABEL_CLASS}>Hilfe-Video-Tutorial</label>
-            <select
-              value={draft.related_tutorial_id}
-              onChange={(e) => setDraft({ ...draft, related_tutorial_id: e.target.value })}
-              className={INPUT_CLASS}
-            >
-              <option value="">Kein Tutorial verknüpft</option>
-              {tutorials.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.unit_label}: {t.title}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        {/* Questions Selector Bar */}
-        <div className="pt-4 border-t border-[#27272a] space-y-3.5">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-1.5 flex-wrap">
-              {draft.questions.map((_, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => setActiveQIdx(idx)}
-                  className={
-                    idx === activeQIdx
-                      ? 'keep-dark-btn rounded-xl bg-[#fafafa] text-[#18181b] px-3 py-1.5 font-mono text-xs font-bold transition-colors cursor-pointer'
-                      : 'rounded-xl border border-[#27272a] bg-[#09090b] text-[#a1a1aa] hover:text-[#fafafa] hover:border-[#3f3f46] px-3 py-1.5 font-mono text-xs transition-colors cursor-pointer'
+        {/* Scrollable Editor Body */}
+        <div className="flex-1 min-h-0 overflow-y-auto admin-scroll px-5 py-4 space-y-5">
+          {/* Primary Title + Collapsible Metadata Accordion */}
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="sm:col-span-2 space-y-1.5">
+                <label className={LABEL_CLASS}>Lektionstitel *</label>
+                <input
+                  type="text"
+                  value={draft.title}
+                  onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+                  placeholder="z. B. Lineare Gleichungen · Grundlagen"
+                  className={INPUT_CLASS}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className={LABEL_CLASS}>Typ</label>
+                <select
+                  value={draft.node_type}
+                  onChange={(e) =>
+                    setDraft({ ...draft, node_type: e.target.value as 'lesson' | 'bonus' })
                   }
+                  className={INPUT_CLASS}
                 >
-                  Aufg. {idx + 1}
-                </button>
-              ))}
-              <button
-                type="button"
-                onClick={() => {
-                  const nextIdx = draft.questions.length;
-                  setDraft({
-                    ...draft,
-                    questions: [...draft.questions, createEmptyQuestion(nextIdx + 1)],
-                  });
-                  setActiveQIdx(nextIdx);
-                }}
-                className="rounded-xl border border-dashed border-[#3f3f46] px-3 py-1.5 text-xs font-medium text-[#fafafa] hover:bg-[#18181b] transition-colors cursor-pointer"
-              >
-                + Aufgabe
-              </button>
+                  <option value="lesson">Normale Lektion</option>
+                  <option value="bonus">Abschnitts-Bonus</option>
+                </select>
+              </div>
             </div>
 
-            <div className="flex items-center gap-1">
+            {/* Collapsible Details Accordion (keeps form compact & scannable) */}
+            <div className="rounded-xl border border-[#27272a] bg-[#09090b] overflow-hidden">
               <button
                 type="button"
-                disabled={activeQIdx === 0}
-                onClick={() => handleMoveQuestion(activeQIdx, -1)}
-                className="w-8 h-8 rounded-lg border border-[#27272a] bg-[#09090b] hover:bg-[#18181b] disabled:opacity-35 flex items-center justify-center text-[#fafafa] transition-colors cursor-pointer"
-                title="Nach oben"
-                aria-label="Aufgabe nach oben"
+                onClick={() => setDetailsOpen((v) => !v)}
+                className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 hover:bg-[#141416] transition-colors cursor-pointer"
               >
+                <div className="flex items-center gap-2 text-left min-w-0">
+                  <span className="text-[12.5px] font-semibold text-[#fafafa]">
+                    Lektions-Details
+                  </span>
+                  <span className="text-[12px] text-[#71717a] truncate">
+                    Abschnitt {draft.section_index} · {draft.duration_minutes} Min. · +{draft.xp_reward} XP
+                  </span>
+                </div>
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
-                  width="14"
-                  height="14"
+                  width="15"
+                  height="15"
                   viewBox="0 0 24 24"
                   fill="none"
-                  stroke="currentColor"
+                  stroke="#a1a1aa"
                   strokeWidth="2"
                   strokeLinecap="round"
                   strokeLinejoin="round"
-                >
-                  <path d="m18 15-6-6-6 6" />
-                </svg>
-              </button>
-              <button
-                type="button"
-                disabled={activeQIdx >= draft.questions.length - 1}
-                onClick={() => handleMoveQuestion(activeQIdx, 1)}
-                className="w-8 h-8 rounded-lg border border-[#27272a] bg-[#09090b] hover:bg-[#18181b] disabled:opacity-35 flex items-center justify-center text-[#fafafa] transition-colors cursor-pointer"
-                title="Nach unten"
-                aria-label="Aufgabe nach unten"
-              >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
+                  className={`shrink-0 transition-transform duration-200 ${
+                    detailsOpen ? 'rotate-180' : ''
+                  }`}
                 >
                   <path d="m6 9 6 6 6-6" />
                 </svg>
               </button>
-              <button
-                type="button"
-                disabled={draft.questions.length <= 1}
-                onClick={() => {
-                  if (draft.questions.length <= 1) return;
-                  const next = draft.questions.filter((_, i) => i !== activeQIdx);
-                  setDraft({ ...draft, questions: next });
-                  setActiveQIdx(Math.max(0, activeQIdx - 1));
-                }}
-                className="w-8 h-8 rounded-lg border border-[#27272a] bg-[#09090b] hover:border-[#dc2626]/50 hover:bg-[#dc2626]/10 disabled:opacity-35 flex items-center justify-center text-[#a1a1aa] hover:text-[#dc2626] transition-colors cursor-pointer"
-                title="Aufgabe entfernen"
-                aria-label="Aufgabe entfernen"
-              >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M18 6 6 18" />
-                  <path d="m6 6 12 12" />
-                </svg>
-              </button>
-            </div>
-          </div>
 
-          {/* LaTeX Quick-Insert Toolbar */}
-          <div className="flex items-center gap-1.5 flex-wrap rounded-xl border border-[#27272a] bg-[#09090b] px-3 py-2">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#71717a] mr-1">
-              LaTeX
-            </span>
-            {LATEX_SNIPPETS.map((s) => (
-              <button
-                key={s.label}
-                type="button"
-                onClick={() => insertLatexSnippet(s.code)}
-                className="rounded-lg border border-[#27272a] bg-[#141416] hover:bg-[#18181b] px-2 py-0.5 font-mono text-[11px] text-[#e4e4e7] transition-colors cursor-pointer"
-              >
-                {s.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Active Question Editor */}
-          {activeQ && (
-            <div className="rounded-2xl border border-[#27272a] bg-[#09090b] p-4 space-y-4">
-              {/* Prompt */}
-              <div className="space-y-1.5">
-                <label className={LABEL_CLASS}>Fragestellung (LaTeX mit $...$)</label>
-                <input
-                  type="text"
-                  value={activeQ.prompt}
-                  onFocus={() => setFocusTarget({ qIdx: activeQIdx, field: 'prompt' })}
-                  onChange={(e) =>
-                    updateQuestion(activeQIdx, (q) => ({ ...q, prompt: e.target.value }))
-                  }
-                  className="w-full rounded-xl border border-[#27272a] bg-[#141416] px-3 py-2 text-[12.5px] text-[#fafafa] focus:outline-none focus:border-[#52525b]"
-                />
-                <div className="px-1 text-xs text-[#e4e4e7]">
-                  <SmartMath text={activeQ.prompt} />
-                </div>
-              </div>
-
-              {/* Formula */}
-              <div className="space-y-1.5">
-                <label className={LABEL_CLASS}>Formel-Box (optional)</label>
-                <input
-                  type="text"
-                  value={activeQ.formula}
-                  onFocus={() => setFocusTarget({ qIdx: activeQIdx, field: 'formula' })}
-                  onChange={(e) =>
-                    updateQuestion(activeQIdx, (q) => ({ ...q, formula: e.target.value }))
-                  }
-                  placeholder="z. B. $f(x) = 2x^2 - 8$"
-                  className="w-full rounded-xl border border-[#27272a] bg-[#141416] px-3 py-2 font-mono text-[12.5px] text-[#fafafa] placeholder-[#71717a] focus:outline-none focus:border-[#52525b]"
-                />
-                {activeQ.formula.trim() && (
-                  <div className="math-grid rounded-xl border border-[#27272a] bg-[#141416] px-3 py-3 text-center text-sm text-[#fafafa] overflow-x-auto no-scrollbar">
-                    <MathFormula math={activeQ.formula} />
+              {detailsOpen && (
+                <div className="p-3.5 pt-2 border-t border-[#27272a] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  <div className="space-y-1.5">
+                    <label className={LABEL_CLASS}>Abschnitt (Nr. &amp; Titel)</label>
+                    <div className="flex gap-1.5">
+                      <input
+                        type="number"
+                        min={1}
+                        max={10}
+                        value={draft.section_index}
+                        onChange={(e) =>
+                          setDraft({ ...draft, section_index: Number(e.target.value) || 1 })
+                        }
+                        className="w-14 rounded-xl border border-[#27272a] bg-[#141416] px-2.5 py-2 font-mono text-[13px] text-[#fafafa] focus:outline-none focus:border-[#52525b]"
+                      />
+                      <input
+                        type="text"
+                        value={draft.section_title}
+                        onChange={(e) => setDraft({ ...draft, section_title: e.target.value })}
+                        placeholder="Abschnittstitel"
+                        className="flex-1 min-w-0 rounded-xl border border-[#27272a] bg-[#141416] px-2.5 py-2 text-[13px] text-[#fafafa] placeholder-[#71717a] focus:outline-none focus:border-[#52525b]"
+                      />
+                    </div>
                   </div>
-                )}
-              </div>
 
-              {/* Optional Value Table (shadcn/ui Toggle Switch) */}
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between gap-3 rounded-xl border border-[#27272a] bg-[#141416] px-3.5 py-2.5">
-                  <div>
-                    <p className="text-xs font-semibold text-[#fafafa]">Wertetabelle anzeigen</p>
-                    <p className="text-[11px] text-[#a1a1aa]">x- und f(x)-Werte für die Aufgabe</p>
+                  <div className="space-y-1.5">
+                    <label className={LABEL_CLASS}>Einheit &amp; Position</label>
+                    <div className="flex gap-1.5">
+                      <input
+                        type="text"
+                        value={draft.unit_label}
+                        onChange={(e) => setDraft({ ...draft, unit_label: e.target.value })}
+                        placeholder="Lektion 01"
+                        className="flex-1 min-w-0 rounded-xl border border-[#27272a] bg-[#141416] px-2.5 py-2 text-[13px] text-[#fafafa] placeholder-[#71717a] focus:outline-none focus:border-[#52525b]"
+                      />
+                      <input
+                        type="number"
+                        min={1}
+                        value={draft.sort_order}
+                        onChange={(e) =>
+                          setDraft({ ...draft, sort_order: Number(e.target.value) || 1 })
+                        }
+                        className="w-16 rounded-xl border border-[#27272a] bg-[#141416] px-2.5 py-2 font-mono text-[13px] text-[#fafafa] focus:outline-none focus:border-[#52525b]"
+                      />
+                    </div>
                   </div>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={Boolean(activeQ.tableData)}
-                    onClick={() => {
-                      const enabled = !activeQ.tableData;
-                      updateQuestion(activeQIdx, (q) => ({
-                        ...q,
-                        tableData: enabled
-                          ? { x: ['0', '1', '2'], fx: ['1', '3', '?'] }
-                          : undefined,
-                      }));
-                    }}
-                    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
-                      activeQ.tableData ? 'bg-[#fafafa]' : 'bg-[#27272a]'
-                    }`}
-                  >
-                    <span
-                      className={`inline-block h-4 w-4 rounded-full transition-transform ${
-                        activeQ.tableData
-                          ? 'translate-x-6 bg-[#18181b]'
-                          : 'translate-x-1 bg-[#71717a]'
-                      }`}
+
+                  <div className="space-y-1.5">
+                    <label className={LABEL_CLASS}>Dauer (Min.) &amp; XP</label>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <input
+                        type="number"
+                        min={1}
+                        value={draft.duration_minutes}
+                        onChange={(e) =>
+                          setDraft({ ...draft, duration_minutes: Number(e.target.value) || 1 })
+                        }
+                        className="w-full rounded-xl border border-[#27272a] bg-[#141416] px-2.5 py-2 font-mono text-[13px] text-[#fafafa] focus:outline-none focus:border-[#52525b]"
+                      />
+                      <input
+                        type="number"
+                        min={10}
+                        step={5}
+                        value={draft.xp_reward}
+                        onChange={(e) =>
+                          setDraft({ ...draft, xp_reward: Number(e.target.value) || 50 })
+                        }
+                        className="w-full rounded-xl border border-[#27272a] bg-[#141416] px-2.5 py-2 font-mono text-[13px] text-[#fafafa] focus:outline-none focus:border-[#52525b]"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="sm:col-span-2 space-y-1.5">
+                    <label className={LABEL_CLASS}>Untertitel / Lehrplan-Hinweis</label>
+                    <input
+                      type="text"
+                      value={draft.subtitle}
+                      onChange={(e) => setDraft({ ...draft, subtitle: e.target.value })}
+                      className="w-full rounded-xl border border-[#27272a] bg-[#141416] px-3 py-2 text-[13px] text-[#fafafa] focus:outline-none focus:border-[#52525b]"
                     />
-                  </button>
-                </div>
-
-                {activeQ.tableData && (
-                  <div className="rounded-xl border border-[#27272a] bg-[#141416] p-3 space-y-2">
-                    <div className="grid grid-cols-4 gap-2 items-center">
-                      <span className="font-mono text-[11px] font-semibold text-[#a1a1aa] text-center">
-                        x
-                      </span>
-                      {activeQ.tableData.x.map((val, ti) => (
-                        <input
-                          key={ti}
-                          type="text"
-                          value={val}
-                          onChange={(e) => {
-                            const nextX = [...activeQ.tableData!.x];
-                            nextX[ti] = e.target.value;
-                            updateQuestion(activeQIdx, (q) => ({
-                              ...q,
-                              tableData: { ...q.tableData!, x: nextX },
-                            }));
-                          }}
-                          className="rounded-lg border border-[#27272a] bg-[#09090b] px-2 py-1.5 text-center font-mono text-xs text-[#fafafa] focus:outline-none focus:border-[#52525b]"
-                        />
-                      ))}
-                    </div>
-                    <div className="grid grid-cols-4 gap-2 items-center">
-                      <span className="font-mono text-[11px] font-semibold text-[#a1a1aa] text-center">
-                        f(x)
-                      </span>
-                      {activeQ.tableData.fx.map((val, ti) => (
-                        <input
-                          key={ti}
-                          type="text"
-                          value={val}
-                          onChange={(e) => {
-                            const nextFx = [...activeQ.tableData!.fx];
-                            nextFx[ti] = e.target.value;
-                            updateQuestion(activeQIdx, (q) => ({
-                              ...q,
-                              tableData: { ...q.tableData!, fx: nextFx },
-                            }));
-                          }}
-                          className="rounded-lg border border-[#27272a] bg-[#09090b] px-2 py-1.5 text-center font-mono text-xs text-[#fafafa] focus:outline-none focus:border-[#52525b]"
-                        />
-                      ))}
-                    </div>
                   </div>
-                )}
+
+                  <div className="space-y-1.5">
+                    <label className={LABEL_CLASS}>Hilfe-Video-Tutorial</label>
+                    <select
+                      value={draft.related_tutorial_id}
+                      onChange={(e) => setDraft({ ...draft, related_tutorial_id: e.target.value })}
+                      className="w-full rounded-xl border border-[#27272a] bg-[#141416] px-3 py-2 text-[13px] text-[#fafafa] focus:outline-none focus:border-[#52525b]"
+                    >
+                      <option value="">Kein Tutorial verknüpft</option>
+                      {tutorials.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.unit_label}: {t.title}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Questions Builder */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {draft.questions.map((_, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => setActiveQIdx(idx)}
+                    className={
+                      idx === activeQIdx
+                        ? 'keep-dark-btn rounded-xl bg-[#fafafa] text-[#18181b] px-3 py-1.5 font-mono text-[12px] font-bold transition-colors cursor-pointer'
+                        : 'rounded-xl border border-[#27272a] bg-[#09090b] text-[#a1a1aa] hover:text-[#fafafa] hover:border-[#3f3f46] px-3 py-1.5 font-mono text-[12px] transition-colors cursor-pointer'
+                    }
+                  >
+                    Aufg. {idx + 1}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextIdx = draft.questions.length;
+                    setDraft({
+                      ...draft,
+                      questions: [...draft.questions, createEmptyQuestion(nextIdx + 1)],
+                    });
+                    setActiveQIdx(nextIdx);
+                  }}
+                  className="rounded-xl border border-dashed border-[#3f3f46] px-3 py-1.5 text-[12px] font-medium text-[#fafafa] hover:bg-[#18181b] transition-colors cursor-pointer"
+                >
+                  + Aufgabe
+                </button>
               </div>
 
-              {/* 4 Answer Options with Custom Monochrome Radio + Live KaTeX Preview */}
-              <div className="space-y-2">
-                <label className={LABEL_CLASS}>
-                  Antwort-Optionen (Kreis = richtige Lösung)
-                </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {activeQ.options.map((opt, optIdx) => {
-                    const isRight = activeQ.correctAnswer === opt && opt.trim().length > 0;
-                    return (
-                      <div
-                        key={optIdx}
-                        className={`rounded-xl border p-2.5 space-y-2 transition-colors ${
-                          isRight
-                            ? 'border-[#fafafa] bg-[#18181b]'
-                            : 'border-[#27272a] bg-[#141416]'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              updateQuestion(activeQIdx, (q) => ({ ...q, correctAnswer: opt }))
-                            }
-                            aria-label={`Option ${optIdx + 1} als richtig markieren`}
-                            aria-pressed={isRight}
-                            className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
-                              isRight
-                                ? 'keep-dark-btn border-[#fafafa] bg-[#fafafa] text-[#18181b]'
-                                : 'border-[#3f3f46] bg-[#09090b] hover:border-[#71717a]'
-                            }`}
-                          >
-                            {isRight && (
-                              <svg
-                                xmlns="http://www.w3.org/2000/svg"
-                                width="11"
-                                height="11"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="3"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                              >
-                                <polyline points="20 6 9 17 4 12" />
-                              </svg>
-                            )}
-                          </button>
-                          <input
-                            type="text"
-                            value={opt}
-                            onFocus={() =>
-                              setFocusTarget({ qIdx: activeQIdx, field: 'option', optIdx })
-                            }
-                            onChange={(e) => {
-                              const nextVal = e.target.value;
-                              updateQuestion(activeQIdx, (q) => {
-                                const nextOpts = [...q.options];
-                                const otherStillHasCorrect = nextOpts.some(
-                                  (o, i) => i !== optIdx && o === q.correctAnswer
-                                );
-                                const wasCorrect =
-                                  q.correctAnswer === nextOpts[optIdx] && !otherStillHasCorrect;
-                                nextOpts[optIdx] = nextVal;
-                                return {
-                                  ...q,
-                                  options: nextOpts,
-                                  correctAnswer: wasCorrect ? nextVal : q.correctAnswer,
-                                };
-                              });
-                            }}
-                            placeholder={`Option ${optIdx + 1}`}
-                            className="flex-1 min-w-0 rounded-lg border border-[#27272a] bg-[#09090b] px-2.5 py-1.5 font-mono text-xs text-[#fafafa] placeholder-[#71717a] focus:outline-none focus:border-[#52525b]"
-                          />
-                        </div>
-                        <div className="text-center text-xs text-[#e4e4e7] min-h-[20px]">
-                          <SmartMath text={opt || '—'} />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Explanation */}
-              <div className="space-y-1.5">
-                <label className={LABEL_CLASS}>Erklärung / Lösungsweg</label>
-                <textarea
-                  rows={2}
-                  value={activeQ.explanation}
-                  onFocus={() => setFocusTarget({ qIdx: activeQIdx, field: 'explanation' })}
-                  onChange={(e) =>
-                    updateQuestion(activeQIdx, (q) => ({ ...q, explanation: e.target.value }))
-                  }
-                  className="w-full rounded-xl border border-[#27272a] bg-[#141416] px-3 py-2 text-[12.5px] text-[#fafafa] focus:outline-none focus:border-[#52525b]"
-                />
-                <div className="px-1 text-[11.5px] text-[#a1a1aa]">
-                  <SmartMath text={activeQ.explanation} />
-                </div>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  disabled={activeQIdx === 0}
+                  onClick={() => handleMoveQuestion(activeQIdx, -1)}
+                  className="w-8 h-8 rounded-lg border border-[#27272a] bg-[#09090b] hover:bg-[#18181b] disabled:opacity-35 flex items-center justify-center text-[#fafafa] transition-colors cursor-pointer"
+                  title="Nach oben"
+                  aria-label="Aufgabe nach oben"
+                >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="m18 15-6-6-6 6" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  disabled={activeQIdx >= draft.questions.length - 1}
+                  onClick={() => handleMoveQuestion(activeQIdx, 1)}
+                  className="w-8 h-8 rounded-lg border border-[#27272a] bg-[#09090b] hover:bg-[#18181b] disabled:opacity-35 flex items-center justify-center text-[#fafafa] transition-colors cursor-pointer"
+                  title="Nach unten"
+                  aria-label="Aufgabe nach unten"
+                >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="m6 9 6 6 6-6" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  disabled={draft.questions.length <= 1}
+                  onClick={() => {
+                    if (draft.questions.length <= 1) return;
+                    const next = draft.questions.filter((_, i) => i !== activeQIdx);
+                    setDraft({ ...draft, questions: next });
+                    setActiveQIdx(Math.max(0, activeQIdx - 1));
+                  }}
+                  className="w-8 h-8 rounded-lg border border-[#27272a] bg-[#09090b] hover:border-[#dc2626]/50 hover:bg-[#dc2626]/10 disabled:opacity-35 flex items-center justify-center text-[#a1a1aa] hover:text-[#dc2626] transition-colors cursor-pointer"
+                  title="Aufgabe entfernen"
+                  aria-label="Aufgabe entfernen"
+                >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M18 6 6 18" />
+                    <path d="m6 6 12 12" />
+                  </svg>
+                </button>
               </div>
             </div>
-          )}
+
+            {/* LaTeX Quick-Insert Toolbar */}
+            <div className="flex items-center gap-1.5 flex-wrap rounded-xl border border-[#27272a] bg-[#09090b] px-3 py-2">
+              <span className="text-[11px] font-semibold text-[#71717a] mr-1">LaTeX</span>
+              {LATEX_SNIPPETS.map((s) => (
+                <button
+                  key={s.label}
+                  type="button"
+                  onClick={() => insertLatexSnippet(s.code)}
+                  className="rounded-lg border border-[#27272a] bg-[#141416] hover:bg-[#18181b] px-2 py-0.5 font-mono text-[11.5px] text-[#e4e4e7] transition-colors cursor-pointer"
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Active Question Editor */}
+            {activeQ && (
+              <div className="rounded-2xl border border-[#27272a] bg-[#09090b] p-4 space-y-4">
+                {/* Prompt */}
+                <div className="space-y-1.5">
+                  <label className={LABEL_CLASS}>Fragestellung (LaTeX mit $...$)</label>
+                  <input
+                    type="text"
+                    value={activeQ.prompt}
+                    onFocus={() => setFocusTarget({ qIdx: activeQIdx, field: 'prompt' })}
+                    onChange={(e) =>
+                      updateQuestion(activeQIdx, (q) => ({ ...q, prompt: e.target.value }))
+                    }
+                    className="w-full rounded-xl border border-[#27272a] bg-[#141416] px-3 py-2 text-[13px] text-[#fafafa] focus:outline-none focus:border-[#52525b]"
+                  />
+                  <div className="px-1 text-[12.5px] text-[#e4e4e7]">
+                    <SmartMath text={activeQ.prompt} />
+                  </div>
+                </div>
+
+                {/* Formula */}
+                <div className="space-y-1.5">
+                  <label className={LABEL_CLASS}>Formel-Box (optional)</label>
+                  <input
+                    type="text"
+                    value={activeQ.formula}
+                    onFocus={() => setFocusTarget({ qIdx: activeQIdx, field: 'formula' })}
+                    onChange={(e) =>
+                      updateQuestion(activeQIdx, (q) => ({ ...q, formula: e.target.value }))
+                    }
+                    placeholder="z. B. $f(x) = 2x^2 - 8$"
+                    className="w-full rounded-xl border border-[#27272a] bg-[#141416] px-3 py-2 font-mono text-[13px] text-[#fafafa] placeholder-[#71717a] focus:outline-none focus:border-[#52525b]"
+                  />
+                  {activeQ.formula.trim() && (
+                    <div className="math-grid rounded-xl border border-[#27272a] bg-[#141416] px-3 py-2.5 text-center text-sm text-[#fafafa] overflow-x-auto no-scrollbar">
+                      <MathFormula math={activeQ.formula} />
+                    </div>
+                  )}
+                </div>
+
+                {/* Optional Value Table (shadcn/ui Toggle Switch) */}
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-[#27272a] bg-[#141416] px-3.5 py-2.5">
+                    <div>
+                      <p className="text-[12.5px] font-semibold text-[#fafafa]">
+                        Wertetabelle anzeigen
+                      </p>
+                      <p className="text-[11.5px] text-[#a1a1aa]">
+                        x- und f(x)-Werte für die Aufgabe
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={Boolean(activeQ.tableData)}
+                      onClick={() => {
+                        const enabled = !activeQ.tableData;
+                        updateQuestion(activeQIdx, (q) => ({
+                          ...q,
+                          tableData: enabled
+                            ? { x: ['0', '1', '2'], fx: ['1', '3', '?'] }
+                            : undefined,
+                        }));
+                      }}
+                      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                        activeQ.tableData ? 'bg-[#fafafa]' : 'bg-[#27272a]'
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-4 w-4 rounded-full transition-transform ${
+                          activeQ.tableData
+                            ? 'translate-x-6 bg-[#18181b]'
+                            : 'translate-x-1 bg-[#71717a]'
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  {activeQ.tableData && (
+                    <div className="rounded-xl border border-[#27272a] bg-[#141416] p-3 space-y-2">
+                      <div className="grid grid-cols-4 gap-2 items-center">
+                        <span className="font-mono text-[12px] font-semibold text-[#a1a1aa] text-center">
+                          x
+                        </span>
+                        {activeQ.tableData.x.map((val, ti) => (
+                          <input
+                            key={ti}
+                            type="text"
+                            value={val}
+                            onChange={(e) => {
+                              const nextX = [...activeQ.tableData!.x];
+                              nextX[ti] = e.target.value;
+                              updateQuestion(activeQIdx, (q) => ({
+                                ...q,
+                                tableData: { ...q.tableData!, x: nextX },
+                              }));
+                            }}
+                            className="rounded-lg border border-[#27272a] bg-[#09090b] px-2 py-1.5 text-center font-mono text-[12.5px] text-[#fafafa] focus:outline-none focus:border-[#52525b]"
+                          />
+                        ))}
+                      </div>
+                      <div className="grid grid-cols-4 gap-2 items-center">
+                        <span className="font-mono text-[12px] font-semibold text-[#a1a1aa] text-center">
+                          f(x)
+                        </span>
+                        {activeQ.tableData.fx.map((val, ti) => (
+                          <input
+                            key={ti}
+                            type="text"
+                            value={val}
+                            onChange={(e) => {
+                              const nextFx = [...activeQ.tableData!.fx];
+                              nextFx[ti] = e.target.value;
+                              updateQuestion(activeQIdx, (q) => ({
+                                ...q,
+                                tableData: { ...q.tableData!, fx: nextFx },
+                              }));
+                            }}
+                            className="rounded-lg border border-[#27272a] bg-[#09090b] px-2 py-1.5 text-center font-mono text-[12.5px] text-[#fafafa] focus:outline-none focus:border-[#52525b]"
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* 4 Answer Options */}
+                <div className="space-y-2">
+                  <label className={LABEL_CLASS}>
+                    Antwort-Optionen (Kreis markiert die richtige Lösung)
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {activeQ.options.map((opt, optIdx) => {
+                      const isRight = activeQ.correctAnswer === opt && opt.trim().length > 0;
+                      return (
+                        <div
+                          key={optIdx}
+                          className={`rounded-xl border p-2.5 space-y-2 transition-colors ${
+                            isRight
+                              ? 'border-[#fafafa] bg-[#18181b]'
+                              : 'border-[#27272a] bg-[#141416]'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateQuestion(activeQIdx, (q) => ({ ...q, correctAnswer: opt }))
+                              }
+                              aria-label={`Option ${optIdx + 1} als richtig markieren`}
+                              aria-pressed={isRight}
+                              className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
+                                isRight
+                                  ? 'keep-dark-btn border-[#fafafa] bg-[#fafafa] text-[#18181b]'
+                                  : 'border-[#3f3f46] bg-[#09090b] hover:border-[#71717a]'
+                              }`}
+                            >
+                              {isRight && (
+                                <svg
+                                  xmlns="http://www.w3.org/2000/svg"
+                                  width="11"
+                                  height="11"
+                                  viewBox="0 0 24 24"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  strokeWidth="3"
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                >
+                                  <polyline points="20 6 9 17 4 12" />
+                                </svg>
+                              )}
+                            </button>
+                            <input
+                              type="text"
+                              value={opt}
+                              onFocus={() =>
+                                setFocusTarget({ qIdx: activeQIdx, field: 'option', optIdx })
+                              }
+                              onChange={(e) => {
+                                const nextVal = e.target.value;
+                                updateQuestion(activeQIdx, (q) => {
+                                  const nextOpts = [...q.options];
+                                  const otherStillHasCorrect = nextOpts.some(
+                                    (o, i) => i !== optIdx && o === q.correctAnswer
+                                  );
+                                  const wasCorrect =
+                                    q.correctAnswer === nextOpts[optIdx] && !otherStillHasCorrect;
+                                  nextOpts[optIdx] = nextVal;
+                                  return {
+                                    ...q,
+                                    options: nextOpts,
+                                    correctAnswer: wasCorrect ? nextVal : q.correctAnswer,
+                                  };
+                                });
+                              }}
+                              placeholder={`Option ${optIdx + 1}`}
+                              className="flex-1 min-w-0 rounded-lg border border-[#27272a] bg-[#09090b] px-2.5 py-1.5 font-mono text-[12.5px] text-[#fafafa] placeholder-[#71717a] focus:outline-none focus:border-[#52525b]"
+                            />
+                          </div>
+                          <div className="text-center text-[12.5px] text-[#e4e4e7] min-h-[20px]">
+                            <SmartMath text={opt || '—'} />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Explanation */}
+                <div className="space-y-1.5">
+                  <label className={LABEL_CLASS}>Erklärung / Lösungsweg</label>
+                  <textarea
+                    rows={2}
+                    value={activeQ.explanation}
+                    onFocus={() => setFocusTarget({ qIdx: activeQIdx, field: 'explanation' })}
+                    onChange={(e) =>
+                      updateQuestion(activeQIdx, (q) => ({ ...q, explanation: e.target.value }))
+                    }
+                    className="w-full rounded-xl border border-[#27272a] bg-[#141416] px-3 py-2 text-[13px] text-[#fafafa] focus:outline-none focus:border-[#52525b]"
+                  />
+                  <div className="px-1 text-[12px] text-[#a1a1aa]">
+                    <SmartMath text={activeQ.explanation} />
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
 
-        {formError && (
-          <p className="text-xs text-[#dc2626] bg-[#dc2626]/10 border border-[#dc2626]/30 rounded-xl px-3.5 py-2.5">
-            {formError}
-          </p>
-        )}
-
-        <button
-          type="submit"
-          disabled={saving}
-          className="keep-dark-btn w-full rounded-xl bg-[#fafafa] hover:bg-[#e4e4e7] disabled:opacity-60 text-[#18181b] py-3 text-[13.5px] font-semibold transition-colors cursor-pointer"
-        >
-          {saving
-            ? 'Lektion wird gespeichert...'
-            : draft.id
-            ? 'Änderungen speichern'
-            : 'Neue Lektion veröffentlichen'}
-        </button>
+        {/* Sticky Bottom Action Bar (always reachable without scrolling) */}
+        <div className="shrink-0 px-5 py-3.5 border-t border-[#27272a] bg-[#141416] space-y-2.5">
+          {formError && (
+            <p className="text-[12px] text-[#dc2626] bg-[#dc2626]/10 border border-[#dc2626]/30 rounded-xl px-3 py-2">
+              {formError}
+            </p>
+          )}
+          <button
+            type="submit"
+            disabled={saving}
+            className="keep-dark-btn w-full rounded-xl bg-[#fafafa] hover:bg-[#e4e4e7] disabled:opacity-60 text-[#18181b] py-2.5 text-[13.5px] font-semibold transition-colors cursor-pointer"
+          >
+            {saving
+              ? 'Lektion wird gespeichert...'
+              : draft.id
+              ? 'Änderungen speichern'
+              : 'Neue Lektion veröffentlichen'}
+          </button>
+        </div>
       </form>
     </div>
   );

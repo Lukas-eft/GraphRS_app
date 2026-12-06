@@ -11,6 +11,69 @@ import type {
   UserTutorialProgress,
 } from '../types/database';
 
+export class AccountRevokedError extends Error {
+  constructor(message = 'Dein Konto existiert nicht mehr oder deine Sitzung wurde beendet.') {
+    super(message);
+    this.name = 'AccountRevokedError';
+  }
+}
+
+export async function forceLocalSignOut(): Promise<void> {
+  try {
+    await supabase.auth.signOut({ scope: 'local' });
+  } catch {
+    // ignore signOut errors when session is already invalid
+  }
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const key = localStorage.key(i);
+      if (key && key.startsWith('sb-') && key.endsWith('-auth-token')) {
+        localStorage.removeItem(key);
+      }
+    }
+  } catch {
+    // ignore storage restrictions
+  }
+}
+
+/**
+ * Server-verified session check: validates JWT against Supabase Auth (getUser, NOT cached getSession)
+ * AND verifies that the user's public.profiles row still exists.
+ * Never recreates deleted accounts.
+ */
+export async function verifyActiveSession(): Promise<{ userId: string | null; revoked: boolean }> {
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+
+  if (!session) {
+    return { userId: null, revoked: false };
+  }
+
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser();
+
+  if (userError || !user) {
+    await forceLocalSignOut();
+    return { userId: null, revoked: true };
+  }
+
+  const { data: profileRow, error: profileErr } = await supabase
+    .from('profiles')
+    .select('id')
+    .eq('id', user.id)
+    .maybeSingle();
+
+  if (profileErr || !profileRow) {
+    await forceLocalSignOut();
+    return { userId: null, revoked: true };
+  }
+
+  return { userId: user.id, revoked: false };
+}
+
 export interface WorkspaceData {
   profile: Profile;
   courses: Course[];
@@ -57,18 +120,6 @@ function getLast7DaysStartIso(): string {
   const d = new Date();
   d.setDate(d.getDate() - 6);
   return formatLocalIsoDate(d);
-}
-
-function computeConsecutiveStreak(activityDates: string[], todayIso: string): number {
-  const activeSet = new Set(activityDates);
-  activeSet.add(todayIso);
-  let streak = 0;
-  const cursor = new Date(`${todayIso}T12:00:00`);
-  while (activeSet.has(formatLocalIsoDate(cursor))) {
-    streak += 1;
-    cursor.setDate(cursor.getDate() - 1);
-  }
-  return Math.max(1, streak);
 }
 
 /**
@@ -163,48 +214,41 @@ export async function signUpWithOnboarding(params: {
     onboarding.gradeLevel
   );
 
-  // Save full profile + onboarding curriculum data into public.profiles
-  const { error: profileError } = await supabase.from('profiles').upsert({
-    id: user.id,
-    full_name: cleanName,
-    username,
-    avatar_initials: initials,
-    school_type: onboarding.schoolType,
-    branch: onboarding.branch,
-    grade_level: onboarding.gradeLevel,
-    learning_goals: onboarding.goals,
-    daily_minutes_goal: onboarding.dailyMinutes,
-    daily_lessons_goal: lessonsGoal,
-    daily_reminder: onboarding.dailyReminder,
-    sound_effects: true,
-    haptic_feedback: true,
-    theme: 'dark',
-    active_course_id: primaryCourseId,
-    streak_days: 1,
-    best_streak_days: 1,
-    weekly_xp: 0,
-    total_xp: 0,
-    total_minutes_week: 0,
-    onboarding_completed: true,
-  });
+  // Profile & leaderboard rows are created atomically by the on_auth_user_created DB trigger.
+  // Update only allowed onboarding/preference fields (no client-side INSERT/UPSERT).
+  const { error: profileError } = await supabase
+    .from('profiles')
+    .update({
+      full_name: cleanName,
+      username,
+      avatar_initials: initials,
+      school_type: onboarding.schoolType,
+      branch: onboarding.branch,
+      grade_level: onboarding.gradeLevel,
+      learning_goals: onboarding.goals,
+      daily_minutes_goal: onboarding.dailyMinutes,
+      daily_lessons_goal: lessonsGoal,
+      daily_reminder: onboarding.dailyReminder,
+      active_course_id: primaryCourseId,
+      onboarding_completed: true,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', user.id);
 
   if (profileError) {
     throw new Error(`Profil konnte nicht gespeichert werden: ${profileError.message}`);
   }
 
-  // Register real user in Graph-Liga leaderboard
-  await supabase.from('leaderboard_entries').upsert({
-    id: `user-${user.id}`,
-    user_id: user.id,
-    display_name: cleanName.split(/\s+/)[0] || cleanName,
-    avatar_initials: initials,
-    streak_days: 1,
-    weekly_xp: 0,
-    trend: 'up',
-    league_tier: 4,
-    school_type: onboarding.schoolType,
-    grade_level: onboarding.gradeLevel,
-  });
+  await supabase
+    .from('leaderboard_entries')
+    .update({
+      display_name: cleanName.split(/\s+/)[0] || cleanName,
+      avatar_initials: initials,
+      school_type: onboarding.schoolType,
+      grade_level: onboarding.gradeLevel,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('user_id', user.id);
 
   return { userId: user.id };
 }
@@ -225,52 +269,31 @@ export async function signInWithEmail(email: string, password: string): Promise<
 }
 
 export async function signOutUser(): Promise<void> {
-  await supabase.auth.signOut({ scope: 'local' });
+  await forceLocalSignOut();
 }
 
 export async function loadUserWorkspace(userId: string): Promise<WorkspaceData> {
-  let { data: profileData } = await supabase
+  // Always verify JWT with Supabase Auth server — never trust cached localStorage tokens
+  const {
+    data: { user },
+    error: authErr,
+  } = await supabase.auth.getUser();
+
+  if (authErr || !user || user.id !== userId) {
+    await forceLocalSignOut();
+    throw new AccountRevokedError();
+  }
+
+  const { data: profileData, error: profileErr } = await supabase
     .from('profiles')
     .select('*')
     .eq('id', userId)
     .maybeSingle();
 
-  if (!profileData) {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    const meta = user?.user_metadata || {};
-    const fullName = (meta.full_name as string) || user?.email?.split('@')[0] || 'Lernender';
-    const initials = computeInitials(fullName);
-    const username = computeUsername(fullName, user?.email);
-    const schoolType = (meta.school_type as string) || 'Gymnasium';
-    const branch = (meta.branch as string) || 'NTG';
-    const gradeLevel = (meta.grade_level as string) || '10. Klasse';
-    const { primaryCourseId } = await fetchCurriculumCourses(schoolType, branch, gradeLevel);
-
-    const { data: inserted, error: insertErr } = await supabase
-      .from('profiles')
-      .upsert({
-        id: userId,
-        full_name: fullName,
-        username,
-        avatar_initials: initials,
-        school_type: schoolType,
-        branch,
-        grade_level: gradeLevel,
-        learning_goals: Array.isArray(meta.learning_goals) ? meta.learning_goals : ['exams'],
-        daily_minutes_goal: Number(meta.daily_minutes_goal) || 15,
-        daily_lessons_goal: 2,
-        daily_reminder: meta.daily_reminder !== false,
-        active_course_id: primaryCourseId,
-      })
-      .select('*')
-      .single();
-
-    if (insertErr || !inserted) {
-      throw new Error(insertErr?.message || 'Profil konnte nicht geladen werden.');
-    }
-    profileData = inserted;
+  // Security: NEVER recreate a deleted/missing profile row!
+  if (profileErr || !profileData) {
+    await forceLocalSignOut();
+    throw new AccountRevokedError();
   }
 
   let profile = profileData as Profile;
@@ -315,22 +338,17 @@ export async function loadUserWorkspace(userId: string): Promise<WorkspaceData> 
     if (updatedProf) profile = updatedProf as Profile;
   }
 
-  // Ensure real user's leaderboard entry is synced
-  await supabase.from('leaderboard_entries').upsert(
-    {
-      id: `user-${userId}`,
-      user_id: userId,
+  // Keep existing leaderboard display metadata in sync (UPDATE only, never re-inserts deleted users)
+  await supabase
+    .from('leaderboard_entries')
+    .update({
       display_name: profile.full_name.split(/\s+/)[0] || profile.full_name || 'Du',
       avatar_initials: profile.avatar_initials,
-      streak_days: profile.streak_days,
-      weekly_xp: profile.weekly_xp,
-      trend: 'up',
-      league_tier: 4,
       school_type: profile.school_type || 'Gymnasium',
       grade_level: profile.grade_level || '10. Klasse',
-    },
-    { onConflict: 'id' }
-  );
+      updated_at: new Date().toISOString(),
+    })
+    .eq('user_id', userId);
 
   const courseIds = courses.map((c) => c.id);
 
@@ -540,8 +558,7 @@ export async function completeLessonInDb(params: {
   todayActivity: DailyActivity;
   leaderboard: LeaderboardEntry[];
 }> {
-  const { userId, lesson, score, profile } = params;
-  const nowIso = new Date().toISOString();
+  const { userId, lesson, score } = params;
   const today = getTodayIso();
 
   // Prefer server-side SECURITY DEFINER RPC when installed
@@ -550,180 +567,44 @@ export async function completeLessonInDb(params: {
     p_score: score,
   });
 
-  if (!rpcError) {
-    const [profRes, progRes, todayActRes, leaderboard] = await Promise.all([
-      supabase.from('profiles').select('*').eq('id', userId).single(),
-      supabase
-        .from('user_lesson_progress')
-        .select('*')
-        .eq('user_id', userId)
-        .eq('lesson_id', lesson.id)
-        .single(),
-      supabase
-        .from('daily_activity')
-        .select('*')
-        .eq('user_id', userId)
-        .eq('activity_date', today)
-        .maybeSingle(),
-      fetchRealLeaderboard(),
-    ]);
-
-    return {
-      profile: (profRes.data || profile) as Profile,
-      lessonProgress: progRes.data as UserLessonProgress,
-      todayActivity: (todayActRes.data || {
-        activity_date: today,
-        minutes_learned: lesson.duration_minutes,
-        lessons_completed: 1,
-        xp_earned: lesson.xp_reward,
-      }) as DailyActivity,
-      leaderboard,
-    };
-  }
-
-  // Fallback when complete_lesson_secure RPC is not yet deployed
-  const isMissingRpc =
-    rpcError.code === 'PGRST202' ||
-    rpcError.message.toLowerCase().includes('complete_lesson_secure');
-  if (!isMissingRpc) {
+  if (rpcError) {
+    if (rpcError.message.includes('ACCOUNT_REVOKED')) {
+      await forceLocalSignOut();
+      throw new AccountRevokedError();
+    }
     throw new Error(rpcError.message);
   }
 
-  // Guard: do not allow repeating / re-awarding XP for an already completed lesson
-  const { data: existingProgress } = await supabase
-    .from('user_lesson_progress')
-    .select('*')
-    .eq('user_id', userId)
-    .eq('lesson_id', lesson.id)
-    .maybeSingle();
-
-  if (existingProgress?.status === 'completed') {
-    const leaderboard = await fetchRealLeaderboard();
-    const { data: todayAct } = await supabase
+  const [profRes, progRes, todayActRes, leaderboard] = await Promise.all([
+    supabase.from('profiles').select('*').eq('id', userId).single(),
+    supabase
+      .from('user_lesson_progress')
+      .select('*')
+      .eq('user_id', userId)
+      .eq('lesson_id', lesson.id)
+      .single(),
+    supabase
       .from('daily_activity')
       .select('*')
       .eq('user_id', userId)
       .eq('activity_date', today)
-      .maybeSingle();
-
-    return {
-      profile,
-      lessonProgress: existingProgress as UserLessonProgress,
-      todayActivity: (todayAct || {
-        activity_date: today,
-        minutes_learned: 0,
-        lessons_completed: 0,
-        xp_earned: 0,
-      }) as DailyActivity,
-      leaderboard,
-    };
-  }
-
-  const { data: progRow, error: progErr } = await supabase
-    .from('user_lesson_progress')
-    .upsert(
-      {
-        user_id: userId,
-        lesson_id: lesson.id,
-        status: 'completed',
-        score,
-        completed_at: nowIso,
-      },
-      { onConflict: 'user_id,lesson_id' }
-    )
-    .select('*')
-    .single();
-
-  if (progErr || !progRow) {
-    throw new Error(progErr?.message || 'Lektionsfortschritt konnte nicht gespeichert werden.');
-  }
-
-  const { data: existingToday } = await supabase
-    .from('daily_activity')
-    .select('*')
-    .eq('user_id', userId)
-    .eq('activity_date', today)
-    .maybeSingle();
-
-  const nextMinutes = (existingToday?.minutes_learned || 0) + lesson.duration_minutes;
-  const nextLessons = (existingToday?.lessons_completed || 0) + 1;
-  const nextDayXp = (existingToday?.xp_earned || 0) + lesson.xp_reward;
-
-  const { data: todayAct } = await supabase
-    .from('daily_activity')
-    .upsert(
-      {
-        user_id: userId,
-        activity_date: today,
-        minutes_learned: nextMinutes,
-        lessons_completed: nextLessons,
-        xp_earned: nextDayXp,
-      },
-      { onConflict: 'user_id,activity_date' }
-    )
-    .select('*')
-    .single();
-
-  // Compute accurate streak and rolling 7-day weekly XP/minutes from daily_activity + fresh DB profile
-  const [{ data: freshProfData }, { data: allActivities }] = await Promise.all([
-    supabase.from('profiles').select('*').eq('id', userId).maybeSingle(),
-    supabase
-      .from('daily_activity')
-      .select('activity_date, minutes_learned, lessons_completed, xp_earned')
-      .eq('user_id', userId)
-      .order('activity_date', { ascending: false }),
+      .maybeSingle(),
+    fetchRealLeaderboard(),
   ]);
 
-  const baseProfile = (freshProfData as Profile | null) || profile;
-  const activityRows = (allActivities || []) as DailyActivity[];
-  const weekStartIso = getLast7DaysStartIso();
-  const recentWeek = activityRows.filter((a) => a.activity_date >= weekStartIso);
-  const nextWeeklyXp = recentWeek.reduce((sum, a) => sum + (a.xp_earned || 0), 0);
-  const nextWeekMinutes = recentWeek.reduce((sum, a) => sum + (a.minutes_learned || 0), 0);
-  const nextTotalXp = baseProfile.total_xp + lesson.xp_reward;
-  const nextStreak = computeConsecutiveStreak(
-    activityRows.filter((a) => a.lessons_completed > 0 || a.minutes_learned > 0).map((a) => a.activity_date),
-    today
-  );
-  const nextBestStreak = Math.max(baseProfile.best_streak_days, nextStreak);
-
-  const updatedProfile = await updateProfileInDb(userId, {
-    weekly_xp: nextWeeklyXp,
-    total_xp: nextTotalXp,
-    total_minutes_week: nextWeekMinutes,
-    streak_days: nextStreak,
-    best_streak_days: nextBestStreak,
-  });
-
-  await supabase
-    .from('leaderboard_entries')
-    .upsert(
-      {
-        id: `user-${userId}`,
-        user_id: userId,
-        display_name: updatedProfile.full_name.split(/\s+/)[0] || updatedProfile.full_name,
-        avatar_initials: updatedProfile.avatar_initials,
-        streak_days: nextStreak,
-        weekly_xp: nextWeeklyXp,
-        trend: 'up',
-        league_tier: 4,
-        school_type: updatedProfile.school_type,
-        grade_level: updatedProfile.grade_level,
-        updated_at: nowIso,
-      },
-      { onConflict: 'id' }
-    );
-
-  const leaderboard = await fetchRealLeaderboard();
+  if (profRes.error || !profRes.data) {
+    await forceLocalSignOut();
+    throw new AccountRevokedError();
+  }
 
   return {
-    profile: updatedProfile,
-    lessonProgress: progRow as UserLessonProgress,
-    todayActivity: (todayAct || {
+    profile: profRes.data as Profile,
+    lessonProgress: progRes.data as UserLessonProgress,
+    todayActivity: (todayActRes.data || {
       activity_date: today,
-      minutes_learned: nextMinutes,
-      lessons_completed: nextLessons,
-      xp_earned: nextDayXp,
+      minutes_learned: lesson.duration_minutes,
+      lessons_completed: 1,
+      xp_earned: lesson.xp_reward,
     }) as DailyActivity,
     leaderboard,
   };
@@ -877,6 +758,11 @@ export async function deleteTutorialVideoFromStorage(storagePath: string): Promi
 export async function upsertTutorialAsAdmin(
   payload: Omit<Tutorial, 'id'> & { id?: string }
 ): Promise<Tutorial> {
+  const safeVideoUrl = payload.video_url?.trim() || null;
+  if (safeVideoUrl && !/^https:\/\/.+/i.test(safeVideoUrl)) {
+    throw new Error('Ungültige Video-URL: Nur sichere HTTPS-Links sind erlaubt.');
+  }
+
   const id =
     payload.id ||
     `tut-${payload.title

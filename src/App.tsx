@@ -14,6 +14,7 @@ import { TutorialsView } from './components/TutorialsView';
 import { VideoPlayerModal } from './components/VideoPlayerModal';
 import { WelcomeScreen } from './components/WelcomeScreen';
 import {
+  AccountRevokedError,
   completeLessonInDb,
   fetchRealLeaderboard,
   joinCourseByCode,
@@ -22,6 +23,7 @@ import {
   signOutUser,
   updateCurriculumInDb,
   updateProfileInDb,
+  verifyActiveSession,
   type WorkspaceData,
 } from './lib/api';
 import { playTapSound, playToggleSound, setAudioPreferences } from './lib/sounds';
@@ -70,6 +72,20 @@ export function App() {
     }, 2400);
   }, []);
 
+  const handleRevokedSession = useCallback(
+    (msg = 'Deine Sitzung wurde beendet oder dein Konto existiert nicht mehr.') => {
+      setUserId(null);
+      setWorkspace(null);
+      setActiveLessonModal(null);
+      setPreviewLessonModal(null);
+      setActiveVideoModal(null);
+      setAddCourseOpen(false);
+      setView('welcome');
+      showToast(msg);
+    },
+    [showToast]
+  );
+
   const hydrateUser = useCallback(
     async (uid: string, targetView: AppView = 'home') => {
       try {
@@ -78,25 +94,38 @@ export function App() {
         setWorkspace(data);
         setView(targetView);
       } catch (err) {
-        showToast(err instanceof Error ? err.message : 'Fehler beim Laden der Daten.');
+        if (err instanceof AccountRevokedError) {
+          handleRevokedSession(err.message);
+        } else {
+          showToast(err instanceof Error ? err.message : 'Fehler beim Laden der Daten.');
+        }
       } finally {
         setBooting(false);
       }
     },
-    [showToast]
+    [showToast, handleRevokedSession]
   );
 
   useEffect(() => {
     let mounted = true;
 
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (!mounted) return;
-      if (session?.user) {
-        hydrateUser(session.user.id, 'home');
-      } else {
+    // Server-verified boot check (uses auth.getUser() + profiles check, never resurrects deleted users)
+    verifyActiveSession()
+      .then(({ userId: verifiedUid, revoked }) => {
+        if (!mounted) return;
+        if (verifiedUid) {
+          hydrateUser(verifiedUid, 'home');
+        } else {
+          if (revoked) {
+            handleRevokedSession();
+          }
+          setBooting(false);
+        }
+      })
+      .catch(() => {
+        if (!mounted) return;
         setBooting(false);
-      }
-    });
+      });
 
     const {
       data: { subscription },
@@ -104,6 +133,9 @@ export function App() {
       if (event === 'SIGNED_OUT') {
         setUserId(null);
         setWorkspace(null);
+        setActiveLessonModal(null);
+        setPreviewLessonModal(null);
+        setActiveVideoModal(null);
         setView('welcome');
       }
     });
@@ -112,7 +144,65 @@ export function App() {
       mounted = false;
       subscription.unsubscribe();
     };
-  }, [hydrateUser]);
+  }, [hydrateUser, handleRevokedSession]);
+
+  // Continuous session & deleted-account guard (focus, visibility, interval, and Realtime DELETE)
+  useEffect(() => {
+    if (!userId) return;
+    let lastCheck = Date.now();
+
+    const checkSession = async (force = false) => {
+      const now = Date.now();
+      if (!force && now - lastCheck < 15_000) return;
+      lastCheck = now;
+      try {
+        const { userId: verifiedUid, revoked } = await verifyActiveSession();
+        if (revoked || verifiedUid !== userId) {
+          handleRevokedSession();
+        }
+      } catch {
+        // transient network failure — do not force logout offline
+      }
+    };
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void checkSession(false);
+      }
+    };
+    const onFocus = () => {
+      void checkSession(false);
+    };
+
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVisibility);
+    const intervalId = window.setInterval(() => {
+      void checkSession(true);
+    }, 60_000);
+
+    const channel = supabase
+      .channel(`account-guard-${userId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'DELETE',
+          schema: 'public',
+          table: 'profiles',
+          filter: `id=eq.${userId}`,
+        },
+        () => {
+          void signOutUser().finally(() => handleRevokedSession());
+        }
+      )
+      .subscribe();
+
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.clearInterval(intervalId);
+      void supabase.removeChannel(channel);
+    };
+  }, [userId, handleRevokedSession]);
 
   const theme: 'dark' | 'light' = workspace?.profile.theme || 'dark';
   const isLight = theme === 'light';
