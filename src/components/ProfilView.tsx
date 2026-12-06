@@ -411,12 +411,7 @@ export const ProfilView: React.FC<ProfilViewProps> = ({
             className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-[#18181b] transition-colors cursor-pointer"
           >
             <div className="text-left">
-              <div className="flex items-center gap-2">
-                <p className="text-[13.5px] font-semibold text-[#fafafa]">Admin Panel</p>
-                <span className="keep-dark-badge rounded-full border border-[#3f3f46] bg-[#18181b] px-1.5 py-0.2 font-mono text-[9px] font-bold uppercase text-[#fafafa]">
-                  Studio
-                </span>
-              </div>
+              <p className="text-[13.5px] font-semibold text-[#fafafa]">Admin Panel</p>
               <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">
                 Videos hochladen &amp; Lektionen erstellen
               </p>

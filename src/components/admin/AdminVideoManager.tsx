@@ -26,6 +26,12 @@ const THUMB_TYPES = [
 ];
 const MAX_VIDEO_BYTES = 200 * 1024 * 1024;
 
+const INPUT_CLASS =
+  'w-full rounded-xl border border-[#27272a] bg-[#09090b] px-3 py-2 text-[12.5px] text-[#fafafa] placeholder-[#71717a] focus:outline-none focus:border-[#52525b] transition-colors';
+
+const LABEL_CLASS =
+  'block text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]';
+
 function formatSecToMmSs(sec: number): string {
   const safe = Math.max(0, Math.round(sec));
   const m = Math.floor(safe / 60);
@@ -297,137 +303,187 @@ export const AdminVideoManager: React.FC<AdminVideoManagerProps> = ({
   const previewVideoSrc = localPreviewUrl || draft.video_url || '';
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+    <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
       {/* Left: Existing Tutorials List */}
       <div className="md:col-span-5 space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
-            Vorhandene Tutorials ({tutorials.length})
-          </p>
+        <div className="flex items-center justify-between gap-2 px-0.5">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
+            Tutorials ({tutorials.length})
+          </span>
           <button
             type="button"
             onClick={handleResetNew}
-            className="keep-dark-btn rounded-lg bg-[#fafafa] hover:bg-[#e4e4e7] text-[#18181b] px-2.5 py-1 text-[11px] font-semibold cursor-pointer"
+            className="keep-dark-btn rounded-lg bg-[#fafafa] hover:bg-[#e4e4e7] text-[#18181b] px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer"
           >
             + Neues Video
           </button>
         </div>
 
-        <input
-          type="text"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Tutorial suchen..."
-          className="w-full rounded-xl border border-[#27272a] bg-[#141416] px-3 py-2 text-xs text-[#fafafa] placeholder-[#71717a] focus:outline-none focus:border-[#52525b]"
-        />
+        <div className="relative">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="#71717a"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2"
+          >
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.3-4.3" />
+          </svg>
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Tutorial suchen..."
+            className="w-full rounded-xl border border-[#27272a] bg-[#141416] pl-8 pr-3 py-2 text-xs text-[#fafafa] placeholder-[#71717a] focus:outline-none focus:border-[#52525b] transition-colors"
+          />
+        </div>
 
-        <div className="space-y-2 max-h-[540px] overflow-y-auto no-scrollbar pr-0.5">
-          {filteredTutorials.map((t) => {
-            const isSelected = draft.id === t.id;
-            const isConfirming = confirmDeleteId === t.id;
-            return (
-              <div
-                key={t.id}
-                className={`rounded-2xl border p-3 transition-colors ${
-                  isSelected
-                    ? 'border-[#fafafa] bg-[#1c1c21]'
-                    : 'border-[#27272a] bg-[#141416] hover:border-[#3f3f46]'
-                }`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleEditTutorial(t)}
-                    className="text-left min-w-0 flex-1 cursor-pointer"
-                  >
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-[#a1a1aa]">
-                        {t.category} · {t.duration}
+        <div className="rounded-2xl border border-[#27272a] bg-[#141416] divide-y divide-[#27272a] max-h-[560px] overflow-y-auto no-scrollbar">
+          {filteredTutorials.length === 0 ? (
+            <div className="p-5 text-center text-xs text-[#a1a1aa]">
+              Keine passenden Tutorials gefunden.
+            </div>
+          ) : (
+            filteredTutorials.map((t) => {
+              const isSelected = draft.id === t.id;
+              const isConfirming = confirmDeleteId === t.id;
+              return (
+                <div
+                  key={t.id}
+                  className={`p-3.5 transition-colors ${
+                    isSelected ? 'bg-[#18181b]' : 'hover:bg-[#18181b]/60'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleEditTutorial(t)}
+                      className="text-left min-w-0 flex-1 cursor-pointer"
+                    >
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {isSelected && (
+                          <span className="status-dot-accent w-1.5 h-1.5 rounded-full bg-[#fafafa] shrink-0" />
+                        )}
+                        <span className="text-[10px] font-mono uppercase tracking-[0.08em] text-[#a1a1aa]">
+                          {t.category} · {t.duration}
+                        </span>
+                        {t.video_url && (
+                          <span className="keep-dark-badge rounded-full border border-[#3f3f46] bg-[#18181b] px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-[#fafafa]">
+                            Video
+                          </span>
+                        )}
+                        {t.is_featured && (
+                          <span className="rounded-full border border-[#27272a] bg-[#09090b] px-1.5 py-0.5 text-[9px] font-semibold text-[#e4e4e7]">
+                            Featured
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[13px] font-semibold text-[#fafafa] truncate mt-1">
+                        {t.title}
+                      </p>
+                      <p className="text-[11px] text-[#a1a1aa] truncate mt-0.5">{t.subtitle}</p>
+                    </button>
+
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => onPreviewTutorial(t)}
+                        title="Im Player ansehen"
+                        aria-label="Im Player ansehen"
+                        className="w-7 h-7 rounded-lg border border-[#27272a] bg-[#09090b] hover:bg-[#27272a] flex items-center justify-center text-[#a1a1aa] hover:text-[#fafafa] transition-colors cursor-pointer"
+                      >
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          width="12"
+                          height="12"
+                          viewBox="0 0 24 24"
+                          fill="currentColor"
+                        >
+                          <polygon points="6 3 20 12 6 21 6 3" />
+                        </svg>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(isConfirming ? null : t.id)}
+                        title="Löschen"
+                        aria-label="Löschen"
+                        className="w-7 h-7 rounded-lg border border-[#27272a] bg-[#09090b] hover:border-[#dc2626]/50 hover:bg-[#dc2626]/10 flex items-center justify-center text-[#a1a1aa] hover:text-[#dc2626] transition-colors cursor-pointer"
+                      >
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          width="13"
+                          height="13"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <path d="M3 6h18" />
+                          <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+                          <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+                        </svg>
+                      </button>
+                    </div>
+                  </div>
+
+                  {isConfirming && (
+                    <div className="mt-2.5 pt-2.5 border-t border-[#27272a] flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-medium text-[#dc2626]">
+                        Tutorial löschen?
                       </span>
-                      {t.video_url && (
-                        <span className="keep-dark-badge rounded bg-[#27272a] border border-[#3f3f46] px-1.5 py-0.2 font-mono text-[9px] font-bold text-[#fafafa]">
-                          VIDEO
-                        </span>
-                      )}
-                      {t.is_featured && (
-                        <span className="rounded border border-[#3f3f46] px-1.5 py-0.2 text-[9px] font-semibold text-[#e4e4e7]">
-                          Featured
-                        </span>
-                      )}
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="rounded-lg border border-[#27272a] bg-[#09090b] hover:bg-[#27272a] px-2.5 py-1 text-[11px] font-medium text-[#e4e4e7] transition-colors cursor-pointer"
+                        >
+                          Abbrechen
+                        </button>
+                        <button
+                          type="button"
+                          disabled={deletingId === t.id}
+                          onClick={() => handleDelete(t)}
+                          className="rounded-lg bg-[#dc2626] hover:bg-[#b91c1c] px-2.5 py-1 text-[11px] font-semibold text-white transition-colors cursor-pointer"
+                        >
+                          {deletingId === t.id ? '...' : 'Löschen'}
+                        </button>
+                      </div>
                     </div>
-                    <p className="text-[13px] font-semibold text-[#fafafa] truncate mt-0.5">
-                      {t.title}
-                    </p>
-                    <p className="text-[11px] text-[#a1a1aa] truncate">{t.subtitle}</p>
-                  </button>
-
-                  <div className="flex items-center gap-1 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => onPreviewTutorial(t)}
-                      title="Im Player ansehen"
-                      className="rounded-lg border border-[#27272a] bg-[#18181b] hover:bg-[#27272a] px-2 py-1 text-[10.5px] font-medium text-[#e4e4e7] cursor-pointer"
-                    >
-                      ▶
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDeleteId(isConfirming ? null : t.id)}
-                      title="Löschen"
-                      className="rounded-lg border border-[#27272a] bg-[#18181b] hover:border-[#dc2626]/60 px-2 py-1 text-[10.5px] font-medium text-[#dc2626] cursor-pointer"
-                    >
-                      ✕
-                    </button>
-                  </div>
+                  )}
                 </div>
-
-                {isConfirming && (
-                  <div className="mt-2.5 pt-2.5 border-t border-[#27272a] flex items-center justify-between gap-2">
-                    <span className="text-[11px] text-[#dc2626]">Wirklich löschen?</span>
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setConfirmDeleteId(null)}
-                        className="rounded-lg border border-[#27272a] bg-[#18181b] px-2 py-1 text-[10.5px] text-[#e4e4e7] cursor-pointer"
-                      >
-                        Abbrechen
-                      </button>
-                      <button
-                        type="button"
-                        disabled={deletingId === t.id}
-                        onClick={() => handleDelete(t)}
-                        className="rounded-lg bg-[#dc2626] px-2 py-1 text-[10.5px] font-semibold text-white cursor-pointer"
-                      >
-                        {deletingId === t.id ? '...' : 'Löschen'}
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            );
-          })}
+              );
+            })
+          )}
         </div>
       </div>
 
       {/* Right: Upload & Tutorial Editor Form */}
       <form
         onSubmit={handleSave}
-        className="md:col-span-7 rounded-2xl border border-[#27272a] bg-[#141416] p-4 space-y-4"
+        className="md:col-span-7 rounded-2xl border border-[#27272a] bg-[#141416] p-5 space-y-5"
       >
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-2 pb-4 border-b border-[#27272a]">
           <div>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
-              {draft.id ? `Bearbeite: ${draft.id}` : 'Neues Video-Tutorial'}
+            <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
+              {draft.id ? 'Tutorial bearbeiten' : 'Neues Video-Tutorial'}
             </p>
-            <h3 className="text-[16px] font-bold text-[#fafafa]">
-              {draft.id ? 'Tutorial & Video bearbeiten' : 'Video hochladen & veröffentlichen'}
-            </h3>
+            <h2 className="text-[18px] font-bold tracking-tight text-[#fafafa] mt-0.5">
+              {draft.id ? 'Video & Metadaten anpassen' : 'Video hochladen & veröffentlichen'}
+            </h2>
           </div>
           {draft.id && (
             <button
               type="button"
               onClick={handleResetNew}
-              className="rounded-lg border border-[#27272a] bg-[#18181b] hover:bg-[#27272a] px-2.5 py-1 text-[11px] text-[#e4e4e7] cursor-pointer"
+              className="rounded-xl border border-[#27272a] bg-[#18181b] hover:bg-[#27272a] px-3 py-1.5 text-xs font-medium text-[#fafafa] transition-colors cursor-pointer"
             >
               Neu anlegen
             </button>
@@ -446,10 +502,10 @@ export const AdminVideoManager: React.FC<AdminVideoManagerProps> = ({
             setDragActive(false);
             handleSelectVideoFile(e.dataTransfer.files?.[0]);
           }}
-          className={`rounded-2xl border-2 border-dashed p-4 text-center transition-colors ${
+          className={`math-grid rounded-2xl border border-dashed p-5 text-center transition-colors ${
             dragActive
-              ? 'border-[#fafafa] bg-[#1c1c21]'
-              : 'border-[#3f3f46] bg-[#0e0e10] hover:border-[#52525b]'
+              ? 'border-[#fafafa] bg-[#18181b]'
+              : 'border-[#3f3f46] bg-[#09090b] hover:border-[#52525b]'
           }`}
         >
           <input
@@ -459,20 +515,37 @@ export const AdminVideoManager: React.FC<AdminVideoManagerProps> = ({
             onChange={(e) => handleSelectVideoFile(e.target.files?.[0])}
             className="hidden"
           />
+          <div className="w-10 h-10 mx-auto mb-2.5 rounded-xl border border-[#27272a] bg-[#141416] flex items-center justify-center text-[#fafafa]">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" x2="12" y1="3" y2="15" />
+            </svg>
+          </div>
           <p className="text-xs font-semibold text-[#fafafa]">
             {selectedFile
-              ? `Ausgewählt: ${selectedFile.name} (${(selectedFile.size / (1024 * 1024)).toFixed(2)} MB)`
+              ? `${selectedFile.name} (${(selectedFile.size / (1024 * 1024)).toFixed(2)} MB)`
               : draft.video_url
-              ? 'Aktuelles Video hinterlegt — neues Video zum Ersetzen wählen'
-              : 'Videodatei hierher ziehen oder auswählen (.mp4, .webm, .mov)'}
+              ? 'Video hinterlegt — neue Datei zum Ersetzen wählen'
+              : 'Videodatei hierher ziehen oder auswählen'}
           </p>
           <p className="text-[11px] text-[#71717a] mt-1">
-            Speicherung sicher im Supabase-Storage-Bucket „tutorial-videos“ (max. 200 MB)
+            MP4, WebM, MOV oder OGG · max. 200 MB
           </p>
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="mt-2.5 rounded-xl border border-[#27272a] bg-[#18181b] hover:bg-[#27272a] px-3.5 py-1.5 text-xs font-semibold text-[#fafafa] cursor-pointer"
+            className="mt-3 rounded-xl border border-[#27272a] bg-[#141416] hover:bg-[#18181b] px-4 py-1.5 text-xs font-semibold text-[#fafafa] transition-colors cursor-pointer"
           >
             Videodatei auswählen
           </button>
@@ -486,61 +559,53 @@ export const AdminVideoManager: React.FC<AdminVideoManagerProps> = ({
               controls
               preload="metadata"
               onLoadedMetadata={handleLoadedVideoMetadata}
-              className="w-full max-h-[190px] object-contain"
+              className="w-full max-h-[200px] object-contain"
             />
           </div>
         )}
 
         {/* Direct Video URL fallback */}
-        <div className="space-y-1">
-          <label className="block text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
-            Video-URL (automatisch nach Upload oder direkt einfügen)
-          </label>
+        <div className="space-y-1.5">
+          <label className={LABEL_CLASS}>Video-URL (automatisch nach Upload oder direkt)</label>
           <input
             type="url"
             value={draft.video_url}
             onChange={(e) => setDraft({ ...draft, video_url: e.target.value })}
             placeholder="https://.../storage/v1/object/public/tutorial-videos/..."
-            className="w-full rounded-xl border border-[#27272a] bg-[#0e0e10] px-3 py-2 font-mono text-[11.5px] text-[#fafafa] placeholder-[#52525b] focus:outline-none focus:border-[#52525b]"
+            className="w-full rounded-xl border border-[#27272a] bg-[#09090b] px-3 py-2 font-mono text-[11.5px] text-[#fafafa] placeholder-[#71717a] focus:outline-none focus:border-[#52525b] transition-colors"
           />
         </div>
 
         {/* Metadata Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div className="space-y-1">
-            <label className="block text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
-              Titel *
-            </label>
+          <div className="space-y-1.5">
+            <label className={LABEL_CLASS}>Titel *</label>
             <input
               type="text"
               value={draft.title}
               onChange={(e) => setDraft({ ...draft, title: e.target.value })}
               placeholder="z. B. Quadratische Ergänzung"
-              className="w-full rounded-xl border border-[#27272a] bg-[#0e0e10] px-3 py-2 text-xs text-[#fafafa] focus:outline-none focus:border-[#52525b]"
+              className={INPUT_CLASS}
             />
           </div>
 
-          <div className="space-y-1">
-            <label className="block text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
-              Untertitel
-            </label>
+          <div className="space-y-1.5">
+            <label className={LABEL_CLASS}>Untertitel</label>
             <input
               type="text"
               value={draft.subtitle}
               onChange={(e) => setDraft({ ...draft, subtitle: e.target.value })}
               placeholder="z. B. Schritt für Schritt erklärt"
-              className="w-full rounded-xl border border-[#27272a] bg-[#0e0e10] px-3 py-2 text-xs text-[#fafafa] focus:outline-none focus:border-[#52525b]"
+              className={INPUT_CLASS}
             />
           </div>
 
-          <div className="space-y-1">
-            <label className="block text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
-              Kategorie
-            </label>
+          <div className="space-y-1.5">
+            <label className={LABEL_CLASS}>Kategorie</label>
             <select
               value={draft.category}
               onChange={(e) => setDraft({ ...draft, category: e.target.value })}
-              className="w-full rounded-xl border border-[#27272a] bg-[#0e0e10] px-3 py-2 text-xs text-[#fafafa] focus:outline-none focus:border-[#52525b]"
+              className={INPUT_CLASS}
             >
               {CATEGORIES.map((c) => (
                 <option key={c} value={c}>
@@ -550,14 +615,12 @@ export const AdminVideoManager: React.FC<AdminVideoManagerProps> = ({
             </select>
           </div>
 
-          <div className="space-y-1">
-            <label className="block text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
-              Zugeordneter Kurs
-            </label>
+          <div className="space-y-1.5">
+            <label className={LABEL_CLASS}>Zugeordneter Kurs</label>
             <select
               value={draft.course_id}
               onChange={(e) => setDraft({ ...draft, course_id: e.target.value })}
-              className="w-full rounded-xl border border-[#27272a] bg-[#0e0e10] px-3 py-2 text-xs text-[#fafafa] focus:outline-none focus:border-[#52525b]"
+              className={INPUT_CLASS}
             >
               <option value="">Kein spezieller Kurs</option>
               {courses.map((c) => (
@@ -568,32 +631,28 @@ export const AdminVideoManager: React.FC<AdminVideoManagerProps> = ({
             </select>
           </div>
 
-          <div className="space-y-1">
-            <label className="block text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
-              Einheit &amp; Abschnitt
-            </label>
+          <div className="space-y-1.5">
+            <label className={LABEL_CLASS}>Einheit &amp; Abschnitt</label>
             <div className="grid grid-cols-2 gap-2">
               <input
                 type="text"
                 value={draft.unit_label}
                 onChange={(e) => setDraft({ ...draft, unit_label: e.target.value })}
                 placeholder="Einheit 01"
-                className="w-full rounded-xl border border-[#27272a] bg-[#0e0e10] px-2.5 py-2 text-xs text-[#fafafa] focus:outline-none"
+                className={INPUT_CLASS}
               />
               <input
                 type="text"
                 value={draft.section_label}
                 onChange={(e) => setDraft({ ...draft, section_label: e.target.value })}
                 placeholder="Abschnitt 01"
-                className="w-full rounded-xl border border-[#27272a] bg-[#0e0e10] px-2.5 py-2 text-xs text-[#fafafa] focus:outline-none"
+                className={INPUT_CLASS}
               />
             </div>
           </div>
 
-          <div className="space-y-1">
-            <label className="block text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
-              Dauer (MM:SS) &amp; Reihenfolge
-            </label>
+          <div className="space-y-1.5">
+            <label className={LABEL_CLASS}>Dauer (MM:SS) &amp; Reihenfolge</label>
             <div className="grid grid-cols-2 gap-2">
               <input
                 type="text"
@@ -606,59 +665,53 @@ export const AdminVideoManager: React.FC<AdminVideoManagerProps> = ({
                   })
                 }
                 placeholder="04:30"
-                className="w-full rounded-xl border border-[#27272a] bg-[#0e0e10] px-2.5 py-2 font-mono text-xs text-[#fafafa] focus:outline-none"
+                className="w-full rounded-xl border border-[#27272a] bg-[#09090b] px-3 py-2 font-mono text-[12.5px] text-[#fafafa] focus:outline-none focus:border-[#52525b]"
               />
               <input
                 type="number"
                 min={1}
                 value={draft.sort_order}
                 onChange={(e) => setDraft({ ...draft, sort_order: Number(e.target.value) || 1 })}
-                className="w-full rounded-xl border border-[#27272a] bg-[#0e0e10] px-2.5 py-2 font-mono text-xs text-[#fafafa] focus:outline-none"
+                className="w-full rounded-xl border border-[#27272a] bg-[#09090b] px-3 py-2 font-mono text-[12.5px] text-[#fafafa] focus:outline-none focus:border-[#52525b]"
               />
             </div>
           </div>
         </div>
 
         {/* Formula + Live KaTeX Preview */}
-        <div className="space-y-1.5">
-          <label className="block text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
-            Hauptformel (LaTeX / Mathe-Text)
-          </label>
+        <div className="space-y-2">
+          <label className={LABEL_CLASS}>Hauptformel (LaTeX)</label>
           <input
             type="text"
             value={draft.formula}
             onChange={(e) => setDraft({ ...draft, formula: e.target.value })}
             placeholder="z. B. $f(x) = a(x - d)^2 + e$"
-            className="w-full rounded-xl border border-[#27272a] bg-[#0e0e10] px-3 py-2 font-mono text-xs text-[#fafafa] focus:outline-none focus:border-[#52525b]"
+            className="w-full rounded-xl border border-[#27272a] bg-[#09090b] px-3 py-2 font-mono text-[12.5px] text-[#fafafa] placeholder-[#71717a] focus:outline-none focus:border-[#52525b]"
           />
-          <div className="rounded-xl border border-[#27272a] bg-[#0e0e10] px-3 py-2 text-center text-sm text-[#fafafa] overflow-x-auto no-scrollbar">
+          <div className="math-grid rounded-xl border border-[#27272a] bg-[#09090b] px-3 py-3 text-center text-sm text-[#fafafa] overflow-x-auto no-scrollbar">
             <MathFormula math={draft.formula || 'f(x) = x'} />
           </div>
         </div>
 
         {/* Description & Thumbnail */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="sm:col-span-2 space-y-1">
-            <label className="block text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
-              Beschreibung
-            </label>
+          <div className="sm:col-span-2 space-y-1.5">
+            <label className={LABEL_CLASS}>Beschreibung</label>
             <textarea
-              rows={2}
+              rows={3}
               value={draft.description}
               onChange={(e) => setDraft({ ...draft, description: e.target.value })}
               placeholder="Kurze Erklärung des Video-Inhalts..."
-              className="w-full rounded-xl border border-[#27272a] bg-[#0e0e10] px-3 py-2 text-xs text-[#fafafa] focus:outline-none focus:border-[#52525b]"
+              className={INPUT_CLASS}
             />
           </div>
-          <div className="space-y-2">
-            <div className="space-y-1">
-              <label className="block text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
-                Thumbnail-Typ
-              </label>
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <label className={LABEL_CLASS}>Thumbnail-Typ</label>
               <select
                 value={draft.thumb_type}
                 onChange={(e) => setDraft({ ...draft, thumb_type: e.target.value })}
-                className="w-full rounded-xl border border-[#27272a] bg-[#0e0e10] px-2.5 py-2 text-xs text-[#fafafa] focus:outline-none"
+                className={INPUT_CLASS}
               >
                 {THUMB_TYPES.map((t) => (
                   <option key={t.id} value={t.id}>
@@ -667,24 +720,34 @@ export const AdminVideoManager: React.FC<AdminVideoManagerProps> = ({
                 ))}
               </select>
             </div>
-            <label className="flex items-center gap-2 text-xs text-[#e4e4e7] cursor-pointer pt-1">
-              <input
-                type="checkbox"
-                checked={draft.is_featured}
-                onChange={(e) => setDraft({ ...draft, is_featured: e.target.checked })}
-                className="rounded border-[#3f3f46]"
-              />
-              <span>Als Featured markieren</span>
-            </label>
+
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-[#27272a] bg-[#09090b] px-3 py-2.5">
+              <span className="text-xs font-medium text-[#fafafa]">Featured</span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={draft.is_featured}
+                onClick={() => setDraft({ ...draft, is_featured: !draft.is_featured })}
+                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                  draft.is_featured ? 'bg-[#fafafa]' : 'bg-[#27272a]'
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 rounded-full transition-transform ${
+                    draft.is_featured
+                      ? 'translate-x-6 bg-[#18181b]'
+                      : 'translate-x-1 bg-[#71717a]'
+                  }`}
+                />
+              </button>
+            </div>
           </div>
         </div>
 
         {/* Chapters Editor */}
-        <div className="space-y-2">
+        <div className="pt-4 border-t border-[#27272a] space-y-2.5">
           <div className="flex items-center justify-between">
-            <label className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
-              Kapitel ({draft.chapters.length})
-            </label>
+            <label className={LABEL_CLASS}>Kapitel ({draft.chapters.length})</label>
             <button
               type="button"
               onClick={() =>
@@ -693,12 +756,12 @@ export const AdminVideoManager: React.FC<AdminVideoManagerProps> = ({
                   chapters: [...draft.chapters, { time: '00:00', label: 'Neues Kapitel' }],
                 })
               }
-              className="rounded-lg border border-[#27272a] bg-[#18181b] hover:bg-[#27272a] px-2 py-1 text-[10.5px] font-medium text-[#fafafa] cursor-pointer"
+              className="rounded-lg border border-[#27272a] bg-[#09090b] hover:bg-[#18181b] px-2.5 py-1 text-[11px] font-medium text-[#fafafa] transition-colors cursor-pointer"
             >
               + Kapitel
             </button>
           </div>
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             {draft.chapters.map((ch, idx) => (
               <div key={idx} className="flex items-center gap-2">
                 <input
@@ -710,7 +773,7 @@ export const AdminVideoManager: React.FC<AdminVideoManagerProps> = ({
                     setDraft({ ...draft, chapters: next });
                   }}
                   placeholder="00:00"
-                  className="w-20 rounded-xl border border-[#27272a] bg-[#0e0e10] px-2.5 py-1.5 font-mono text-xs text-[#fafafa]"
+                  className="w-20 rounded-xl border border-[#27272a] bg-[#09090b] px-2.5 py-2 font-mono text-xs text-[#fafafa] focus:outline-none focus:border-[#52525b]"
                 />
                 <input
                   type="text"
@@ -721,7 +784,7 @@ export const AdminVideoManager: React.FC<AdminVideoManagerProps> = ({
                     setDraft({ ...draft, chapters: next });
                   }}
                   placeholder="Kapitelname"
-                  className="flex-1 rounded-xl border border-[#27272a] bg-[#0e0e10] px-2.5 py-1.5 text-xs text-[#fafafa]"
+                  className="flex-1 rounded-xl border border-[#27272a] bg-[#09090b] px-3 py-2 text-xs text-[#fafafa] focus:outline-none focus:border-[#52525b]"
                 />
                 <button
                   type="button"
@@ -731,9 +794,23 @@ export const AdminVideoManager: React.FC<AdminVideoManagerProps> = ({
                       chapters: draft.chapters.filter((_, i) => i !== idx),
                     })
                   }
-                  className="rounded-lg border border-[#27272a] bg-[#18181b] px-2 py-1 text-xs text-[#dc2626] cursor-pointer"
+                  aria-label="Kapitel entfernen"
+                  className="w-8 h-8 rounded-lg border border-[#27272a] bg-[#09090b] hover:border-[#dc2626]/50 hover:bg-[#dc2626]/10 flex items-center justify-center text-[#a1a1aa] hover:text-[#dc2626] transition-colors cursor-pointer"
                 >
-                  ✕
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="13"
+                    height="13"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M18 6 6 18" />
+                    <path d="m6 6 12 12" />
+                  </svg>
                 </button>
               </div>
             ))}
@@ -741,7 +818,7 @@ export const AdminVideoManager: React.FC<AdminVideoManagerProps> = ({
         </div>
 
         {formError && (
-          <p className="text-[11.5px] text-[#dc2626] bg-[#dc2626]/10 border border-[#dc2626]/30 rounded-xl px-3 py-2">
+          <p className="text-xs text-[#dc2626] bg-[#dc2626]/10 border border-[#dc2626]/30 rounded-xl px-3.5 py-2.5">
             {formError}
           </p>
         )}
@@ -749,10 +826,10 @@ export const AdminVideoManager: React.FC<AdminVideoManagerProps> = ({
         <button
           type="submit"
           disabled={saving}
-          className="keep-dark-btn w-full rounded-xl bg-[#fafafa] hover:bg-[#e4e4e7] disabled:opacity-60 text-[#18181b] py-3 text-[13px] font-semibold transition-colors cursor-pointer"
+          className="keep-dark-btn w-full rounded-xl bg-[#fafafa] hover:bg-[#e4e4e7] disabled:opacity-60 text-[#18181b] py-3 text-[13.5px] font-semibold transition-colors cursor-pointer"
         >
           {uploading
-            ? 'Video wird zu Supabase hochgeladen...'
+            ? 'Video wird hochgeladen...'
             : saving
             ? 'Tutorial wird gespeichert...'
             : draft.id
