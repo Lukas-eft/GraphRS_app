@@ -976,20 +976,27 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
                     </div>
 
                     {isActive && (() => {
+                      const effectiveDur =
+                        hasRealVideo &&
+                        videoRef.current?.duration &&
+                        Number.isFinite(videoRef.current.duration) &&
+                        videoRef.current.duration > 0
+                          ? videoRef.current.duration
+                          : tutorial.duration_seconds;
                       const { startPct, endPct } = getChapterPctRange(
                         tutorial.chapters,
                         idx,
-                        tutorial.duration_seconds
+                        effectiveDur
                       );
-                      const span = Math.max(1, endPct - startPct);
+                      const span = Math.max(0.01, endPct - startPct);
                       const chapterFill = Math.max(
-                        6,
-                        Math.min(100, Math.round(((currentPct - startPct) / span) * 100))
+                        0,
+                        Math.min(100, ((currentPct - startPct) / span) * 100)
                       );
                       return (
                         <div className="mt-2.5 h-1 rounded-full bg-[#27272a] overflow-hidden">
                           <div
-                            className="progress-bar-fill h-full rounded-full bg-[#fafafa] transition-all duration-200"
+                            className="progress-bar-fill h-full rounded-full bg-[#fafafa] will-change-[width]"
                             style={{ width: `${chapterFill}%` }}
                           />
                         </div>
