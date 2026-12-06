@@ -52,12 +52,16 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
   const [lastNonZeroVol, setLastNonZeroVol] = useState(75);
 
   const draggingVolRef = useRef(false);
+  const draggingSeekRef = useRef(false);
+  const seekTrackRef = useRef<HTMLDivElement>(null);
   const hideOverlayTimerRef = useRef<number | null>(null);
   const volTrackRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const hasInteractedRef = useRef(false);
   const progressRef = useRef(progress);
   progressRef.current = progress;
+  const currentPctRef = useRef(0);
+  currentPctRef.current = currentPct;
 
   const hasRealVideo = Boolean(tutorial?.video_url);
 
@@ -133,25 +137,40 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
     setActiveChapterIdx(foundIdx);
   }, [currentPct, tutorial]);
 
-  // Simulated playback timer ONLY when no real uploaded video URL is present
+  // 60fps smooth progress bar loop (both real HTML5 <video> and simulated mode — YouTube-smooth!)
   useEffect(() => {
-    if (hasRealVideo || !isPlaying || !tutorial) return;
-    const timer = window.setInterval(() => {
-      setCurrentPct((prev) => {
-        if (prev >= 100) {
-          setIsPlaying(false);
-          onSaveProgress(tutorial.id, 100);
-          return 100;
+    if (!isPlaying || !tutorial) return;
+    let rafId = 0;
+    let lastTs = performance.now();
+    const simDurationMs = Math.max(12_000, Math.min(45_000, (tutorial.duration_seconds || 180) * 180));
+
+    const tick = (now: number) => {
+      if (!draggingSeekRef.current) {
+        if (hasRealVideo) {
+          const vid = videoRef.current;
+          if (vid && vid.duration && Number.isFinite(vid.duration) && vid.duration > 0) {
+            const pct = Math.max(0, Math.min(100, (vid.currentTime / vid.duration) * 100));
+            setCurrentPct(pct);
+          }
+        } else {
+          const dt = Math.min(100, Math.max(0, now - lastTs));
+          const deltaPct = (dt / simDurationMs) * 100;
+          const next = Math.min(100, currentPctRef.current + deltaPct);
+          setCurrentPct(next);
+          if (next >= 100) {
+            setIsPlaying(false);
+            setControlsVisible(true);
+            onSaveProgress(tutorial.id, 100);
+            return;
+          }
         }
-        const next = Math.min(100, prev + 2);
-        if (next === 100) {
-          setIsPlaying(false);
-          onSaveProgress(tutorial.id, 100);
-        }
-        return next;
-      });
-    }, 450);
-    return () => window.clearInterval(timer);
+      }
+      lastTs = now;
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
   }, [hasRealVideo, isPlaying, tutorial, onSaveProgress]);
 
   if (!tutorial) return null;
@@ -171,10 +190,23 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
     if (next > 0) setLastNonZeroVol(next);
   };
 
+  const updateSeekFromPointer = (clientX: number, commit = false) => {
+    const rect = seekTrackRef.current?.getBoundingClientRect();
+    if (!rect || rect.width <= 0) return;
+    const pct = Math.max(0, Math.min(100, ((clientX - rect.left) / rect.width) * 100));
+    if (videoRef.current && hasRealVideo && videoRef.current.duration && Number.isFinite(videoRef.current.duration)) {
+      videoRef.current.currentTime = (videoRef.current.duration * pct) / 100;
+    }
+    setCurrentPct(pct);
+    if (commit) {
+      onSaveProgress(tutorial.id, Math.round(pct));
+    }
+  };
+
   const handleClose = () => {
     setIsPlaying(false);
     if (hasInteractedRef.current && currentPct > 0) {
-      onSaveProgress(tutorial.id, currentPct);
+      onSaveProgress(tutorial.id, Math.round(currentPct));
     }
     onClose();
   };
@@ -238,9 +270,10 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
               }
             }}
             onTimeUpdate={(e) => {
+              if (draggingSeekRef.current) return;
               const vid = e.currentTarget;
               if (vid.duration && Number.isFinite(vid.duration) && vid.duration > 0) {
-                const pct = Math.min(100, Math.round((vid.currentTime / vid.duration) * 100));
+                const pct = Math.max(0, Math.min(100, (vid.currentTime / vid.duration) * 100));
                 setCurrentPct(pct);
               }
             }}
@@ -505,22 +538,45 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
             </div>
           </div>
           <div
-            onClick={(e) => {
+            ref={seekTrackRef}
+            role="slider"
+            aria-label="Videoposition"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(currentPct)}
+            tabIndex={0}
+            onPointerDown={(e) => {
+              e.stopPropagation();
               hasInteractedRef.current = true;
-              const rect = e.currentTarget.getBoundingClientRect();
-              const pct = Math.max(0, Math.min(100, Math.round(((e.clientX - rect.left) / rect.width) * 100)));
-              if (videoRef.current && hasRealVideo && videoRef.current.duration) {
-                videoRef.current.currentTime = (videoRef.current.duration * pct) / 100;
-              }
-              setCurrentPct(pct);
-              onSaveProgress(tutorial.id, pct);
+              draggingSeekRef.current = true;
+              setControlsVisible(true);
+              e.currentTarget.setPointerCapture(e.pointerId);
+              updateSeekFromPointer(e.clientX, false);
             }}
-            className="h-1.5 w-full rounded-full bg-[#27272a] overflow-hidden cursor-pointer"
+            onPointerMove={(e) => {
+              if (!draggingSeekRef.current) return;
+              updateSeekFromPointer(e.clientX, false);
+            }}
+            onPointerUp={(e) => {
+              if (!draggingSeekRef.current) return;
+              draggingSeekRef.current = false;
+              updateSeekFromPointer(e.clientX, true);
+            }}
+            onPointerCancel={() => {
+              draggingSeekRef.current = false;
+            }}
+            className="group/seek relative py-2 -my-2 cursor-pointer touch-none"
           >
-            <div
-              className="progress-bar-fill h-full bg-[#fafafa] rounded-full transition-all duration-200"
-              style={{ width: `${currentPct}%` }}
-            />
+            <div className="relative h-1 group-hover/seek:h-1.5 w-full rounded-full bg-[#27272a] transition-[height] duration-150">
+              <div
+                className="progress-bar-fill absolute inset-y-0 left-0 bg-[#fafafa] rounded-full will-change-[width]"
+                style={{ width: `${currentPct}%` }}
+              />
+              <div
+                className="progress-bar-fill pointer-events-none absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-[#fafafa] shadow-md scale-75 group-hover/seek:scale-100 transition-transform duration-150"
+                style={{ left: `${currentPct}%` }}
+              />
+            </div>
           </div>
         </div>
       </div>

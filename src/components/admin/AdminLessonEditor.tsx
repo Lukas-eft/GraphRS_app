@@ -145,6 +145,7 @@ export const AdminLessonEditor: React.FC<AdminLessonEditorProps> = ({
   const [courseSearch, setCourseSearch] = useState('');
   const [showNewCourse, setShowNewCourse] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [templateMenuOpen, setTemplateMenuOpen] = useState(false);
   const [mobilePane, setMobilePane] = useState<'list' | 'editor'>('list');
 
   const [newCourseTitle, setNewCourseTitle] = useState('');
@@ -704,55 +705,66 @@ export const AdminLessonEditor: React.FC<AdminLessonEditorProps> = ({
         } h-full flex flex-col min-h-0 rounded-2xl border border-[#27272a] bg-[#141416] overflow-hidden animate-view-enter`}
       >
         {/* Sticky Header with Preview / Duplicate / Delete */}
-        <div className="shrink-0 px-5 py-3.5 border-b border-[#27272a] flex items-center justify-between gap-3 flex-wrap">
-          <div className="min-w-0">
-            {compact && (
+        <div
+          className={`shrink-0 ${
+            compact ? 'px-4 py-3' : 'px-5 py-3.5'
+          } border-b border-[#27272a] flex items-center justify-between gap-2.5`}
+        >
+          <div className="min-w-0 flex-1">
+            {compact ? (
               <button
                 type="button"
                 onClick={() => setMobilePane('list')}
-                className="inline-flex items-center gap-1 text-[12px] font-medium text-[#a1a1aa] hover:text-[#fafafa] mb-1 cursor-pointer"
+                className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[#fafafa] hover:text-[#e4e4e7] cursor-pointer"
               >
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
-                  width="14"
-                  height="14"
+                  width="15"
+                  height="15"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
-                  strokeWidth="2"
+                  strokeWidth="2.2"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 >
                   <path d="m15 18-6-6 6-6" />
                 </svg>
-                <span>Lektionen</span>
+                <span className="truncate">
+                  {draft.id ? 'Lektion bearbeiten' : 'Neue Lektion'}
+                </span>
               </button>
+            ) : (
+              <>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
+                  {draft.id ? 'Lektion bearbeiten' : 'Neue Lektion erstellen'}
+                </p>
+                <h2 className="text-[16px] font-bold tracking-tight text-[#fafafa] truncate mt-0.5">
+                  {draft.title.trim() || 'Titel eingeben...'}
+                </h2>
+              </>
             )}
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
-              {draft.id ? 'Lektion bearbeiten' : 'Neue Lektion erstellen'}
-            </p>
-            <h2 className="text-[16px] font-bold tracking-tight text-[#fafafa] truncate mt-0.5">
-              {draft.title.trim() || 'Titel eingeben...'}
-            </h2>
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
             {loadedLesson && (
               <>
-                <button
-                  type="button"
-                  onClick={() => handleLoadLesson(loadedLesson, true)}
-                  title="Lektion duplizieren"
-                  className="rounded-xl border border-[#27272a] bg-[#09090b] hover:bg-[#18181b] px-2.5 py-2 text-[12px] font-medium text-[#e4e4e7] transition-colors cursor-pointer"
-                >
-                  Duplizieren
-                </button>
+                {!compact && (
+                  <button
+                    type="button"
+                    onClick={() => handleLoadLesson(loadedLesson, true)}
+                    title="Lektion duplizieren"
+                    className="rounded-xl border border-[#27272a] bg-[#09090b] hover:bg-[#18181b] px-2.5 py-2 text-[12px] font-medium text-[#e4e4e7] transition-colors cursor-pointer"
+                  >
+                    Duplizieren
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setConfirmDeleteActive((v) => !v)}
                   title="Lektion löschen"
                   aria-label="Lektion löschen"
-                  className="w-9 h-9 rounded-xl border border-[#27272a] bg-[#09090b] hover:border-[#dc2626]/50 hover:bg-[#dc2626]/10 flex items-center justify-center text-[#a1a1aa] hover:text-[#dc2626] transition-colors cursor-pointer"
+                  className="w-8 h-8 rounded-xl border border-[#27272a] bg-[#09090b] hover:border-[#dc2626]/50 hover:bg-[#dc2626]/10 flex items-center justify-center text-[#a1a1aa] hover:text-[#dc2626] transition-colors cursor-pointer"
                 >
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
@@ -775,16 +787,16 @@ export const AdminLessonEditor: React.FC<AdminLessonEditorProps> = ({
             <button
               type="button"
               onClick={handlePreviewDraft}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#27272a] bg-[#18181b] hover:bg-[#27272a] px-3.5 py-2 text-[12.5px] font-semibold text-[#fafafa] transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#27272a] bg-[#18181b] hover:bg-[#27272a] px-3 py-1.5 text-[12px] font-semibold text-[#fafafa] transition-colors cursor-pointer"
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
-                width="13"
-                height="13"
+                width="12"
+                height="12"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
-                strokeWidth="2"
+                strokeWidth="2.2"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               >
@@ -822,7 +834,11 @@ export const AdminLessonEditor: React.FC<AdminLessonEditorProps> = ({
         )}
 
         {/* Scrollable Builder Body */}
-        <div className="flex-1 min-h-0 overflow-y-auto admin-scroll px-5 py-4 space-y-5">
+        <div
+          className={`flex-1 min-h-0 overflow-y-auto admin-scroll ${
+            compact ? 'px-3.5 py-3.5 space-y-4' : 'px-5 py-4 space-y-5'
+          }`}
+        >
           {/* Step 1: Title + Optional Details */}
           <div className="space-y-3">
             <div className="space-y-1.5">
@@ -972,14 +988,22 @@ export const AdminLessonEditor: React.FC<AdminLessonEditorProps> = ({
 
           {/* Step 2: Intuitive Questions Section */}
           <div className="space-y-3">
-            <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
                 Aufgaben ({draft.questions.length})
               </span>
 
-              {/* Quick-Add Question Templates */}
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="text-[11.5px] text-[#71717a] mr-0.5">Vorlage:</span>
+              <button
+                type="button"
+                onClick={() => setTemplateMenuOpen((v) => !v)}
+                className="inline-flex items-center gap-1 rounded-xl border border-[#27272a] bg-[#09090b] hover:bg-[#18181b] px-2.5 py-1 text-[12px] font-medium text-[#fafafa] transition-colors cursor-pointer"
+              >
+                <span>{templateMenuOpen ? 'Schließen' : '+ Aufgabe'}</span>
+              </button>
+            </div>
+
+            {templateMenuOpen && (
+              <div className="animate-accordion-open grid grid-cols-2 sm:grid-cols-4 gap-2 rounded-xl border border-[#27272a] bg-[#09090b] p-2.5">
                 {QUESTION_TEMPLATES.map((tpl) => (
                   <button
                     key={tpl.id}
@@ -991,18 +1015,19 @@ export const AdminLessonEditor: React.FC<AdminLessonEditorProps> = ({
                         questions: [...draft.questions, tpl.create(nextIdx + 1)],
                       });
                       setActiveQIdx(nextIdx);
+                      setTemplateMenuOpen(false);
                     }}
-                    className="rounded-lg border border-[#27272a] bg-[#09090b] hover:bg-[#18181b] px-2.5 py-1 text-[11.5px] font-medium text-[#e4e4e7] transition-colors cursor-pointer"
+                    className="rounded-xl border border-[#27272a] bg-[#141416] hover:bg-[#18181b] active:scale-[0.98] px-2.5 py-2 text-[12px] font-medium text-[#fafafa] transition-all cursor-pointer text-center"
                   >
                     + {tpl.label}
                   </button>
                 ))}
               </div>
-            </div>
+            )}
 
-            {/* Question Tabs + Reorder/Remove */}
-            <div className="flex items-center justify-between gap-2 flex-wrap">
-              <div className="flex items-center gap-1.5 flex-wrap">
+            {/* Question Tabs (horizontal scroll on mobile) + Reorder/Remove */}
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 flex-1">
                 {draft.questions.map((_, idx) => (
                   <button
                     key={idx}
@@ -1010,16 +1035,16 @@ export const AdminLessonEditor: React.FC<AdminLessonEditorProps> = ({
                     onClick={() => setActiveQIdx(idx)}
                     className={
                       idx === activeQIdx
-                        ? 'keep-dark-btn rounded-xl bg-[#fafafa] text-[#18181b] px-3 py-1.5 text-[12px] font-semibold transition-colors cursor-pointer'
-                        : 'rounded-xl border border-[#27272a] bg-[#09090b] text-[#a1a1aa] hover:text-[#fafafa] px-3 py-1.5 text-[12px] font-medium transition-colors cursor-pointer'
+                        ? 'keep-dark-btn shrink-0 rounded-xl bg-[#fafafa] text-[#18181b] px-3 py-1.5 text-[12px] font-semibold transition-colors cursor-pointer'
+                        : 'shrink-0 rounded-xl border border-[#27272a] bg-[#09090b] text-[#a1a1aa] hover:text-[#fafafa] px-3 py-1.5 text-[12px] font-medium transition-colors cursor-pointer'
                     }
                   >
-                    Aufgabe {idx + 1}
+                    {compact ? `#${idx + 1}` : `Aufgabe ${idx + 1}`}
                   </button>
                 ))}
               </div>
 
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-1 shrink-0">
                 <button
                   type="button"
                   disabled={activeQIdx === 0}
@@ -1097,23 +1122,29 @@ export const AdminLessonEditor: React.FC<AdminLessonEditorProps> = ({
 
             {/* Active Question Card */}
             {activeQ && (
-              <div className="rounded-2xl border border-[#27272a] bg-[#09090b] p-4 space-y-4">
+              <div
+                className={`rounded-2xl border border-[#27272a] bg-[#09090b] ${
+                  compact ? 'p-3.5 space-y-3.5' : 'p-4 space-y-4'
+                }`}
+              >
                 {/* Question & Formula */}
                 <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <label className={LABEL_CLASS}>Aufgabenstellung</label>
-                    <div className="flex items-center gap-1 flex-wrap">
-                      {LATEX_SNIPPETS.map((s) => (
-                        <button
-                          key={s.label}
-                          type="button"
-                          onClick={() => insertLatexSnippet(s.code)}
-                          title={`Einfügen: ${s.code}`}
-                          className="rounded-md border border-[#27272a] bg-[#141416] hover:bg-[#18181b] px-2 py-0.5 font-mono text-[11px] text-[#e4e4e7] transition-colors cursor-pointer"
-                        >
-                          {s.label}
-                        </button>
-                      ))}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className={LABEL_CLASS}>Aufgabenstellung</label>
+                      <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+                        {LATEX_SNIPPETS.map((s) => (
+                          <button
+                            key={s.label}
+                            type="button"
+                            onClick={() => insertLatexSnippet(s.code)}
+                            title={`Einfügen: ${s.code}`}
+                            className="shrink-0 rounded-md border border-[#27272a] bg-[#141416] hover:bg-[#18181b] px-2 py-0.5 font-mono text-[11px] text-[#e4e4e7] transition-colors cursor-pointer"
+                          >
+                            {s.label}
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   </div>
                   <input
@@ -1163,13 +1194,17 @@ export const AdminLessonEditor: React.FC<AdminLessonEditorProps> = ({
 
                 {/* 4 Answer Options */}
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <label className={LABEL_CLASS}>Antworten</label>
-                    <span className="text-[11.5px] text-[#71717a]">
-                      Klicke links den Kreis für die richtige Lösung
+                    <span className="text-[11px] text-[#71717a]">
+                      Kreis = richtige Lösung
                     </span>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div
+                    className={`grid gap-2 ${
+                      compact ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'
+                    }`}
+                  >
                     {activeQ.options.map((opt, optIdx) => {
                       const isRight = activeQ.correctAnswer === opt && opt.trim().length > 0;
                       return (
