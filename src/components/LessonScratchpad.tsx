@@ -135,6 +135,7 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
 
   const [noteText, setNoteText] = useState('');
   const [strokeCount, setStrokeCount] = useState(0);
+  const [eraserCursor, setEraserCursor] = useState<{ x: number; y: number } | null>(null);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -245,19 +246,27 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (colorPopoverOpen) setColorPopoverOpen(false);
     e.currentTarget.setPointerCapture(e.pointerId);
+    const pt = getLocalPoint(e);
+    if (tool === 'eraser') setEraserCursor(pt);
     const drawColor = tool === 'highlighter' ? highlighterColor : activeColor;
     activeStrokeRef.current = {
       tool,
       color: drawColor,
       size: sizeMult,
-      points: [getLocalPoint(e)],
+      points: [pt],
     };
     redrawCanvas();
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const pt = getLocalPoint(e);
+    if (tool === 'eraser') {
+      setEraserCursor(pt);
+    } else if (eraserCursor) {
+      setEraserCursor(null);
+    }
     if (!activeStrokeRef.current) return;
-    activeStrokeRef.current.points.push(getLocalPoint(e));
+    activeStrokeRef.current.points.push(pt);
     redrawCanvas();
   };
 
@@ -267,6 +276,11 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
     activeStrokeRef.current = null;
     setStrokeCount(strokesRef.current.length);
     redrawCanvas();
+  };
+
+  const handlePointerLeave = () => {
+    setEraserCursor(null);
+    handlePointerUp();
   };
 
   const handleUndo = () => {
@@ -367,7 +381,9 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
       {mode === 'draw' ? (
         <div
           ref={containerRef}
-          className="relative flex-1 min-h-[132px] math-grid bg-[#0e0e10] cursor-crosshair overflow-hidden"
+          className={`relative flex-1 min-h-[132px] math-grid bg-[#0e0e10] overflow-hidden ${
+            tool === 'eraser' ? 'cursor-none' : 'cursor-crosshair'
+          }`}
         >
           {strokeCount === 0 && (
             <div className="pointer-events-none absolute inset-x-0 top-5 flex justify-center">
@@ -383,8 +399,35 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
             onPointerCancel={handlePointerUp}
+            onPointerLeave={handlePointerLeave}
             className="absolute inset-0 w-full h-full touch-none"
           />
+
+          {/* Apple-Style Circular Eraser Cursor */}
+          {tool === 'eraser' && eraserCursor && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute z-10 rounded-full -translate-x-1/2 -translate-y-1/2 transition-[width,height] duration-150"
+              style={{
+                left: eraserCursor.x,
+                top: eraserCursor.y,
+                width: Math.max(16, Math.round(18 * sizeMult)),
+                height: Math.max(16, Math.round(18 * sizeMult)),
+                border:
+                  theme === 'light'
+                    ? '1.5px solid rgba(24, 24, 27, 0.65)'
+                    : '1.5px solid rgba(250, 250, 250, 0.78)',
+                backgroundColor:
+                  theme === 'light'
+                    ? 'rgba(24, 24, 27, 0.08)'
+                    : 'rgba(250, 250, 250, 0.12)',
+                boxShadow:
+                  theme === 'light'
+                    ? '0 0 0 1px rgba(255,255,255,0.6)'
+                    : '0 0 0 1px rgba(9,9,11,0.55)',
+              }}
+            />
+          )}
 
           {/* Floating Color & Size Popover above the Apple Notes Dock */}
           {colorPopoverOpen && (

@@ -176,17 +176,19 @@ export async function signUpWithOnboarding(params: {
   password: string;
   fullName: string;
   onboarding: OnboardingDraft;
-}): Promise<{ userId: string }> {
+}): Promise<{ userId: string; needsEmailConfirmation: boolean }> {
   const { email, password, fullName, onboarding } = params;
   const cleanName = fullName.trim() || email.split('@')[0] || 'Lernender';
   const initials = computeInitials(cleanName);
   const username = computeUsername(cleanName, email);
   const lessonsGoal = Math.max(1, Math.min(10, Math.round(onboarding.dailyMinutes / 7)));
+  const redirectUrl = typeof window !== 'undefined' ? window.location.origin : undefined;
 
   const { data, error } = await supabase.auth.signUp({
     email: email.trim(),
     password,
     options: {
+      emailRedirectTo: redirectUrl,
       data: {
         full_name: cleanName,
         school_type: onboarding.schoolType,
@@ -206,6 +208,12 @@ export async function signUpWithOnboarding(params: {
   const user = data.user;
   if (!user) {
     throw new Error('Konto konnte nicht erstellt werden. Bitte versuche es erneut.');
+  }
+
+  // If Supabase requires email confirmation, session is null until the user clicks the link.
+  // The on_auth_user_created DB trigger already created profiles & leaderboard_entries from user_metadata.
+  if (!data.session) {
+    return { userId: user.id, needsEmailConfirmation: true };
   }
 
   const { primaryCourseId } = await fetchCurriculumCourses(
@@ -250,7 +258,39 @@ export async function signUpWithOnboarding(params: {
     })
     .eq('user_id', user.id);
 
-  return { userId: user.id };
+  return { userId: user.id, needsEmailConfirmation: false };
+}
+
+export async function resendConfirmationEmail(email: string): Promise<void> {
+  const redirectUrl = typeof window !== 'undefined' ? window.location.origin : undefined;
+  const { error } = await supabase.auth.resend({
+    type: 'signup',
+    email: email.trim(),
+    options: {
+      emailRedirectTo: redirectUrl,
+    },
+  });
+  if (error) {
+    throw new Error(translateAuthError(error.message));
+  }
+}
+
+/**
+ * Quietly checks whether the user has confirmed their email and can now establish a session.
+ * Returns { userId } once confirmed, or null while still awaiting confirmation.
+ */
+export async function tryCompleteConfirmedLogin(
+  email: string,
+  password: string
+): Promise<{ userId: string } | null> {
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email: email.trim(),
+    password,
+  });
+  if (!error && data.session && data.user) {
+    return { userId: data.user.id };
+  }
+  return null;
 }
 
 export async function signInWithEmail(email: string, password: string): Promise<{ userId: string }> {
@@ -671,6 +711,9 @@ export async function saveTutorialProgressInDb(
 
 function translateAuthError(message: string): string {
   const lower = message.toLowerCase();
+  if (lower.includes('email not confirmed')) {
+    return 'Bitte bestätige zuerst deine E-Mail-Adresse über den Link in deinem Postfach.';
+  }
   if (lower.includes('invalid login credentials')) {
     return 'E-Mail oder Passwort ist falsch.';
   }
@@ -682,6 +725,9 @@ function translateAuthError(message: string): string {
   }
   if (lower.includes('invalid email') || lower.includes('unable to validate email')) {
     return 'Bitte gib eine gültige E-Mail-Adresse ein.';
+  }
+  if (lower.includes('rate limit') || lower.includes('too many requests')) {
+    return 'Zu viele Versuche. Bitte warte kurz und versuche es erneut.';
   }
   return message;
 }

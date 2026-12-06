@@ -177,7 +177,7 @@ export function App() {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((event) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === 'SIGNED_OUT') {
         setUserId(null);
         setWorkspace(null);
@@ -185,6 +185,9 @@ export function App() {
         setPreviewLessonModal(null);
         setActiveVideoModal(null);
         setView('welcome');
+      } else if (event === 'SIGNED_IN' && session?.user) {
+        setAuthModalOpen(false);
+        hydrateUser(session.user.id, 'home');
       }
     });
 
