@@ -240,18 +240,19 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
         </button>
       </div>
 
-      {/* Video Viewport (YouTube-style tap-to-toggle overlay) */}
+      {/* Video Viewport (Click/Tap anywhere to play/pause + YouTube auto-hide overlay) */}
       <div
         onClick={() => {
           if (resMenuOpen) {
             setResMenuOpen(false);
             return;
           }
-          if (isPlaying) {
-            setControlsVisible((v) => !v);
-          } else {
+          hasInteractedRef.current = true;
+          setIsPlaying((prev) => {
+            const next = !prev;
             setControlsVisible(true);
-          }
+            return next;
+          });
         }}
         className={`relative w-full h-[228px] md:h-[340px] ${
           hasRealVideo ? 'bg-black' : 'bg-[#111113] math-grid'

@@ -67,6 +67,15 @@ export function App() {
       return 'phone';
     }
   });
+  const [orientation, setOrientation] = useState<'portrait' | 'landscape'>(() => {
+    try {
+      return localStorage.getItem('graphrs_device_orientation') === 'landscape'
+        ? 'landscape'
+        : 'portrait';
+    } catch {
+      return 'portrait';
+    }
+  });
   const [isDesktopViewport, setIsDesktopViewport] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
   );
@@ -85,6 +94,19 @@ export function App() {
     } catch {
       // ignore storage restrictions
     }
+  };
+
+  const handleToggleOrientation = () => {
+    playTapSound();
+    setOrientation((prev) => {
+      const next = prev === 'portrait' ? 'landscape' : 'portrait';
+      try {
+        localStorage.setItem('graphrs_device_orientation', next);
+      } catch {
+        // ignore storage restrictions
+      }
+      return next;
+    });
   };
 
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -500,7 +522,7 @@ export function App() {
     !workspace;
 
   const isCompactAdmin = isDesktopViewport
-    ? deviceMode === 'phone'
+    ? deviceMode === 'phone' && orientation === 'portrait'
     : typeof window !== 'undefined' && window.innerWidth < 768;
 
   return (
@@ -509,32 +531,89 @@ export function App() {
         isLight ? 'backdrop-light' : ''
       }`}
     >
-      {/* Desktop PC Device Switcher: Handy <-> iPad */}
-      <div
-        className={`hidden lg:inline-grid relative grid-cols-2 rounded-full border p-1 shadow-lg ${
-          isLight
-            ? 'border-[#d4d4d8] bg-[#ffffff]/90 backdrop-blur-md'
-            : 'border-[#27272a] bg-[#141416]/90 backdrop-blur-md'
-        }`}
-      >
+      {/* Desktop PC Device Switcher: Handy <-> iPad + Rotate Screen */}
+      <div className="hidden lg:flex items-center gap-2">
         <div
-          aria-hidden="true"
-          className={`pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-            isLight ? 'bg-[#18181b]' : 'bg-[#fafafa]'
+          className={`inline-grid relative grid-cols-2 rounded-full border p-1 shadow-lg ${
+            isLight
+              ? 'border-[#d4d4d8] bg-[#ffffff]/90 backdrop-blur-md'
+              : 'border-[#27272a] bg-[#141416]/90 backdrop-blur-md'
           }`}
-          style={{
-            transform: deviceMode === 'ipad' ? 'translateX(100%)' : 'translateX(0%)',
-          }}
-        />
+        >
+          <div
+            aria-hidden="true"
+            className={`pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              isLight ? 'bg-[#18181b]' : 'bg-[#fafafa]'
+            }`}
+            style={{
+              transform: deviceMode === 'ipad' ? 'translateX(100%)' : 'translateX(0%)',
+            }}
+          />
+          <button
+            type="button"
+            onClick={() => handleSetDeviceMode('phone')}
+            className={`relative z-10 inline-flex items-center justify-center gap-1.5 rounded-full px-3.5 py-1 text-[12px] font-semibold transition-colors cursor-pointer ${
+              deviceMode === 'phone'
+                ? isLight
+                  ? 'text-[#fafafa]'
+                  : 'text-[#18181b]'
+                : 'text-[#71717a] hover:text-[#a1a1aa]'
+            }`}
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="13"
+              height="13"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <rect width="14" height="20" x="5" y="2" rx="2" ry="2" />
+              <path d="M12 18h.01" />
+            </svg>
+            <span>Handy</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => handleSetDeviceMode('ipad')}
+            className={`relative z-10 inline-flex items-center justify-center gap-1.5 rounded-full px-3.5 py-1 text-[12px] font-semibold transition-colors cursor-pointer ${
+              deviceMode === 'ipad'
+                ? isLight
+                  ? 'text-[#fafafa]'
+                  : 'text-[#18181b]'
+                : 'text-[#71717a] hover:text-[#a1a1aa]'
+            }`}
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="13"
+              height="13"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <rect width="18" height="20" x="3" y="2" rx="2" ry="2" />
+              <line x1="12" x2="12.01" y1="18" y2="18" />
+            </svg>
+            <span>iPad</span>
+          </button>
+        </div>
+
         <button
           type="button"
-          onClick={() => handleSetDeviceMode('phone')}
-          className={`relative z-10 inline-flex items-center justify-center gap-1.5 rounded-full px-3.5 py-1 text-[12px] font-semibold transition-colors cursor-pointer ${
-            deviceMode === 'phone'
-              ? isLight
-                ? 'text-[#fafafa]'
-                : 'text-[#18181b]'
-              : 'text-[#71717a] hover:text-[#a1a1aa]'
+          onClick={handleToggleOrientation}
+          title={orientation === 'portrait' ? 'Ins Querformat drehen' : 'Ins Hochformat drehen'}
+          aria-label="Bildschirm drehen"
+          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] font-medium shadow-lg transition-all active:scale-95 cursor-pointer ${
+            isLight
+              ? 'border-[#d4d4d8] bg-[#ffffff]/90 hover:bg-[#f4f4f5] text-[#18181b]'
+              : 'border-[#27272a] bg-[#141416]/90 hover:bg-[#18181b] text-[#e4e4e7]'
           }`}
         >
           <svg
@@ -547,47 +626,23 @@ export function App() {
             strokeWidth="2"
             strokeLinecap="round"
             strokeLinejoin="round"
+            className={`transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              orientation === 'landscape' ? 'rotate-90' : 'rotate-0'
+            }`}
           >
-            <rect width="14" height="20" x="5" y="2" rx="2" ry="2" />
-            <path d="M12 18h.01" />
+            <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
+            <path d="M21 3v5h-5" />
           </svg>
-          <span>Handy</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => handleSetDeviceMode('ipad')}
-          className={`relative z-10 inline-flex items-center justify-center gap-1.5 rounded-full px-3.5 py-1 text-[12px] font-semibold transition-colors cursor-pointer ${
-            deviceMode === 'ipad'
-              ? isLight
-                ? 'text-[#fafafa]'
-                : 'text-[#18181b]'
-              : 'text-[#71717a] hover:text-[#a1a1aa]'
-          }`}
-        >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="13"
-            height="13"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <rect width="18" height="20" x="3" y="2" rx="2" ry="2" />
-            <line x1="12" x2="12.01" y1="18" y2="18" />
-          </svg>
-          <span>iPad</span>
+          <span>Drehen</span>
         </button>
       </div>
 
       <div
         className={`app-shell flex flex-col select-none ${
           deviceMode === 'ipad' ? 'app-shell-ipad' : ''
-        } ${effectiveView === 'admin' ? 'app-shell-admin' : ''} ${
-          isLight ? 'phone-light' : ''
-        }`}
+        } ${orientation === 'landscape' ? 'app-shell-landscape' : ''} ${
+          effectiveView === 'admin' ? 'app-shell-admin' : ''
+        } ${isLight ? 'phone-light' : ''}`}
       >
         {booting ? (
           <div className="flex-1 flex flex-col items-center justify-center gap-3 bg-[#09090b]">

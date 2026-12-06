@@ -6,6 +6,7 @@ import {
   playWrongSound,
 } from '../lib/sounds';
 import { PiMascot, type PiState } from './mascot/PiMascot';
+import { LessonScratchpad } from './LessonScratchpad';
 import { MathFormula, SmartMath } from './MathText';
 import type { Lesson } from '../types/database';
 
@@ -233,8 +234,8 @@ export const LessonModal: React.FC<LessonModalProps> = ({
           </button>
         </div>
       ) : (
-        <div className="flex-1 p-5 flex flex-col justify-between overflow-y-auto no-scrollbar bg-[#09090b]">
-          <div className="space-y-4">
+        <div className="flex-1 p-5 flex flex-col gap-4 overflow-y-auto no-scrollbar bg-[#09090b] max-w-[680px] mx-auto w-full">
+          <div className="space-y-4 shrink-0">
             {/* Progress bar */}
             <div className="h-1.5 w-full rounded-full bg-[#27272a] overflow-hidden">
               <div
@@ -361,7 +362,10 @@ export const LessonModal: React.FC<LessonModalProps> = ({
             )}
           </div>
 
-          <div className="space-y-2.5 pt-4">
+          {/* Interactive Scratchpad (Draw with finger/Pencil/mouse or Type) filling empty space */}
+          <LessonScratchpad theme={theme} resetKey={`${lesson.id}-${questionIdx}`} />
+
+          <div className="space-y-2.5 shrink-0">
             {saveError && (
               <p className="text-[11.5px] text-[#dc2626] bg-[#dc2626]/10 border border-[#dc2626]/30 rounded-xl px-3 py-2">
                 {saveError}
