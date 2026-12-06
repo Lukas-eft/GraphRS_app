@@ -254,8 +254,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-[#18181b] transition-colors cursor-pointer"
             >
               <div className="text-left">
-                <p className="text-[13.5px] font-medium text-[#fafafa]">Schulform</p>
-                <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">Offizieller LehrplanPLUS</p>
+                <p className="text-[13.5px] font-medium text-[#fafafa]">{t.setSchoolType}</p>
+                <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">{t.setSchoolTypeSub}</p>
               </div>
               <div className="flex items-center gap-2">
                 <span className="rounded-lg border border-[#27272a] bg-[#18181b] px-2.5 py-1 text-[12px] font-semibold text-[#fafafa]">
@@ -305,8 +305,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-[#18181b] transition-colors cursor-pointer"
             >
               <div className="text-left">
-                <p className="text-[13.5px] font-medium text-[#fafafa]">Zweig</p>
-                <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">Fachrichtung &amp; Niveau</p>
+                <p className="text-[13.5px] font-medium text-[#fafafa]">{t.setBranch}</p>
+                <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">{t.setBranchSub}</p>
               </div>
               <div className="flex items-center gap-2">
                 <span className="rounded-lg border border-[#27272a] bg-[#18181b] px-2.5 py-1 text-[12px] font-semibold text-[#fafafa]">
@@ -351,8 +351,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-[#18181b] transition-colors cursor-pointer"
             >
               <div className="text-left">
-                <p className="text-[13.5px] font-medium text-[#fafafa]">Klassenstufe</p>
-                <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">Aktuelle Jahrgangsstufe</p>
+                <p className="text-[13.5px] font-medium text-[#fafafa]">{t.setGrade}</p>
+                <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">{t.setGradeSub}</p>
               </div>
               <div className="flex items-center gap-2">
                 <span className="rounded-lg border border-[#27272a] bg-[#18181b] px-2.5 py-1 text-[12px] font-semibold text-[#fafafa]">
@@ -394,7 +394,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {/* Section 1: Allgemein */}
       <div className="space-y-2.5">
         <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
-          Allgemein
+          {t.setGeneralSection}
         </span>
         <div className="rounded-2xl border border-[#27272a] bg-[#141416] divide-y divide-[#27272a] overflow-hidden">
           <div>
@@ -404,12 +404,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-[#18181b] transition-colors cursor-pointer"
             >
               <div className="text-left">
-                <p className="text-[13.5px] font-medium text-[#fafafa]">Tagesziel</p>
-                <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">Lektionen pro Tag</p>
+                <p className="text-[13.5px] font-medium text-[#fafafa]">{t.setDailyGoal}</p>
+                <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">{t.setDailyGoalSub}</p>
               </div>
               <div className="flex items-center gap-2">
                 <span className="rounded-lg border border-[#27272a] bg-[#18181b] px-2.5 py-1 text-[12px] font-semibold text-[#fafafa]">
-                  {profile.daily_lessons_goal} / Tag
+                  {profile.daily_lessons_goal} {t.profPerDay}
                 </span>
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
@@ -448,8 +448,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           {/* Soundeffekte */}
           <div className="px-4 py-3.5 flex items-center justify-between">
             <div>
-              <p className="text-[13.5px] font-medium text-[#fafafa]">Soundeffekte</p>
-              <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">Töne bei Aufgaben &amp; Antworten</p>
+              <p className="text-[13.5px] font-medium text-[#fafafa]">{t.setSound}</p>
+              <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">{t.setSoundSub}</p>
             </div>
             <button
               type="button"
@@ -476,8 +476,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           {/* Haptik */}
           <div className="px-4 py-3.5 flex items-center justify-between">
             <div>
-              <p className="text-[13.5px] font-medium text-[#fafafa]">Haptisches Feedback</p>
-              <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">Dezente Vibrationen</p>
+              <p className="text-[13.5px] font-medium text-[#fafafa]">{t.setHaptic}</p>
+              <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">{t.setHapticSub}</p>
             </div>
             <button
               type="button"
@@ -666,13 +666,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   }}
                   className="flex-1 rounded-xl border border-[#27272a] bg-[#18181b] py-1.5 text-xs font-medium text-[#fafafa] cursor-pointer"
                 >
-                  Abbrechen
+                  {t.setCancel}
                 </button>
                 <button
                   type="submit"
                   className="keep-dark-btn flex-1 rounded-xl bg-[#fafafa] py-1.5 text-xs font-semibold text-[#18181b] cursor-pointer"
                 >
-                  Speichern
+                  {t.setSave}
                 </button>
               </div>
             </form>
@@ -687,7 +687,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-[#18181b] transition-colors cursor-pointer"
             >
               <div className="text-left">
-                <p className="text-[13.5px] font-medium text-[#fafafa]">Name</p>
+                <p className="text-[13.5px] font-medium text-[#fafafa]">{t.setName}</p>
                 <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">{profile.full_name}</p>
               </div>
               <svg
@@ -741,13 +741,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   )}
                 </div>
                 <div className="min-w-0">
-                  <p className="text-[13.5px] font-medium text-[#fafafa]">Profilbild</p>
+                  <p className="text-[13.5px] font-medium text-[#fafafa]">{t.setAvatar}</p>
                   <p className="text-[11.5px] text-[#a1a1aa] truncate">
                     {uploadingAvatar
-                      ? 'Wird hochgeladen...'
+                      ? t.setAvatarUploading
                       : profile.avatar_url
-                      ? 'Eigenes Bild aktiv'
-                      : 'Initialen werden angezeigt'}
+                      ? t.setAvatarActive
+                      : t.setAvatarInitials}
                   </p>
                 </div>
               </div>
@@ -766,7 +766,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     }}
                     className="rounded-lg border border-[#27272a] bg-[#09090b] hover:border-[#dc2626]/50 hover:text-[#dc2626] px-2.5 py-1.5 text-[11.5px] font-medium text-[#a1a1aa] transition-colors cursor-pointer"
                   >
-                    Entfernen
+                    {t.setRemove}
                   </button>
                 )}
                 <button
@@ -775,7 +775,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   onClick={() => avatarInputRef.current?.click()}
                   className="rounded-lg border border-[#27272a] bg-[#18181b] hover:bg-[#27272a] px-2.5 py-1.5 text-[11.5px] font-semibold text-[#fafafa] transition-colors cursor-pointer"
                 >
-                  {uploadingAvatar ? '...' : 'Ändern'}
+                  {uploadingAvatar ? '...' : t.setChange}
                 </button>
               </div>
             </div>
@@ -787,8 +787,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-[#18181b] transition-colors cursor-pointer"
           >
             <div className="text-left">
-              <p className="text-[13.5px] font-medium text-[#fafafa]">Datenschutz &amp; Export</p>
-              <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">Lernfortschritt als JSON laden</p>
+              <p className="text-[13.5px] font-medium text-[#fafafa]">{t.setExport}</p>
+              <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">{t.setExportSub}</p>
             </div>
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -812,9 +812,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-[#18181b] transition-colors cursor-pointer"
             >
               <div className="text-left">
-                <p className="text-[13.5px] font-semibold text-[#fafafa]">Admin Panel öffnen</p>
+                <p className="text-[13.5px] font-semibold text-[#fafafa]">{t.setAdminOpen}</p>
                 <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">
-                  Videos &amp; Lektionen verwalten
+                  {t.setAdminOpenSub}
                 </p>
               </div>
               <svg
@@ -841,7 +841,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         onClick={onLogout}
         className="w-full rounded-2xl border border-[#27272a] bg-[#141416] hover:border-[#dc2626]/60 hover:bg-[#dc2626]/10 py-3.5 text-[13px] font-semibold text-[#dc2626] transition-colors cursor-pointer"
       >
-        Abmelden
+        {t.setLogout}
       </button>
 
       <p className="text-center font-mono text-[10.5px] text-[#71717a] pb-2">

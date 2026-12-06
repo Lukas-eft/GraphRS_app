@@ -218,7 +218,7 @@ export const LessonModal: React.FC<LessonModalProps> = ({
               </p>
             </div>
             <div className="rounded-2xl border border-[#27272a] bg-[#141416] p-3">
-              <p className="text-[10px] uppercase tracking-[0.12em] text-[#a1a1aa]">Treffer</p>
+              <p className="text-[10px] uppercase tracking-[0.12em] text-[#a1a1aa]">{t.lesHits}</p>
               <p className="font-mono text-[20px] font-bold text-[#fafafa] mt-0.5">
                 {firstTryCorrectCount}/{baseQuestions.length}
               </p>
@@ -410,12 +410,12 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                 className="keep-dark-btn w-full rounded-xl bg-[#fafafa] hover:bg-[#e4e4e7] text-[#18181b] py-2.5 text-[13px] font-semibold transition-colors cursor-pointer"
               >
                 {saving
-                  ? 'Fortschritt wird gespeichert...'
+                  ? t.lesSaving
                   : stepIdx + 1 < queue.length
                   ? !isCorrect
-                    ? 'Verstanden · Weiter →'
-                    : 'Nächste Aufgabe →'
-                  : 'Lektion abschließen'}
+                    ? t.lesUnderstoodNext
+                    : t.lesNextTask
+                  : t.lesFinishBtn}
               </button>
             )}
 
@@ -424,7 +424,7 @@ export const LessonModal: React.FC<LessonModalProps> = ({
               onClick={() => onOpenRelatedTutorial(lesson.related_tutorial_id)}
               className="w-full rounded-xl border border-[#27272a] bg-[#141416] hover:bg-[#18181b] text-[#fafafa] py-2.5 text-xs font-semibold transition-colors cursor-pointer"
             >
-              Hilfe? Video-Tutorial ansehen →
+              {t.lesHelpVideo}
             </button>
           </div>
         </div>

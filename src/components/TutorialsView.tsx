@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { useI18n } from '../lib/i18n';
+import { CATEGORY_LABELS, useI18n } from '../lib/i18n';
 import type {
   Lesson,
   Tutorial,
@@ -190,7 +190,7 @@ export const TutorialsView: React.FC<TutorialsViewProps> = ({
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState('Alle');
-  const { t: tr } = useI18n();
+  const { lang, t: tr } = useI18n();
 
   const heroItem = useMemo<{
     tutorial: Tutorial;
@@ -339,7 +339,7 @@ export const TutorialsView: React.FC<TutorialsViewProps> = ({
                   : 'shrink-0 rounded-full border border-[#27272a] bg-[#141416] hover:bg-[#18181b] text-[#a1a1aa] hover:text-[#fafafa] px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer'
               }
             >
-              {cat}
+              {CATEGORY_LABELS[lang][cat] || cat}
             </button>
           );
         })}
@@ -522,7 +522,7 @@ export const TutorialsView: React.FC<TutorialsViewProps> = ({
                         >
                           <polyline points="20 6 9 17 4 12" />
                         </svg>
-                        Gesehen
+                        {tr.tutWatched}
                       </span>
                     ) : status === 'in_progress' ? (
                       <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#fafafa]">
@@ -531,7 +531,7 @@ export const TutorialsView: React.FC<TutorialsViewProps> = ({
                       </span>
                     ) : (
                       <span className="rounded border border-[#27272a] bg-[#18181b] px-1.5 py-0.5 text-[10px] font-medium text-[#a1a1aa]">
-                        Neu
+                        {tr.tutNew}
                       </span>
                     )}
                   </div>
@@ -551,11 +551,11 @@ export const TutorialsView: React.FC<TutorialsViewProps> = ({
         <div className="rounded-2xl border border-[#27272a] bg-[#141416] p-4 flex items-center justify-between gap-3">
           <div className="space-y-1">
             <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
-              Prüfungsvorbereitung
+              {tr.tutPlaylistEyebrow}
             </p>
-            <p className="text-[14px] font-semibold text-[#fafafa]">Kompakt-Playlist: Alle Themen</p>
+            <p className="text-[14px] font-semibold text-[#fafafa]">{tr.tutPlaylistTitle}</p>
             <p className="text-[12px] text-[#a1a1aa]">
-              Alle {tutorials.length} Videos am Stück · {totalPlaylistMinutes} Min.
+              {tr.tutPlaylistMetaPrefix} {tutorials.length} {tr.tutPlaylistMetaMid} {totalPlaylistMinutes} {tr.tutPlaylistMin}
             </p>
           </div>
           <button
@@ -563,7 +563,7 @@ export const TutorialsView: React.FC<TutorialsViewProps> = ({
             onClick={() => onOpenVideo(tutorials[0])}
             className="keep-dark-btn shrink-0 rounded-xl bg-[#fafafa] hover:bg-[#e4e4e7] text-[#18181b] px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer"
           >
-            Starten
+            {tr.tutPlaylistStart}
           </button>
         </div>
       )}

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useI18n } from '../lib/i18n';
 import type { Course } from '../types/database';
 
 interface TopAppBarProps {
@@ -20,6 +21,7 @@ export const TopAppBar: React.FC<TopAppBarProps> = ({
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
+  const { t } = useI18n();
 
   useEffect(() => {
     const onDocClick = (e: MouseEvent) => {
@@ -119,7 +121,7 @@ export const TopAppBar: React.FC<TopAppBarProps> = ({
               }}
               className="mt-0.5 w-full text-left px-2.5 py-1.5 rounded-lg text-[11.5px] font-medium text-[#a1a1aa] hover:text-[#fafafa] hover:bg-[#18181b] flex items-center justify-between transition-colors cursor-pointer"
             >
-              <span>Kurs hinzufügen</span>
+              <span>{t.topAddCourse}</span>
               <svg
                 xmlns="http://www.w3.org/2000/svg"
                 width="13"
@@ -145,7 +147,7 @@ export const TopAppBar: React.FC<TopAppBarProps> = ({
         type="button"
         onClick={onStreakClick}
         className="ml-auto flex items-center gap-1.5 rounded-full px-2.5 py-1 hover:bg-[#18181b] transition-colors cursor-pointer"
-        title={`${streakDays} ${streakDays === 1 ? 'Tag' : 'Tage'} Lernserie`}
+        title={`${streakDays} ${streakDays === 1 ? t.ligaDay : t.ligaDays} ${t.topStreakSuffix}`}
       >
         <svg
           xmlns="http://www.w3.org/2000/svg"

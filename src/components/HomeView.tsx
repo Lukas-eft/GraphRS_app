@@ -135,10 +135,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
       {/* Fixed Top Section (does NOT scroll) */}
       <div className="shrink-0 px-5 pt-1 pb-3 bg-[#09090b] relative z-10">
         <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
-          Jeden Tag ein bisschen weiter
+          {t.homeEyebrow}
         </p>
         <h1 className="text-[28px] font-bold tracking-tight text-[#fafafa] leading-tight mt-1">
-          {allDone ? 'Kurs abgeschlossen!' : t.homeReady}
+          {allDone ? t.homeCourseDone : t.homeReady}
         </h1>
       </div>
 
@@ -386,7 +386,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                               pos.x < 175 ? 'right-4 text-right' : 'left-4 text-left'
                             } text-[12px] font-medium text-[#a1a1aa]`}
                           >
-                            Gut gemacht!
+                            {t.homeWellDone}
                           </span>
                         )}
                       </React.Fragment>
@@ -400,7 +400,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                         onClick={() => {
                           if (isLocked) {
                             onShowToast(
-                              `Schließe zuerst „${activeLesson?.title || 'die aktive Lektion'}“ ab.`
+                              `${t.homeLockedPrefix}${activeLesson?.title || t.homeLockedFallback}${t.homeLockedSuffix}`
                             );
                           }
                         }}
@@ -448,7 +448,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                           style={{ top: `${pos.y + 38}px` }}
                           className="pointer-events-none absolute left-1/2 -translate-x-1/2 whitespace-nowrap text-[11px] font-medium text-[#71717a]"
                         >
-                          Abschnitts-Bonus
+                          {t.homeSectionBonus}
                         </span>
                       )}
                     </React.Fragment>
@@ -463,19 +463,19 @@ export const HomeView: React.FC<HomeViewProps> = ({
                       dailyOnRight ? 'right-0 text-right' : 'left-0 text-left'
                     } w-[134px] space-y-1.5 pointer-events-none`}
                   >
-                    <p className="text-[12px] font-semibold text-[#e4e4e7]">Dein Tagesziel</p>
+                    <p className="text-[12px] font-semibold text-[#e4e4e7]">{t.homeDailyGoal}</p>
                     <p className="text-[11px] text-[#a1a1aa] leading-relaxed">
                       {remainingToday === 0 ? (
                         <>
-                          Geschafft!
+                          {t.homeGoalDoneTitle}
                           <br />
-                          Tagesziel erreicht.
+                          {t.homeGoalDoneSub}
                         </>
                       ) : (
                         <>
-                          Noch {remainingToday} {remainingToday === 1 ? 'Lektion' : 'Lektionen'}.
+                          {t.homeGoalLeftPrefix} {remainingToday} {remainingToday === 1 ? t.homeGoalLesson : t.homeGoalLessons}.
                           <br />
-                          Du bist fast da.
+                          {t.homeGoalAlmostThere}
                         </>
                       )}
                     </p>

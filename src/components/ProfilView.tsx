@@ -1,4 +1,11 @@
 import React, { useMemo, useRef, useState } from 'react';
+import {
+  DAY_NAMES_FULL,
+  DAY_NAMES_SHORT,
+  MONTH_NAMES_SHORT,
+  useI18n,
+  type AppLanguage,
+} from '../lib/i18n';
 import type { DailyActivity, Profile } from '../types/database';
 
 interface ProfilViewProps {
@@ -10,32 +17,21 @@ interface ProfilViewProps {
   onUploadAvatar?: (file: File) => Promise<void>;
 }
 
-const DAY_NAMES_SHORT = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
-const DAY_NAMES_FULL = [
-  'Sonntag',
-  'Montag',
-  'Dienstag',
-  'Mittwoch',
-  'Donnerstag',
-  'Freitag',
-  'Samstag',
-];
-
-function formatJoinedDate(iso: string): string {
+function formatJoinedDate(iso: string, lang: AppLanguage, sinceLabel: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) {
-    return 'Seit 2026';
+    return `${sinceLabel} 2026`;
   }
-  const months = ['Jan.', 'Feb.', 'Mär.', 'Apr.', 'Mai', 'Jun.', 'Jul.', 'Aug.', 'Sep.', 'Okt.', 'Nov.', 'Dez.'];
-  return `Seit ${months[d.getMonth()]} ${d.getFullYear()}`;
+  const months = MONTH_NAMES_SHORT[lang];
+  return `${sinceLabel} ${months[d.getMonth()]} ${d.getFullYear()}`;
 }
 
-function formatLearningHours(totalMinutes: number): string {
+function formatLearningHours(totalMinutes: number, minShort: string, hrShort: string): string {
   if (totalMinutes < 60) {
-    return `${totalMinutes} Min.`;
+    return `${totalMinutes} ${minShort}`;
   }
   const hrs = (totalMinutes / 60).toFixed(1).replace('.', ',');
-  return `${hrs} Std.`;
+  return `${hrs} ${hrShort}`;
 }
 
 function MiniSparkline({ mins, idx }: { mins: number; idx: number }) {
@@ -87,6 +83,7 @@ export const ProfilView: React.FC<ProfilViewProps> = ({
 }) => {
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
+  const { lang, t } = useI18n();
 
   const handleAvatarFile = async (file: File | undefined) => {
     if (!file || !onUploadAvatar) return;
@@ -116,8 +113,8 @@ export const ProfilView: React.FC<ProfilViewProps> = ({
       const xp = act?.xp_earned ?? 0;
       days.push({
         iso,
-        day: DAY_NAMES_SHORT[d.getDay()],
-        full: DAY_NAMES_FULL[d.getDay()],
+        day: DAY_NAMES_SHORT[lang][d.getDay()],
+        full: DAY_NAMES_FULL[lang][d.getDay()],
         mins,
         lessons,
         xp,
@@ -129,7 +126,7 @@ export const ProfilView: React.FC<ProfilViewProps> = ({
       ...d,
       pct: d.mins === 0 ? 18 : Math.max(28, Math.round((d.mins / maxMins) * 95)),
     }));
-  }, [dailyActivity]);
+  }, [dailyActivity, lang]);
 
   const activeDaysCount = weekBars.filter((d) => d.mins > 0).length;
   const rollingWeekMinutes = useMemo(() => {
@@ -143,17 +140,17 @@ export const ProfilView: React.FC<ProfilViewProps> = ({
       <div className="pt-1 flex items-end justify-between gap-3">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
-            Dein Lernprofil
+            {t.profEyebrow}
           </p>
           <h1 className="text-[28px] font-bold tracking-tight text-[#fafafa] leading-tight mt-1">
-            Profil
+            {t.profTitle}
           </h1>
         </div>
         <button
           type="button"
           onClick={() => onOpenSettings(false)}
           className="w-10 h-10 rounded-xl border border-[#27272a] bg-[#141416] hover:bg-[#18181b] flex items-center justify-center text-[#a1a1aa] hover:text-[#fafafa] transition-colors cursor-pointer"
-          title="Einstellungen"
+          title={t.setTitle}
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -250,14 +247,14 @@ export const ProfilView: React.FC<ProfilViewProps> = ({
           <p className="text-[12px] text-[#a1a1aa] mt-0.5 truncate">
             @{profile.username} · {profile.school_type} ({profile.branch}) · {profile.grade_level}
           </p>
-          <p className="text-[11px] text-[#71717a] mt-0.5">{formatJoinedDate(profile.created_at)}</p>
+          <p className="text-[11px] text-[#71717a] mt-0.5">{formatJoinedDate(profile.created_at, lang, t.profSince)}</p>
         </div>
       </div>
 
       {/* Stats Section Header */}
       <div className="pt-0.5">
         <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
-          Übersicht
+          {t.profOverview}
         </span>
       </div>
 
@@ -266,7 +263,7 @@ export const ProfilView: React.FC<ProfilViewProps> = ({
         <div className="rounded-2xl border border-[#27272a] bg-[#141416] p-3.5 space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
-              Lernserie
+              {t.profStreak}
             </span>
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -285,10 +282,10 @@ export const ProfilView: React.FC<ProfilViewProps> = ({
           </div>
           <div>
             <p className="text-[20px] font-bold tracking-tight text-[#fafafa]">
-              {profile.streak_days} {profile.streak_days === 1 ? 'Tag' : 'Tage'}
+              {profile.streak_days} {profile.streak_days === 1 ? t.ligaDay : t.ligaDays}
             </p>
             <p className="text-[11px] text-[#71717a] mt-0.5">
-              Rekord: {profile.best_streak_days} {profile.best_streak_days === 1 ? 'Tag' : 'Tage'}
+              {t.profRecord}: {profile.best_streak_days} {profile.best_streak_days === 1 ? t.ligaDay : t.ligaDays}
             </p>
           </div>
         </div>
@@ -296,7 +293,7 @@ export const ProfilView: React.FC<ProfilViewProps> = ({
         <div className="rounded-2xl border border-[#27272a] bg-[#141416] p-3.5 space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
-              Lernzeit
+              {t.profStudyTime}
             </span>
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -316,9 +313,9 @@ export const ProfilView: React.FC<ProfilViewProps> = ({
           </div>
           <div>
             <p className="text-[20px] font-bold tracking-tight text-[#fafafa]">
-              {formatLearningHours(rollingWeekMinutes)}
+              {formatLearningHours(rollingWeekMinutes, t.profMinShort, t.profHrShort)}
             </p>
-            <p className="text-[11px] text-[#71717a] mt-0.5">Diese Woche</p>
+            <p className="text-[11px] text-[#71717a] mt-0.5">{t.profThisWeek}</p>
           </div>
         </div>
       </div>
@@ -327,10 +324,10 @@ export const ProfilView: React.FC<ProfilViewProps> = ({
       <div className="rounded-[22px] border border-[#27272a] bg-[#141416] p-4 space-y-2">
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
-            Wochenaktivität
+            {t.profWeeklyActivity}
           </p>
           <p className="text-[15px] font-bold text-[#fafafa] mt-0.5">
-            {activeDaysCount} von 7 Tagen aktiv
+            {activeDaysCount} {t.profActiveDaysOf7}
           </p>
         </div>
 
@@ -363,13 +360,13 @@ export const ProfilView: React.FC<ProfilViewProps> = ({
                       {d.full}
                     </p>
                     <span className="font-sans text-[10.5px] font-semibold text-[#e4e4e7]">
-                      {d.mins} Min.
+                      {d.mins} {t.profMinShort}
                     </span>
                   </div>
                   <p className="font-sans text-[10px] text-[#a1a1aa] mt-0.5">
                     {d.mins === 0
-                      ? 'Ruhetag'
-                      : `${d.lessons} ${d.lessons === 1 ? 'Lektion' : 'Lektionen'} · ${d.xp} XP`}
+                      ? t.profRestDay
+                      : `${d.lessons} ${d.lessons === 1 ? t.homeGoalLesson : t.homeGoalLessons} · ${d.xp} XP`}
                   </p>
                   <MiniSparkline mins={d.mins} idx={idx} />
                 </div>
@@ -396,7 +393,7 @@ export const ProfilView: React.FC<ProfilViewProps> = ({
       {/* Lernziel & Einstellungen */}
       <div className="pt-0.5">
         <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
-          Lernziel &amp; Einstellungen
+          {t.profGoalSettings}
         </span>
       </div>
 
@@ -407,12 +404,12 @@ export const ProfilView: React.FC<ProfilViewProps> = ({
           className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-[#18181b] transition-colors cursor-pointer"
         >
           <div className="text-left">
-            <p className="text-[13.5px] font-medium text-[#fafafa]">Tagesziel</p>
-            <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">Tägliche Lektionen festlegen</p>
+            <p className="text-[13.5px] font-medium text-[#fafafa]">{t.setDailyGoal}</p>
+            <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">{t.profDailyGoalSub}</p>
           </div>
           <div className="flex items-center gap-2">
             <span className="text-[12px] font-semibold text-[#e4e4e7]">
-              {profile.daily_lessons_goal} / Tag
+              {profile.daily_lessons_goal} {t.profPerDay}
             </span>
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -432,8 +429,8 @@ export const ProfilView: React.FC<ProfilViewProps> = ({
 
         <div className="px-4 py-3.5 flex items-center justify-between">
           <div>
-            <p className="text-[13.5px] font-medium text-[#fafafa]">Lern-Erinnerung</p>
-            <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">Täglich um 18:00 Uhr</p>
+            <p className="text-[13.5px] font-medium text-[#fafafa]">{t.profReminder}</p>
+            <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">{t.profReminderSub}</p>
           </div>
           <button
             type="button"
@@ -458,8 +455,8 @@ export const ProfilView: React.FC<ProfilViewProps> = ({
           className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-[#18181b] transition-colors cursor-pointer"
         >
           <div className="text-left">
-            <p className="text-[13.5px] font-medium text-[#fafafa]">Konto &amp; Datenschutz</p>
-            <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">E-Mail, Passwort &amp; Daten</p>
+            <p className="text-[13.5px] font-medium text-[#fafafa]">{t.profAccountPrivacy}</p>
+            <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">{t.profAccountPrivacySub}</p>
           </div>
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -483,9 +480,9 @@ export const ProfilView: React.FC<ProfilViewProps> = ({
             className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-[#18181b] transition-colors cursor-pointer"
           >
             <div className="text-left">
-              <p className="text-[13.5px] font-semibold text-[#fafafa]">Admin Panel</p>
+              <p className="text-[13.5px] font-semibold text-[#fafafa]">{t.profAdminPanel}</p>
               <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">
-                Videos hochladen &amp; Lektionen erstellen
+                {t.profAdminPanelSub}
               </p>
             </div>
             <svg

@@ -10,7 +10,7 @@ interface LigaViewProps {
 
 const LEAGUE_ROMANS = ['I', 'II', 'III', 'IV', 'V'] as const;
 
-function getWeekCountdownLabel(): string {
+function getWeekCountdownLabel(daySingle: string, dayPlural: string, hrsShort: string): string {
   const now = new Date();
   const day = now.getDay(); // 0 = Sun, 1 = Mon ... 5 = Fri, 6 = Sat
   const daysUntilFriday = (5 - day + 7) % 7;
@@ -21,7 +21,7 @@ function getWeekCountdownLabel(): string {
   const totalHours = Math.floor(diffMs / (1000 * 60 * 60));
   const days = Math.floor(totalHours / 24);
   const hours = totalHours % 24;
-  return `${days} ${days === 1 ? 'Tag' : 'Tage'} ${hours} Std.`;
+  return `${days} ${days === 1 ? daySingle : dayPlural} ${hours} ${hrsShort}`;
 }
 
 export const LigaView: React.FC<LigaViewProps> = ({
@@ -42,7 +42,10 @@ export const LigaView: React.FC<LigaViewProps> = ({
     .filter((e) => Math.max(1, Math.min(5, e.league_tier ?? 1)) === activeTier)
     .sort((a, b) => b.weekly_xp - a.weekly_xp);
 
-  const countdownLabel = useMemo(() => getWeekCountdownLabel(), []);
+  const countdownLabel = useMemo(
+    () => getWeekCountdownLabel(t.ligaDay, t.ligaDays, t.ligaHoursShort),
+    [t.ligaDay, t.ligaDays, t.ligaHoursShort]
+  );
 
   const top1 = realUsers[0];
   const top2 = realUsers[1];
@@ -236,7 +239,7 @@ export const LigaView: React.FC<LigaViewProps> = ({
                 )}
               </div>
               <p className="text-[12px] font-semibold text-[#fafafa] mt-2 truncate max-w-full">
-                {isMe(top2) ? 'Du' : top2.display_name}
+                {isMe(top2) ? t.ligaYou : top2.display_name}
               </p>
               <p className="font-mono text-[10.5px] text-[#a1a1aa] mb-2">{top2.weekly_xp} XP</p>
             </>
@@ -245,7 +248,7 @@ export const LigaView: React.FC<LigaViewProps> = ({
               <div className="w-11 h-11 rounded-full border border-dashed border-[#27272a] bg-[#141416] flex items-center justify-center text-xs font-mono text-[#52525b]">
                 –
               </div>
-              <p className="text-[11px] font-medium text-[#71717a] mt-2">Freier Platz</p>
+              <p className="text-[11px] font-medium text-[#71717a] mt-2">{t.ligaOpenSpot}</p>
               <p className="font-mono text-[10px] text-[#52525b] mb-2">0 XP</p>
             </>
           )}
@@ -285,7 +288,7 @@ export const LigaView: React.FC<LigaViewProps> = ({
                 )}
               </div>
               <p className="text-[13px] font-bold text-[#fafafa] mt-2 truncate max-w-full">
-                {isMe(top1) ? 'Du' : top1.display_name}
+                {isMe(top1) ? t.ligaYou : top1.display_name}
               </p>
               <span className="keep-dark-btn mt-0.5 mb-2 rounded-full bg-[#fafafa] text-[#18181b] px-2 py-0.5 font-mono text-[10px] font-bold">
                 {top1.weekly_xp} XP
@@ -296,7 +299,7 @@ export const LigaView: React.FC<LigaViewProps> = ({
               <div className="w-14 h-14 rounded-full border border-dashed border-[#3f3f46] bg-[#141416] flex items-center justify-center text-sm font-mono text-[#52525b]">
                 –
               </div>
-              <p className="text-[12px] font-medium text-[#71717a] mt-2">Noch offen</p>
+              <p className="text-[12px] font-medium text-[#71717a] mt-2">{t.ligaStillOpen}</p>
               <p className="font-mono text-[10px] text-[#52525b] mb-2">0 XP</p>
             </>
           )}
@@ -321,7 +324,7 @@ export const LigaView: React.FC<LigaViewProps> = ({
                 )}
               </div>
               <p className="text-[12px] font-semibold text-[#fafafa] mt-2 truncate max-w-full">
-                {isMe(top3) ? 'Du' : top3.display_name}
+                {isMe(top3) ? t.ligaYou : top3.display_name}
               </p>
               <p className="font-mono text-[10.5px] text-[#e4e4e7] mb-2">{top3.weekly_xp} XP</p>
             </>
@@ -330,7 +333,7 @@ export const LigaView: React.FC<LigaViewProps> = ({
               <div className="w-11 h-11 rounded-full border border-dashed border-[#27272a] bg-[#141416] flex items-center justify-center text-xs font-mono text-[#52525b]">
                 –
               </div>
-              <p className="text-[11px] font-medium text-[#71717a] mt-2">Freier Platz</p>
+              <p className="text-[11px] font-medium text-[#71717a] mt-2">{t.ligaOpenSpot}</p>
               <p className="font-mono text-[10px] text-[#52525b] mb-2">0 XP</p>
             </>
           )}
@@ -422,12 +425,12 @@ export const LigaView: React.FC<LigaViewProps> = ({
                       </p>
                       {me && (
                         <span className="keep-dark-btn rounded bg-[#fafafa] text-[#18181b] px-1.5 py-0.2 text-[9px] font-bold uppercase tracking-wider">
-                          Du
+                          {t.ligaYou}
                         </span>
                       )}
                     </div>
                     <p className="text-[11px] text-[#71717a] truncate">
-                      {entry.streak_days} {entry.streak_days === 1 ? 'Tag' : 'Tage'} Serie
+                      {entry.streak_days} {entry.streak_days === 1 ? t.ligaDay : t.ligaDays} {t.ligaStreak}
                       {entry.school_type ? ` · ${entry.school_type}` : ''}
                     </p>
                   </div>
