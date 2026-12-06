@@ -54,6 +54,7 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
 
   const draggingVolRef = useRef(false);
   const draggingSeekRef = useRef(false);
+  const swipeDownRef = useRef<{ x: number; y: number; time: number } | null>(null);
   const seekTrackRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
   const hideOverlayTimerRef = useRef<number | null>(null);
@@ -328,6 +329,28 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
       {/* Video Viewport (True 16:9 aspect-video + unclipped bottom-edge scrubber bubble) */}
       <div
         ref={viewportRef}
+        onTouchStart={(e) => {
+          if (e.touches.length !== 1 || draggingVolRef.current || draggingSeekRef.current) return;
+          const target = e.target as HTMLElement | null;
+          if (target?.closest('[role="slider"], button')) return;
+          swipeDownRef.current = {
+            x: e.touches[0].clientX,
+            y: e.touches[0].clientY,
+            time: Date.now(),
+          };
+        }}
+        onTouchEnd={(e) => {
+          const start = swipeDownRef.current;
+          swipeDownRef.current = null;
+          if (!start || e.changedTouches.length !== 1) return;
+          const dt = Date.now() - start.time;
+          if (dt > 550) return;
+          const dx = e.changedTouches[0].clientX - start.x;
+          const dy = e.changedTouches[0].clientY - start.y;
+          if (dy >= 72 && dy > Math.abs(dx) * 1.5) {
+            handleClose();
+          }
+        }}
         onMouseEnter={() => {
           setControlsVisible(true);
           scheduleAutoHide();

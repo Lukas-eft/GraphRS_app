@@ -589,6 +589,106 @@ export function App() {
     ? deviceMode === 'phone' && orientation === 'portrait'
     : typeof window !== 'undefined' && window.innerWidth < 768;
 
+  // Native mobile swipe gestures:
+  // 1) Horizontal swipe between main tabs (Lernen <-> Tutorials <-> Liga <-> Profil)
+  // 2) Left-edge swipe right to go back from Settings / Admin / VideoPlayerModal
+  const swipeStartRef = useRef<{
+    x: number;
+    y: number;
+    time: number;
+    blocked: boolean;
+  } | null>(null);
+
+  const handleShellTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (e.touches.length !== 1) {
+      swipeStartRef.current = null;
+      return;
+    }
+    const target = e.target as HTMLElement | null;
+    let blocked = false;
+    if (target) {
+      if (target.closest('input, textarea, select, [role="slider"], canvas')) {
+        blocked = true;
+      } else {
+        let el: HTMLElement | null = target;
+        while (el && el !== e.currentTarget) {
+          const style = window.getComputedStyle(el);
+          if (
+            (style.overflowX === 'auto' || style.overflowX === 'scroll') &&
+            el.scrollWidth > el.clientWidth + 4
+          ) {
+            blocked = true;
+            break;
+          }
+          el = el.parentElement;
+        }
+      }
+    }
+    const t = e.touches[0];
+    swipeStartRef.current = {
+      x: t.clientX,
+      y: t.clientY,
+      time: Date.now(),
+      blocked,
+    };
+  };
+
+  const handleShellTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
+    const start = swipeStartRef.current;
+    swipeStartRef.current = null;
+    if (!start || start.blocked || e.changedTouches.length !== 1) return;
+
+    const dt = Date.now() - start.time;
+    if (dt > 600) return;
+
+    const end = e.changedTouches[0];
+    const dx = end.clientX - start.x;
+    const dy = end.clientY - start.y;
+    const absX = Math.abs(dx);
+    const absY = Math.abs(dy);
+
+    if (absX < 56 || absX < absY * 1.45) return;
+
+    // Edge-swipe back from left edge when VideoPlayerModal is open
+    if (activeVideoModal) {
+      if (start.x <= 36 && dx > 0) {
+        playTapSound();
+        setActiveVideoModal(null);
+      }
+      return;
+    }
+
+    // Never hijack swipes while LessonModal, AddCourseModal, or AuthModal is open
+    if (activeLessonModal || addCourseOpen || authModalOpen) return;
+
+    // Edge-swipe back from Settings or Admin to Profil
+    if ((effectiveView === 'settings' || effectiveView === 'admin') && start.x <= 40 && dx > 0) {
+      playTapSound();
+      setView('profil');
+      return;
+    }
+
+    // Horizontal swipe between main tabs
+    const mainTabs: Array<'home' | 'tutorials' | 'liga' | 'profil'> = [
+      'home',
+      'tutorials',
+      'liga',
+      'profil',
+    ];
+    const currentIdx = mainTabs.indexOf(effectiveView as 'home' | 'tutorials' | 'liga' | 'profil');
+    if (currentIdx === -1) return;
+
+    const nextIdx = dx < 0 ? currentIdx + 1 : currentIdx - 1;
+    if (nextIdx >= 0 && nextIdx < mainTabs.length) {
+      const nextTab = mainTabs[nextIdx];
+      playTapSound();
+      if (nextTab === 'home') {
+        setHomeScrollTrigger((n) => n + 1);
+      }
+      setView(nextTab);
+    }
+  };
+
   return (
     <div
       className={`app-desktop-backdrop min-h-[100dvh] w-full flex flex-col items-center justify-center lg:py-4 lg:gap-3 ${
@@ -702,6 +802,8 @@ export function App() {
       </div>
 
       <div
+        onTouchStart={handleShellTouchStart}
+        onTouchEnd={handleShellTouchEnd}
         className={`app-shell flex flex-col select-none ${
           deviceMode === 'ipad' ? 'app-shell-ipad' : ''
         } ${orientation === 'landscape' ? 'app-shell-landscape' : ''} ${
