@@ -356,7 +356,7 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
         className={`${
           isFullscreen && !document.fullscreenElement
             ? 'fixed inset-0 z-[100] h-[100dvh]'
-            : 'relative shrink-0 w-full aspect-video max-h-[52dvh]'
+            : 'relative z-30 shrink-0 w-full aspect-video max-h-[52dvh]'
         } ${
           hasRealVideo ? 'bg-black' : 'bg-[#111113] math-grid'
         } border-b border-[#27272a] flex flex-col items-center justify-center p-6 pb-12 text-center select-none cursor-pointer`}
@@ -403,8 +403,8 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
         {/* Top-Left Close Chevron & Top-Right Settings Gear (exact YouTube Mobile layout) */}
         <div
           onClick={(e) => e.stopPropagation()}
-          className={`absolute top-2.5 left-3 right-3 z-30 flex items-center justify-between transition-all duration-300 ${
-            controlsVisible || !isPlaying
+          className={`absolute top-2.5 left-3 right-3 z-50 flex items-center justify-between transition-all duration-300 ${
+            controlsVisible || !isPlaying || resMenuOpen
               ? 'opacity-100 translate-y-0'
               : 'opacity-0 -translate-y-1 pointer-events-none'
           }`}
@@ -460,8 +460,8 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
             </button>
 
             {resMenuOpen && (
-              <div className="animate-accordion-open absolute right-0 mt-1.5 w-36 rounded-xl border border-[#27272a] bg-[#09090b]/95 backdrop-blur-md p-1 shadow-2xl text-left z-40">
-                <div className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#71717a]">
+              <div className="animate-accordion-open absolute right-0 mt-1 w-36 rounded-xl border border-[#27272a] bg-[#09090b]/95 backdrop-blur-md p-1 shadow-2xl text-left z-50">
+                <div className="px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#71717a]">
                   Qualität
                 </div>
                 {RESOLUTIONS.map((res) => {
@@ -476,7 +476,7 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
                         setResMenuOpen(false);
                         onShowToast(`Qualität: ${res}`);
                       }}
-                      className={`w-full px-2.5 py-1.5 rounded-lg text-[11.5px] font-medium flex items-center justify-between cursor-pointer mt-0.5 first:mt-0 ${
+                      className={`w-full px-2.5 py-1 rounded-lg text-[11.5px] font-medium flex items-center justify-between cursor-pointer mt-0.5 first:mt-0 ${
                         isSel
                           ? 'text-[#fafafa] bg-[#27272a]/70'
                           : 'text-[#a1a1aa] hover:text-[#fafafa] hover:bg-[#18181b]'
@@ -606,7 +606,7 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
         {/* Bottom Overlay: Timestamp Pill (left) + Volume Slider & Diagonal Fullscreen Circle (right) */}
         <div
           onClick={(e) => e.stopPropagation()}
-          className={`absolute bottom-3 left-3 right-3 z-30 flex items-center justify-between gap-2 transition-all duration-300 ${
+          className={`absolute bottom-3 left-3 right-3 z-20 flex items-center justify-between gap-2 transition-all duration-300 ${
             controlsVisible || !isPlaying
               ? 'opacity-100 translate-y-0'
               : 'opacity-0 translate-y-1 pointer-events-none'
@@ -785,7 +785,7 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
           onPointerCancel={() => {
             draggingSeekRef.current = false;
           }}
-          className="group/seek absolute -bottom-[1.5px] left-0 right-0 z-30 pt-3 pb-1 cursor-pointer touch-none"
+          className="group/seek absolute -bottom-[1.5px] left-0 right-0 z-20 pt-3 pb-1 cursor-pointer touch-none"
         >
           <div className="relative h-[3px] group-hover/seek:h-[5px] w-full bg-white/25 transition-[height] duration-150">
             <div
