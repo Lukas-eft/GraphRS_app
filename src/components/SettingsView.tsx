@@ -7,6 +7,7 @@ interface SettingsViewProps {
   profile: Profile;
   initialGoalExpanded: boolean;
   onBack: () => void;
+  onOpenAdmin?: () => void;
   onUpdateProfile: (patch: Partial<Profile>, toastMsg?: string) => Promise<void>;
   onUpdateCurriculum: (
     schoolType: string,
@@ -23,6 +24,7 @@ const GOAL_ITEMS = [
   { id: '3', lessons: 3, value: '3 / Tag', label: '3 Lektionen / Tag' },
   { id: '4', lessons: 4, value: '4 / Tag', label: '4 Lektionen / Tag' },
   { id: '5', lessons: 5, value: '5 / Tag', label: '5 Lektionen / Tag' },
+  { id: '6', lessons: 6, value: '6 / Tag', label: '6 Lektionen / Tag' },
   { id: '8', lessons: 8, value: '8 / Tag', label: '8 Lektionen / Tag' },
   { id: '10', lessons: 10, value: '10 / Tag', label: '10 Lektionen / Tag' },
 ];
@@ -49,22 +51,36 @@ const InlineWheelPicker: React.FC<InlineWheelPickerProps> = ({
 }) => {
   const wheelRef = useRef<HTMLDivElement>(null);
   const scrollTimerRef = useRef<number | null>(null);
+  const isProgrammaticRef = useRef(false);
+  const programTimerRef = useRef<number | null>(null);
   const selectedIdx = Math.max(
     0,
     options.findIndex((o) => o.id === selectedId)
   );
 
   useEffect(() => {
-    if (wheelRef.current) {
+    if (wheelRef.current && !isProgrammaticRef.current) {
+      isProgrammaticRef.current = true;
       wheelRef.current.scrollTop = selectedIdx * WHEEL_ITEM_H;
+      if (programTimerRef.current) window.clearTimeout(programTimerRef.current);
+      programTimerRef.current = window.setTimeout(() => {
+        isProgrammaticRef.current = false;
+      }, 120);
     }
   }, [selectedIdx, options.length]);
 
+  useEffect(() => {
+    return () => {
+      if (scrollTimerRef.current) window.clearTimeout(scrollTimerRef.current);
+      if (programTimerRef.current) window.clearTimeout(programTimerRef.current);
+    };
+  }, []);
+
   const handleScroll = () => {
-    if (disabled || !wheelRef.current) return;
+    if (disabled || isProgrammaticRef.current || !wheelRef.current) return;
     if (scrollTimerRef.current) window.clearTimeout(scrollTimerRef.current);
     scrollTimerRef.current = window.setTimeout(() => {
-      if (!wheelRef.current) return;
+      if (!wheelRef.current || isProgrammaticRef.current) return;
       const idx = Math.max(
         0,
         Math.min(options.length - 1, Math.round(wheelRef.current.scrollTop / WHEEL_ITEM_H))
@@ -99,8 +115,14 @@ const InlineWheelPicker: React.FC<InlineWheelPickerProps> = ({
               key={item.id}
               onClick={() => {
                 if (disabled) return;
+                isProgrammaticRef.current = true;
+                if (scrollTimerRef.current) window.clearTimeout(scrollTimerRef.current);
+                if (programTimerRef.current) window.clearTimeout(programTimerRef.current);
                 wheelRef.current?.scrollTo({ top: i * WHEEL_ITEM_H, behavior: 'smooth' });
                 if (item.id !== selectedId) onSelect(item.id);
+                programTimerRef.current = window.setTimeout(() => {
+                  isProgrammaticRef.current = false;
+                }, 350);
               }}
               className={`h-[36px] snap-center flex items-center justify-center px-4 truncate transition-all cursor-pointer ${cls}`}
             >
@@ -117,6 +139,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   profile,
   initialGoalExpanded,
   onBack,
+  onOpenAdmin,
   onUpdateProfile,
   onUpdateCurriculum,
   onExportData,
@@ -125,9 +148,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [openCurriculumPicker, setOpenCurriculumPicker] = useState<
     null | 'school' | 'branch' | 'grade'
   >(null);
-  const [goalWheelOpen, setGoalWheelOpen] = useState<boolean>(initialGoalExpanded ? true : true);
+  const [goalWheelOpen, setGoalWheelOpen] = useState<boolean>(initialGoalExpanded);
   const [editingName, setEditingName] = useState(false);
   const [nameInput, setNameInput] = useState(profile.full_name);
+  const [nameError, setNameError] = useState<string | null>(null);
   const [savingCurriculum, setSavingCurriculum] = useState(false);
 
   const isDark = profile.theme === 'dark';
@@ -153,7 +177,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const handleSaveName = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleaned = nameInput.trim();
-    if (cleaned.length < 2) return;
+    if (cleaned.length < 2) {
+      setNameError('Bitte gib mindestens 2 Zeichen ein.');
+      return;
+    }
+    setNameError(null);
     await onUpdateProfile(
       {
         full_name: cleaned,
@@ -565,14 +593,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <input
                 type="text"
                 value={nameInput}
-                onChange={(e) => setNameInput(e.target.value)}
+                onChange={(e) => {
+                  setNameInput(e.target.value);
+                  if (nameError) setNameError(null);
+                }}
                 className="w-full rounded-xl border border-[#27272a] bg-[#0e0e10] px-3 py-2 text-[13px] text-[#fafafa] focus:outline-none focus:border-[#52525b]"
               />
+              {nameError && <p className="text-[11px] text-[#dc2626]">{nameError}</p>}
               <div className="flex gap-2">
                 <button
                   type="button"
                   onClick={() => {
                     setNameInput(profile.full_name);
+                    setNameError(null);
                     setEditingName(false);
                   }}
                   className="flex-1 rounded-xl border border-[#27272a] bg-[#18181b] py-1.5 text-xs font-medium text-[#fafafa] cursor-pointer"
@@ -592,6 +625,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               type="button"
               onClick={() => {
                 setNameInput(profile.full_name);
+                setNameError(null);
                 setEditingName(true);
               }}
               className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-[#18181b] transition-colors cursor-pointer"
@@ -639,6 +673,34 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <path d="m9 18 6-6-6-6" />
             </svg>
           </button>
+
+          {profile.is_admin && onOpenAdmin && (
+            <button
+              type="button"
+              onClick={onOpenAdmin}
+              className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-[#18181b] transition-colors cursor-pointer"
+            >
+              <div className="text-left">
+                <p className="text-[13.5px] font-semibold text-[#fafafa]">Admin Panel öffnen</p>
+                <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">
+                  Videos &amp; Lektionen verwalten
+                </p>
+              </div>
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="#71717a"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="m9 18 6-6-6-6" />
+              </svg>
+            </button>
+          )}
         </div>
       </div>
 

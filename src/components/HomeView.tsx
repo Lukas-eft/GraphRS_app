@@ -20,18 +20,18 @@ interface MapSection {
 // Collision-free S-curve positions inside 350px canvas:
 // Left-center (118) leaves 186px on right; right-center (232) leaves 186px on left;
 // final bonus node sits cleanly centered (175) with label underneath.
-const STEP_Y = 112;
+const STEP_Y = 124;
 
 function getNodePosition(
   localIdx: number,
   totalInSection: number,
   isBonus: boolean
 ): { x: number; y: number } {
-  const y = 46 + localIdx * STEP_Y;
+  const y = 50 + localIdx * STEP_Y;
   if (isBonus && localIdx === totalInSection - 1) {
     return { x: 175, y };
   }
-  const x = localIdx % 2 === 0 ? 118 : 232;
+  const x = localIdx % 2 === 0 ? 112 : 238;
   return { x, y };
 }
 
@@ -114,7 +114,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
           ).length;
           const secDone = totalSec > 0 && secCompletedCount === totalSec;
           const secHasActive = section.lessons.some((l) => l.id === activeLesson?.id);
-          const secHeight = Math.max(240, totalSec * STEP_Y + 52);
+          const secHeight = Math.max(248, totalSec * STEP_Y + 62);
 
           // Place "Dein Tagesziel" strictly on a non-bonus, non-active neighbor node
           const activeLocalIdx = section.lessons.findIndex((l) => l.id === activeLesson?.id);
@@ -171,6 +171,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               <div className="relative w-full" style={{ height: `${secHeight}px` }}>
                 <svg
                   viewBox={`0 0 350 ${secHeight}`}
+                  preserveAspectRatio="none"
                   fill="none"
                   className="absolute inset-0 w-full h-full pointer-events-none"
                 >
@@ -200,17 +201,19 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   const isActive = lesson.id === activeLesson?.id && !isCompleted;
                   const isLocked = !isCompleted && !isActive;
 
+                  const leftPct = `${(pos.x / 350) * 100}%`;
+
                   if (isActive) {
-                    // Guaranteed >=42px horizontal gap on left or right
                     const calloutOnRight = pos.x <= 175;
-                    const showSideCard = !(isBonus && idx === totalSec - 1);
+                    const isFinalBonus = isBonus && idx === totalSec - 1;
+                    const showSideCard = !isFinalBonus;
                     return (
                       <React.Fragment key={lesson.id}>
                         <button
                           type="button"
                           onClick={() => onStartLesson(lesson)}
-                          style={{ left: `${pos.x - 46}px`, top: `${pos.y - 46}px` }}
-                          className="absolute flex flex-col items-center group cursor-pointer z-10"
+                          style={{ left: leftPct, top: `${pos.y - 46}px` }}
+                          className="absolute -translate-x-1/2 flex flex-col items-center group cursor-pointer z-10"
                         >
                           <div className="relative w-[92px] h-[92px] flex items-center justify-center">
                             <svg
@@ -224,6 +227,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                                 fill="none"
                                 stroke="#27272a"
                                 strokeWidth="2"
+                                className="home-active-ring-track"
                               />
                               <circle
                                 cx="46"
@@ -231,15 +235,16 @@ export const HomeView: React.FC<HomeViewProps> = ({
                                 r="43"
                                 fill="none"
                                 stroke="#fafafa"
-                                strokeWidth="2"
+                                strokeWidth="2.5"
                                 strokeDasharray="270"
                                 strokeDashoffset={Math.round(
-                                  270 - (270 * Math.max(30, overallProgressPct)) / 100
+                                  270 - (270 * Math.max(8, overallProgressPct)) / 100
                                 )}
                                 strokeLinecap="round"
+                                className="home-active-ring-fill"
                               />
                             </svg>
-                            <div className="w-[62px] h-[58px] -mt-[5px] rounded-[24px] bg-[#fafafa] text-[#18181b] flex items-center justify-center tactile-star-shadow group-hover:scale-105 group-active:translate-y-0.5 transition-transform">
+                            <div className="home-star-btn w-[62px] h-[58px] -mt-[5px] rounded-[24px] bg-[#fafafa] text-[#18181b] flex items-center justify-center tactile-star-shadow group-hover:scale-105 group-active:translate-y-0.5 transition-transform">
                               <svg
                                 xmlns="http://www.w3.org/2000/svg"
                                 width="23"
@@ -257,6 +262,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
                           <span className="mt-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[#fafafa]">
                             Starten
                           </span>
+                          {isFinalBonus && (
+                            <span className="mt-0.5 max-w-[200px] truncate text-[11px] font-medium text-[#a1a1aa]">
+                              {lesson.title}
+                            </span>
+                          )}
                         </button>
 
                         {showSideCard && (
@@ -266,12 +276,12 @@ export const HomeView: React.FC<HomeViewProps> = ({
                             style={{ top: `${Math.max(4, pos.y - 44)}px` }}
                             className={`absolute ${
                               calloutOnRight ? 'right-0' : 'left-0'
-                            } w-[134px] text-left rounded-2xl border border-[#27272a] bg-[#141416] hover:border-[#3f3f46] p-3 transition-colors cursor-pointer z-10`}
+                            } w-[124px] sm:w-[132px] text-left rounded-2xl border border-[#27272a] bg-[#141416] hover:border-[#3f3f46] p-2.5 sm:p-3 transition-colors cursor-pointer z-10`}
                           >
                             <p className="text-[9px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
                               Weiter geht&apos;s
                             </p>
-                            <p className="text-[12.5px] font-bold text-[#fafafa] mt-1 leading-snug break-words">
+                            <p className="text-[12px] sm:text-[12.5px] font-bold text-[#fafafa] mt-1 leading-snug break-words">
                               {lesson.title}
                             </p>
                             <div className="flex items-center justify-between gap-1 mt-2 text-[10.5px] text-[#a1a1aa]">
@@ -284,10 +294,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
                                 height="12"
                                 viewBox="0 0 24 24"
                                 fill="none"
-                                stroke="#fafafa"
+                                stroke="currentColor"
                                 strokeWidth="2.2"
                                 strokeLinecap="round"
                                 strokeLinejoin="round"
+                                className="text-[#fafafa] shrink-0"
                               >
                                 <path d="M5 12h14" />
                                 <path d="m12 5 7 7-7 7" />
@@ -305,10 +316,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     return (
                       <React.Fragment key={lesson.id}>
                         <div
-                          style={{ left: `${pos.x - 32}px`, top: `${pos.y - 32}px` }}
+                          style={{ left: leftPct, top: `${pos.y - 32}px` }}
                           title={`${lesson.title} · Abgeschlossen`}
                           aria-label={`${lesson.title} abgeschlossen`}
-                          className="absolute w-16 h-16 rounded-full border border-[#3f3f46] bg-[#27272a] flex items-center justify-center text-[#fafafa] cursor-default"
+                          className="absolute -translate-x-1/2 w-16 h-16 rounded-full border border-[#3f3f46] bg-[#27272a] flex items-center justify-center text-[#fafafa] cursor-default"
                         >
                           <svg
                             xmlns="http://www.w3.org/2000/svg"
@@ -349,8 +360,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
                             );
                           }
                         }}
-                        style={{ left: `${pos.x - 32}px`, top: `${pos.y - 32}px` }}
-                        className="absolute w-16 h-16 rounded-full border border-[#27272a] bg-[#141416] hover:border-[#3f3f46] flex items-center justify-center text-[#71717a] transition-colors cursor-pointer"
+                        style={{ left: leftPct, top: `${pos.y - 32}px` }}
+                        className="absolute -translate-x-1/2 w-16 h-16 rounded-full border border-[#27272a] bg-[#141416] hover:border-[#3f3f46] flex items-center justify-center text-[#71717a] transition-colors cursor-pointer"
                         title={lesson.title}
                       >
                         {isBonus ? (
@@ -430,7 +441,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                       }`}
                     >
                       <div
-                        className="h-full rounded-full bg-[#a1a1aa] transition-all duration-500"
+                        className="progress-bar-fill h-full rounded-full bg-[#a1a1aa] transition-all duration-500"
                         style={{ width: `${Math.max(12, dailyPct)}%` }}
                       />
                     </div>

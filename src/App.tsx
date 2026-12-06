@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AddCourseModal } from './components/AddCourseModal';
+import { AdminPanelView } from './components/admin/AdminPanelView';
 import { AuthModal } from './components/AuthModal';
 import { BottomNav } from './components/BottomNav';
 import { HomeView } from './components/HomeView';
@@ -54,6 +55,7 @@ export function App() {
   const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
   const [addCourseOpen, setAddCourseOpen] = useState(false);
   const [activeLessonModal, setActiveLessonModal] = useState<Lesson | null>(null);
+  const [previewLessonModal, setPreviewLessonModal] = useState<Lesson | null>(null);
   const [activeVideoModal, setActiveVideoModal] = useState<Tutorial | null>(null);
   const [settingsFocusGoal, setSettingsFocusGoal] = useState(false);
 
@@ -122,6 +124,12 @@ export function App() {
     );
   }, [workspace?.profile.sound_effects, workspace?.profile.haptic_feedback]);
 
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    document.body.style.backgroundColor = isLight ? '#fafafa' : '#09090b';
+    document.body.style.color = isLight ? '#09090b' : '#fafafa';
+  }, [theme, isLight]);
+
   const activeCourse: Course | null = useMemo(() => {
     if (!workspace || workspace.courses.length === 0) return null;
     return (
@@ -153,8 +161,12 @@ export function App() {
 
   const handleUpdateProfile = async (patch: Partial<Profile>, toast?: string) => {
     if (!userId || !workspace) return;
+    const previousProfile = workspace.profile;
+    const nextSound = patch.sound_effects ?? previousProfile.sound_effects;
+    const nextHaptic = patch.haptic_feedback ?? previousProfile.haptic_feedback;
+    setAudioPreferences(nextSound, nextHaptic);
+
     if (typeof patch.sound_effects === 'boolean') {
-      setAudioPreferences(patch.sound_effects, workspace.profile.haptic_feedback);
       playToggleSound(patch.sound_effects, patch.sound_effects);
     } else if (
       typeof patch.daily_reminder === 'boolean' ||
@@ -164,11 +176,12 @@ export function App() {
     } else if (patch.theme) {
       playTapSound();
     }
+
     // Optimistic update
     setWorkspace((prev) =>
       prev ? { ...prev, profile: { ...prev.profile, ...patch } } : prev
     );
-    if (toast) showToast(toast);
+
     try {
       const updated = await updateProfileInDb(userId, patch);
       setWorkspace((prev) => {
@@ -184,7 +197,11 @@ export function App() {
         );
         return { ...prev, profile: updated, leaderboard: nextLeaderboard };
       });
+      if (toast) showToast(toast);
     } catch (err) {
+      // Rollback optimistic update on failure
+      setAudioPreferences(previousProfile.sound_effects, previousProfile.haptic_feedback);
+      setWorkspace((prev) => (prev ? { ...prev, profile: previousProfile } : prev));
       showToast(err instanceof Error ? err.message : 'Speichern fehlgeschlagen.');
     }
   };
@@ -300,15 +317,24 @@ export function App() {
 
   const handleStartMatchingLesson = (tutorial: Tutorial) => {
     setActiveVideoModal(null);
-    setView('home');
     if (!workspace) return;
-    const match = workspace.lessons.find(
+    const matchInActiveCourse = activeCourseLessons.find(
       (l) =>
         l.related_tutorial_id === tutorial.id &&
         workspace.lessonProgress[l.id]?.status !== 'completed'
     );
-    if (match) {
-      setActiveLessonModal(match);
+    const matchAnyCourse =
+      matchInActiveCourse ||
+      workspace.lessons.find(
+        (l) =>
+          l.related_tutorial_id === tutorial.id &&
+          workspace.lessonProgress[l.id]?.status !== 'completed'
+      );
+    setView('home');
+    if (matchAnyCourse) {
+      setActiveLessonModal(matchAnyCourse);
+    } else {
+      showToast('Keine offene Lektion zu diesem Tutorial im aktuellen Kurs.');
     }
   };
 
@@ -339,7 +365,23 @@ export function App() {
     showToast('Erfolgreich abgemeldet');
   };
 
-  const hideNav = view === 'welcome' || view === 'onboarding' || !workspace;
+  const handleAdminCatalogSynced = async () => {
+    if (!userId) return;
+    try {
+      const fresh = await loadUserWorkspace(userId);
+      setWorkspace(fresh);
+    } catch {
+      // ignore transient sync errors
+    }
+  };
+
+  const effectiveView: AppView =
+    view === 'admin' && !workspace?.profile.is_admin ? 'home' : view;
+  const hideNav =
+    effectiveView === 'welcome' ||
+    effectiveView === 'onboarding' ||
+    effectiveView === 'admin' ||
+    !workspace;
 
   return (
     <div
@@ -348,7 +390,9 @@ export function App() {
       }`}
     >
       <div
-        className={`app-shell flex flex-col select-none ${isLight ? 'phone-light' : ''}`}
+        className={`app-shell flex flex-col select-none ${
+          effectiveView === 'admin' ? 'app-shell-admin' : ''
+        } ${isLight ? 'phone-light' : ''}`}
       >
         {booting ? (
           <div className="flex-1 flex flex-col items-center justify-center gap-3 bg-[#09090b]">
@@ -368,7 +412,11 @@ export function App() {
                 onSelectCourse={handleSelectCourse}
                 onOpenAddCourse={() => setAddCourseOpen(true)}
                 onStreakClick={() =>
-                  showToast(`${workspace.profile.streak_days} Tage Lernserie aktiv!`)
+                  showToast(
+                    `${workspace.profile.streak_days} ${
+                      workspace.profile.streak_days === 1 ? 'Tag' : 'Tage'
+                    } Lernserie aktiv!`
+                  )
                 }
               />
             )}
@@ -428,7 +476,7 @@ export function App() {
               />
             )}
 
-            {view === 'profil' && workspace && (
+            {effectiveView === 'profil' && workspace && (
               <ProfilView
                 profile={workspace.profile}
                 dailyActivity={workspace.dailyActivity}
@@ -436,6 +484,7 @@ export function App() {
                   setSettingsFocusGoal(Boolean(focusGoal));
                   setView('settings');
                 }}
+                onOpenAdmin={() => setView('admin')}
                 onToggleReminder={() =>
                   handleUpdateProfile(
                     { daily_reminder: !workspace.profile.daily_reminder },
@@ -447,15 +496,26 @@ export function App() {
               />
             )}
 
-            {view === 'settings' && workspace && (
+            {effectiveView === 'settings' && workspace && (
               <SettingsView
                 profile={workspace.profile}
                 initialGoalExpanded={settingsFocusGoal}
                 onBack={() => setView('profil')}
+                onOpenAdmin={() => setView('admin')}
                 onUpdateProfile={handleUpdateProfile}
                 onUpdateCurriculum={handleUpdateCurriculum}
                 onExportData={handleExportData}
                 onLogout={handleLogout}
+              />
+            )}
+
+            {effectiveView === 'admin' && workspace && workspace.profile.is_admin && (
+              <AdminPanelView
+                onBack={() => setView('profil')}
+                onPreviewLesson={(lesson) => setPreviewLessonModal(lesson)}
+                onPreviewTutorial={(tut) => setActiveVideoModal(tut)}
+                onCatalogSynced={handleAdminCatalogSynced}
+                onShowToast={showToast}
               />
             )}
 
@@ -476,6 +536,10 @@ export function App() {
               mode={authMode}
               onboardingDraft={onboardingDraft}
               onModeChange={setAuthMode}
+              onSwitchToOnboarding={() => {
+                setAuthModalOpen(false);
+                setView('onboarding');
+              }}
               onClose={() => setAuthModalOpen(false)}
               onSuccess={handleAuthSuccess}
             />
@@ -497,6 +561,18 @@ export function App() {
               />
             )}
 
+            {previewLessonModal && (
+              <LessonModal
+                key={`preview-${previewLessonModal.id}`}
+                lesson={previewLessonModal}
+                theme={theme}
+                previewMode
+                onClose={() => setPreviewLessonModal(null)}
+                onCompleteLesson={async () => {}}
+                onOpenRelatedTutorial={handleOpenRelatedTutorial}
+              />
+            )}
+
             <VideoPlayerModal
               tutorial={activeVideoModal}
               progress={
@@ -514,8 +590,8 @@ export function App() {
 
         {/* Toast Notification */}
         <div
-          className={`toast-pill pointer-events-none transition-all duration-200 absolute bottom-28 left-6 right-6 z-50 rounded-xl border border-[#3f3f46] bg-[#18181b]/95 backdrop-blur-md px-3.5 py-2.5 text-center text-xs font-medium text-[#fafafa] shadow-xl ${
-            toastMsg ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'
+          className={`toast-pill pointer-events-none transition-all duration-200 absolute top-4 left-5 right-5 z-[60] rounded-xl border border-[#3f3f46] bg-[#18181b]/95 backdrop-blur-md px-3.5 py-2.5 text-center text-xs font-medium text-[#fafafa] shadow-xl ${
+            toastMsg ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-2'
           }`}
         >
           {toastMsg || ''}

@@ -96,6 +96,14 @@ body,
   }
 }
 
+@media (min-width: 768px) {
+  .app-shell.app-shell-admin {
+    width: min(1020px, calc(100vw - 48px));
+    height: min(880px, calc(100dvh - 32px));
+    border-radius: 28px;
+  }
+}
+
 /* Hide scrollbars inside phone shell */
 .no-scrollbar::-webkit-scrollbar {
   display: none;
@@ -265,4 +273,63 @@ input[type='range'].ob-range-slider::-moz-range-thumb {
   background-color: #18181b !important;
   color: #fafafa !important;
   border-color: #27272a !important;
+}
+.app-shell.phone-light .hover\:bg-\[\#18181b\]:hover,
+.app-shell.phone-light .hover\:bg-\[\#27272a\]:hover,
+.app-shell.phone-light .hover\:bg-\[\#1e1e22\]:hover {
+  background-color: #e4e4e7 !important;
+}
+.app-shell.phone-light .progress-bar-fill,
+.app-shell.phone-light .status-dot-accent,
+.app-shell.phone-light .activity-bar-today,
+.app-shell.phone-light .liga-active-bar {
+  background-color: #18181b !important;
+}
+.app-shell.phone-light .group:hover .activity-bar-today,
+.app-shell.phone-light .group:focus .activity-bar-today {
+  background-color: #09090b !important;
+}
+.app-shell.phone-light .home-active-ring-fill,
+.app-shell.phone-light .sparkline-stroke,
+.app-shell.phone-light .svg-accent-stroke {
+  stroke: #18181b !important;
+}
+.app-shell.phone-light .home-active-ring-track {
+  stroke: #d4d4d8 !important;
+}
+.app-shell.phone-light .sparkline-dot,
+.app-shell.phone-light .svg-accent-fill {
+  fill: #18181b !important;
+}
+.app-shell.phone-light .home-star-btn {
+  background-color: #18181b !important;
+  color: #fafafa !important;
+}
+.app-shell.phone-light .home-star-btn * {
+  color: #fafafa !important;
+}
+.app-shell.phone-light .keep-dark-badge {
+  background-color: #18181b !important;
+  color: #fafafa !important;
+  border-color: #27272a !important;
+}
+.app-shell.phone-light .keep-dark-badge * {
+  color: #fafafa !important;
+}
+.app-shell.phone-light .liga-podium-1,
+.app-shell.phone-light .liga-podium-2,
+.app-shell.phone-light .liga-podium-3 {
+  background: linear-gradient(to bottom, #e4e4e7, #f4f4f5) !important;
+  border-color: #d4d4d8 !important;
+}
+.app-shell.phone-light .liga-podium-1 span,
+.app-shell.phone-light .liga-podium-2 span,
+.app-shell.phone-light .liga-podium-3 span {
+  color: #18181b !important;
+}
+.app-shell.phone-light .border-\[\#fafafa\] {
+  border-color: #18181b !important;
+}
+.app-shell.phone-light .border-dashed.border-\[\#3f3f46\] {
+  border-color: #d4d4d8 !important;
 }

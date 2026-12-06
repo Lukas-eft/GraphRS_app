@@ -23,6 +23,7 @@ create table if not exists public.profiles (
   total_xp integer not null default 0,
   total_minutes_week integer not null default 0,
   onboarding_completed boolean not null default true,
+  is_admin boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -181,7 +182,9 @@ create table if not exists public.tutorials (
   thumb_type text not null default 'graph',
   is_featured boolean not null default false,
   sort_order integer not null default 1,
-  chapters jsonb not null default '[]'::jsonb
+  chapters jsonb not null default '[]'::jsonb,
+  video_url text,
+  video_storage_path text
 );
 
 alter table public.tutorials enable row level security;

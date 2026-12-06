@@ -13,6 +13,27 @@ interface VideoPlayerModalProps {
 
 const RESOLUTIONS = ['1080p', '720p', '480p', '360p', 'Auto'] as const;
 
+function parseTimeToSeconds(timeStr: string): number {
+  const parts = timeStr.split(':').map((p) => Number(p));
+  if (parts.length !== 2 || parts.some((n) => Number.isNaN(n))) return 0;
+  return parts[0] * 60 + parts[1];
+}
+
+function getChapterPctRange(
+  chapters: Tutorial['chapters'],
+  idx: number,
+  durationSeconds: number
+): { startPct: number; endPct: number } {
+  if (chapters.length === 0 || durationSeconds <= 0) return { startPct: 0, endPct: 100 };
+  const startSec = parseTimeToSeconds(chapters[idx].time);
+  const nextSec =
+    idx + 1 < chapters.length ? parseTimeToSeconds(chapters[idx + 1].time) : durationSeconds;
+  return {
+    startPct: Math.max(0, Math.min(100, (startSec / durationSeconds) * 100)),
+    endPct: Math.max(0, Math.min(100, (nextSec / durationSeconds) * 100)),
+  };
+}
+
 export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
   tutorial,
   progress,
@@ -22,7 +43,7 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
   onShowToast,
 }) => {
   const [isPlaying, setIsPlaying] = useState(false);
-  const [currentPct, setCurrentPct] = useState(35);
+  const [currentPct, setCurrentPct] = useState(0);
   const [activeChapterIdx, setActiveChapterIdx] = useState(0);
   const [resolution, setResolution] = useState<string>('1080p');
   const [resMenuOpen, setResMenuOpen] = useState(false);
@@ -31,33 +52,86 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
 
   const draggingVolRef = useRef(false);
   const volTrackRef = useRef<HTMLDivElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const hasInteractedRef = useRef(false);
+  const progressRef = useRef(progress);
+  progressRef.current = progress;
+
+  const hasRealVideo = Boolean(tutorial?.video_url);
 
   useEffect(() => {
     if (!tutorial) return;
-    const initPct = progress?.progress_percent || 30;
+    const initPct = progressRef.current?.progress_percent ?? 0;
     setCurrentPct(initPct);
-    const chIdx =
-      tutorial.chapters.length > 0
-        ? Math.min(
-            tutorial.chapters.length - 1,
-            Math.floor((initPct / 100) * tutorial.chapters.length)
-          )
-        : 0;
-    setActiveChapterIdx(chIdx);
+    hasInteractedRef.current = false;
     setIsPlaying(false);
     setResMenuOpen(false);
-  }, [tutorial, progress?.progress_percent]);
+    if (videoRef.current && tutorial.video_url) {
+      const targetTime =
+        tutorial.duration_seconds > 0 ? (tutorial.duration_seconds * initPct) / 100 : 0;
+      try {
+        videoRef.current.currentTime = targetTime;
+      } catch {
+        // wait for loadedmetadata if not ready yet
+      }
+    }
+  }, [tutorial?.id]);
 
+  // Sync HTML5 <video> play/pause state
   useEffect(() => {
-    if (!isPlaying || !tutorial) return;
+    const vid = videoRef.current;
+    if (!hasRealVideo || !vid) return;
+    if (isPlaying) {
+      vid.play().catch(() => setIsPlaying(false));
+    } else {
+      vid.pause();
+    }
+  }, [isPlaying, hasRealVideo, tutorial?.id]);
+
+  // Sync HTML5 <video> volume & mute
+  useEffect(() => {
+    const vid = videoRef.current;
+    if (!hasRealVideo || !vid) return;
+    vid.muted = volume === 0;
+    vid.volume = Math.max(0, Math.min(1, volume / 100));
+  }, [volume, hasRealVideo]);
+
+  // Sync activeChapterIdx smoothly with currentPct & real chapter timestamps
+  useEffect(() => {
+    if (!tutorial || tutorial.chapters.length === 0) {
+      setActiveChapterIdx(0);
+      return;
+    }
+    const curSec = (tutorial.duration_seconds * currentPct) / 100;
+    let foundIdx = 0;
+    for (let i = 0; i < tutorial.chapters.length; i++) {
+      if (curSec + 0.5 >= parseTimeToSeconds(tutorial.chapters[i].time)) {
+        foundIdx = i;
+      }
+    }
+    setActiveChapterIdx(foundIdx);
+  }, [currentPct, tutorial]);
+
+  // Simulated playback timer ONLY when no real uploaded video URL is present
+  useEffect(() => {
+    if (hasRealVideo || !isPlaying || !tutorial) return;
     const timer = window.setInterval(() => {
       setCurrentPct((prev) => {
-        const next = prev >= 100 ? 0 : Math.min(100, prev + 2);
+        if (prev >= 100) {
+          setIsPlaying(false);
+          onSaveProgress(tutorial.id, 100);
+          return 100;
+        }
+        const next = Math.min(100, prev + 2);
+        if (next === 100) {
+          setIsPlaying(false);
+          onSaveProgress(tutorial.id, 100);
+        }
         return next;
       });
     }, 450);
     return () => window.clearInterval(timer);
-  }, [isPlaying, tutorial]);
+  }, [hasRealVideo, isPlaying, tutorial, onSaveProgress]);
 
   if (!tutorial) return null;
 
@@ -78,7 +152,9 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
 
   const handleClose = () => {
     setIsPlaying(false);
-    onSaveProgress(tutorial.id, currentPct);
+    if (hasInteractedRef.current && currentPct > 0) {
+      onSaveProgress(tutorial.id, currentPct);
+    }
     onClose();
   };
 
@@ -112,7 +188,41 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
       </div>
 
       {/* Video Viewport */}
-      <div className="relative w-full h-[228px] bg-[#111113] math-grid border-b border-[#27272a] flex flex-col items-center justify-center p-6 pb-14 text-center">
+      <div
+        className={`relative w-full h-[228px] ${
+          hasRealVideo ? 'bg-black' : 'bg-[#111113] math-grid'
+        } border-b border-[#27272a] flex flex-col items-center justify-center p-6 pb-14 text-center overflow-hidden`}
+      >
+        {hasRealVideo && tutorial.video_url && (
+          <video
+            ref={videoRef}
+            src={tutorial.video_url}
+            playsInline
+            preload="metadata"
+            onLoadedMetadata={(e) => {
+              const vid = e.currentTarget;
+              if (vid.duration && Number.isFinite(vid.duration) && currentPct > 0) {
+                vid.currentTime = (vid.duration * currentPct) / 100;
+              }
+            }}
+            onTimeUpdate={(e) => {
+              const vid = e.currentTarget;
+              if (vid.duration && Number.isFinite(vid.duration) && vid.duration > 0) {
+                const pct = Math.min(100, Math.round((vid.currentTime / vid.duration) * 100));
+                setCurrentPct(pct);
+              }
+            }}
+            onEnded={() => {
+              setIsPlaying(false);
+              setCurrentPct(100);
+              onSaveProgress(tutorial.id, 100);
+            }}
+            className="absolute inset-0 w-full h-full object-contain bg-black"
+          />
+        )}
+        {hasRealVideo && (
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/25" />
+        )}
         {/* Top-Right Monitor Resolution Picker */}
         <div className="absolute top-3 right-3 z-30" onClick={(e) => e.stopPropagation()}>
           <button
@@ -175,10 +285,11 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
                         height="12"
                         viewBox="0 0 24 24"
                         fill="none"
-                        stroke="#fafafa"
+                        stroke="currentColor"
                         strokeWidth="2.5"
                         strokeLinecap="round"
                         strokeLinejoin="round"
+                        className="text-[#fafafa]"
                       >
                         <polyline points="20 6 9 17 4 12" />
                       </svg>
@@ -190,17 +301,27 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
           )}
         </div>
 
-        <div className="text-xl font-semibold text-[#fafafa] tracking-tight">
-          <MathFormula math={tutorial.formula} />
-        </div>
-        <p className="text-xs text-[#a1a1aa] mt-1.5 max-w-[260px]">
-          {activeChapter?.label || tutorial.subtitle}
-        </p>
+        {!hasRealVideo && (
+          <>
+            <div className="px-10 max-w-full overflow-x-auto no-scrollbar text-[17px] sm:text-xl font-semibold text-[#fafafa] tracking-tight">
+              <MathFormula math={tutorial.formula} />
+            </div>
+            <p className="text-xs text-[#a1a1aa] mt-1.5 max-w-[240px]">
+              {activeChapter?.label || tutorial.subtitle}
+            </p>
+          </>
+        )}
 
         <button
           type="button"
-          onClick={() => setIsPlaying((prev) => !prev)}
-          className="keep-dark-btn mt-3.5 w-11 h-11 rounded-full bg-[#fafafa] text-[#18181b] flex items-center justify-center shadow-lg cursor-pointer hover:scale-105 transition-transform"
+          aria-label={isPlaying ? 'Pause' : 'Abspielen'}
+          onClick={() => {
+            hasInteractedRef.current = true;
+            setIsPlaying((prev) => !prev);
+          }}
+          className={`keep-dark-btn relative z-20 ${
+            hasRealVideo ? 'mt-4 bg-[#fafafa]/90' : 'mt-3.5 bg-[#fafafa]'
+          } w-11 h-11 rounded-full text-[#18181b] flex items-center justify-center shadow-lg cursor-pointer hover:scale-105 transition-transform`}
         >
           {isPlaying ? (
             <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="currentColor">
@@ -246,16 +367,29 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
             onPointerCancel={() => {
               draggingVolRef.current = false;
             }}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowUp' || e.key === 'ArrowRight') {
+                e.preventDefault();
+                setVolume((v) => {
+                  const next = Math.min(100, v + 5);
+                  if (next > 0) setLastNonZeroVol(next);
+                  return next;
+                });
+              } else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') {
+                e.preventDefault();
+                setVolume((v) => Math.max(0, v - 5));
+              }
+            }}
             className="yt-vol-vertical-wrap relative w-4 h-[74px] flex justify-center cursor-pointer"
           >
             <div className="w-[3.5px] h-full rounded-full bg-[#3f3f46] relative overflow-hidden">
               <div
-                className="absolute bottom-0 left-0 right-0 bg-[#fafafa] rounded-full"
+                className="progress-bar-fill absolute bottom-0 left-0 right-0 bg-[#fafafa] rounded-full"
                 style={{ height: `${volume}%` }}
               />
             </div>
             <div
-              className="pointer-events-none absolute left-1/2 -translate-x-1/2 w-[11px] h-[11px] rounded-full bg-[#fafafa] shadow-md"
+              className="progress-bar-fill pointer-events-none absolute left-1/2 -translate-x-1/2 w-[11px] h-[11px] rounded-full bg-[#fafafa] shadow-md"
               style={{ bottom: `calc(${volume}% - 5.5px)` }}
             />
           </div>
@@ -305,14 +439,19 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
           </div>
           <div
             onClick={(e) => {
+              hasInteractedRef.current = true;
               const rect = e.currentTarget.getBoundingClientRect();
               const pct = Math.max(0, Math.min(100, Math.round(((e.clientX - rect.left) / rect.width) * 100)));
+              if (videoRef.current && hasRealVideo && videoRef.current.duration) {
+                videoRef.current.currentTime = (videoRef.current.duration * pct) / 100;
+              }
               setCurrentPct(pct);
+              onSaveProgress(tutorial.id, pct);
             }}
             className="h-1.5 w-full rounded-full bg-[#27272a] overflow-hidden cursor-pointer"
           >
             <div
-              className="h-full bg-[#fafafa] rounded-full transition-all duration-200"
+              className="progress-bar-fill h-full bg-[#fafafa] rounded-full transition-all duration-200"
               style={{ width: `${currentPct}%` }}
             />
           </div>
@@ -341,11 +480,20 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
                   key={`${ch.time}-${idx}`}
                   type="button"
                   onClick={() => {
+                    hasInteractedRef.current = true;
                     setActiveChapterIdx(idx);
-                    const pct = Math.min(
-                      96,
-                      Math.max(12, Math.round(((idx + 0.5) / tutorial.chapters.length) * 100))
-                    );
+                    const chSec = parseTimeToSeconds(ch.time);
+                    const dur =
+                      hasRealVideo && videoRef.current?.duration && Number.isFinite(videoRef.current.duration)
+                        ? videoRef.current.duration
+                        : tutorial.duration_seconds;
+                    if (hasRealVideo && videoRef.current) {
+                      videoRef.current.currentTime = chSec;
+                    }
+                    const pct =
+                      dur > 0
+                        ? Math.max(0, Math.min(100, Math.round((chSec / dur) * 100)))
+                        : Math.round((idx / Math.max(1, tutorial.chapters.length)) * 100);
                     setCurrentPct(pct);
                     onSaveProgress(tutorial.id, pct);
                   }}
@@ -423,11 +571,26 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
                       </span>
                     </div>
 
-                    {isActive && (
-                      <div className="mt-2.5 h-1 rounded-full bg-[#27272a] overflow-hidden">
-                        <div className="h-full w-[58%] rounded-full bg-[#fafafa]" />
-                      </div>
-                    )}
+                    {isActive && (() => {
+                      const { startPct, endPct } = getChapterPctRange(
+                        tutorial.chapters,
+                        idx,
+                        tutorial.duration_seconds
+                      );
+                      const span = Math.max(1, endPct - startPct);
+                      const chapterFill = Math.max(
+                        6,
+                        Math.min(100, Math.round(((currentPct - startPct) / span) * 100))
+                      );
+                      return (
+                        <div className="mt-2.5 h-1 rounded-full bg-[#27272a] overflow-hidden">
+                          <div
+                            className="progress-bar-fill h-full rounded-full bg-[#fafafa] transition-all duration-200"
+                            style={{ width: `${chapterFill}%` }}
+                          />
+                        </div>
+                      );
+                    })()}
                   </div>
                 </button>
               );
@@ -438,6 +601,7 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
         <button
           type="button"
           onClick={() => {
+            hasInteractedRef.current = true;
             setIsPlaying(false);
             onSaveProgress(tutorial.id, Math.max(currentPct, 65));
             onStartMatchingLesson(tutorial);

@@ -5,6 +5,7 @@ interface ProfilViewProps {
   profile: Profile;
   dailyActivity: DailyActivity[];
   onOpenSettings: (focusGoal?: boolean) => void;
+  onOpenAdmin?: () => void;
   onToggleReminder: () => void;
 }
 
@@ -20,13 +21,12 @@ const DAY_NAMES_FULL = [
 ];
 
 function formatJoinedDate(iso: string): string {
-  try {
-    const d = new Date(iso);
-    const months = ['Jan.', 'Feb.', 'Mär.', 'Apr.', 'Mai', 'Jun.', 'Jul.', 'Aug.', 'Sep.', 'Okt.', 'Nov.', 'Dez.'];
-    return `Seit ${months[d.getMonth()]} ${d.getFullYear()}`;
-  } catch {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) {
     return 'Seit 2026';
   }
+  const months = ['Jan.', 'Feb.', 'Mär.', 'Apr.', 'Mai', 'Jun.', 'Jul.', 'Aug.', 'Sep.', 'Okt.', 'Nov.', 'Dez.'];
+  return `Seit ${months[d.getMonth()]} ${d.getFullYear()}`;
 }
 
 function formatLearningHours(totalMinutes: number): string {
@@ -69,8 +69,9 @@ function MiniSparkline({ mins, idx }: { mins: number; idx: number }) {
         strokeWidth="1.6"
         strokeLinecap="round"
         strokeLinejoin="round"
+        className="sparkline-stroke"
       />
-      <circle cx={xs[xs.length - 1]} cy={pts[pts.length - 1]} r="2.3" fill="#fafafa" />
+      <circle cx={xs[xs.length - 1]} cy={pts[pts.length - 1]} r="2.3" fill="#fafafa" className="sparkline-dot" />
     </svg>
   );
 }
@@ -79,6 +80,7 @@ export const ProfilView: React.FC<ProfilViewProps> = ({
   profile,
   dailyActivity,
   onOpenSettings,
+  onOpenAdmin,
   onToggleReminder,
 }) => {
   const weekBars = useMemo(() => {
@@ -115,6 +117,10 @@ export const ProfilView: React.FC<ProfilViewProps> = ({
   }, [dailyActivity]);
 
   const activeDaysCount = weekBars.filter((d) => d.mins > 0).length;
+  const rollingWeekMinutes = useMemo(() => {
+    const sum = weekBars.reduce((acc, d) => acc + d.mins, 0);
+    return dailyActivity.length > 0 ? sum : profile.total_minutes_week;
+  }, [weekBars, dailyActivity.length, profile.total_minutes_week]);
 
   return (
     <div className="flex-1 overflow-y-auto no-scrollbar px-5 pt-4 pb-32 space-y-5">
@@ -159,9 +165,16 @@ export const ProfilView: React.FC<ProfilViewProps> = ({
           </span>
         </div>
         <div className="flex-1 min-w-0">
-          <h2 className="text-[17px] font-bold tracking-tight text-[#fafafa] truncate">
-            {profile.full_name || 'Lernender'}
-          </h2>
+          <div className="flex items-center gap-2">
+            <h2 className="text-[17px] font-bold tracking-tight text-[#fafafa] truncate">
+              {profile.full_name || 'Lernender'}
+            </h2>
+            {profile.is_admin && (
+              <span className="keep-dark-badge shrink-0 rounded-full border border-[#3f3f46] bg-[#18181b] px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-[#fafafa]">
+                Admin
+              </span>
+            )}
+          </div>
           <p className="text-[12px] text-[#a1a1aa] mt-0.5 truncate">
             @{profile.username} · {profile.school_type} ({profile.branch}) · {profile.grade_level}
           </p>
@@ -231,7 +244,7 @@ export const ProfilView: React.FC<ProfilViewProps> = ({
           </div>
           <div>
             <p className="text-[20px] font-bold tracking-tight text-[#fafafa]">
-              {formatLearningHours(profile.total_minutes_week)}
+              {formatLearningHours(rollingWeekMinutes)}
             </p>
             <p className="text-[11px] text-[#71717a] mt-0.5">Diese Woche</p>
           </div>
@@ -253,13 +266,16 @@ export const ProfilView: React.FC<ProfilViewProps> = ({
           {weekBars.map((d, idx) => {
             const alignClass =
               idx === 0 ? 'left-0' : idx === weekBars.length - 1 ? 'right-0' : 'left-1/2 -translate-x-1/2';
-            const barClass = d.isToday
-              ? 'bg-[#fafafa]'
-              : d.mins > 20
-              ? 'bg-[#52525b]'
-              : d.mins > 0
-              ? 'bg-[#3f3f46]'
-              : 'bg-[#27272a]';
+            const barClass =
+              d.isToday && d.mins > 0
+                ? 'activity-bar-today bg-[#fafafa]'
+                : d.mins > 20
+                ? 'bg-[#52525b]'
+                : d.mins > 0
+                ? 'bg-[#3f3f46]'
+                : d.isToday
+                ? 'bg-[#3f3f46]'
+                : 'bg-[#27272a]';
 
             return (
               <div
@@ -387,6 +403,39 @@ export const ProfilView: React.FC<ProfilViewProps> = ({
             <path d="m9 18 6-6-6-6" />
           </svg>
         </button>
+
+        {profile.is_admin && onOpenAdmin && (
+          <button
+            type="button"
+            onClick={onOpenAdmin}
+            className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-[#18181b] transition-colors cursor-pointer"
+          >
+            <div className="text-left">
+              <div className="flex items-center gap-2">
+                <p className="text-[13.5px] font-semibold text-[#fafafa]">Admin Panel</p>
+                <span className="keep-dark-badge rounded-full border border-[#3f3f46] bg-[#18181b] px-1.5 py-0.2 font-mono text-[9px] font-bold uppercase text-[#fafafa]">
+                  Studio
+                </span>
+              </div>
+              <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">
+                Videos hochladen &amp; Lektionen erstellen
+              </p>
+            </div>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="#71717a"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="m9 18 6-6-6-6" />
+            </svg>
+          </button>
+        )}
       </div>
     </div>
   );

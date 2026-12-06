@@ -91,13 +91,13 @@ export const TopAppBar: React.FC<TopAppBarProps> = ({
                     <span className="truncate">{course.title}</span>
                     {isSelected && (
                       <svg
-                        className="shrink-0"
+                        className="shrink-0 text-[#fafafa]"
                         xmlns="http://www.w3.org/2000/svg"
                         width="13"
                         height="13"
                         viewBox="0 0 24 24"
                         fill="none"
-                        stroke="#fafafa"
+                        stroke="currentColor"
                         strokeWidth="2.4"
                         strokeLinecap="round"
                         strokeLinejoin="round"
@@ -145,7 +145,7 @@ export const TopAppBar: React.FC<TopAppBarProps> = ({
         type="button"
         onClick={onStreakClick}
         className="ml-auto flex items-center gap-1.5 rounded-full px-2.5 py-1 hover:bg-[#18181b] transition-colors cursor-pointer"
-        title={`${streakDays} Tage Lernserie`}
+        title={`${streakDays} ${streakDays === 1 ? 'Tag' : 'Tage'} Lernserie`}
       >
         <svg
           xmlns="http://www.w3.org/2000/svg"

@@ -85,6 +85,9 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
 }) => {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const wheelRef = useRef<HTMLDivElement>(null);
+  const isProgrammaticScrollRef = useRef(false);
+  const scrollTimerRef = useRef<number | null>(null);
+  const programTimerRef = useRef<number | null>(null);
 
   const schoolConfig = getSchoolConfig(draft.schoolType);
   const grades = schoolConfig.grades;
@@ -98,9 +101,23 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
 
   useEffect(() => {
     if (step === 3 && wheelRef.current) {
+      isProgrammaticScrollRef.current = true;
       wheelRef.current.scrollTop = gradeIdx * WHEEL_H;
+      if (programTimerRef.current) window.clearTimeout(programTimerRef.current);
+      programTimerRef.current = window.setTimeout(() => {
+        isProgrammaticScrollRef.current = false;
+      }, 120);
     }
-  }, [step, gradeIdx, draft.schoolType]);
+    // Only snap wheel on entering step 3 or changing schoolType (not on every scroll tick)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, draft.schoolType]);
+
+  useEffect(() => {
+    return () => {
+      if (scrollTimerRef.current) window.clearTimeout(scrollTimerRef.current);
+      if (programTimerRef.current) window.clearTimeout(programTimerRef.current);
+    };
+  }, []);
 
   const toggleGoal = (goalId: string) => {
     const exists = draft.goals.includes(goalId);
@@ -130,14 +147,18 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
   };
 
   const handleWheelScroll = () => {
-    if (!wheelRef.current) return;
-    const idx = Math.max(
-      0,
-      Math.min(grades.length - 1, Math.round(wheelRef.current.scrollTop / WHEEL_H))
-    );
-    if (grades[idx] && grades[idx] !== draft.gradeLevel) {
-      onChangeDraft({ ...draft, gradeLevel: grades[idx] });
-    }
+    if (isProgrammaticScrollRef.current || !wheelRef.current) return;
+    if (scrollTimerRef.current) window.clearTimeout(scrollTimerRef.current);
+    scrollTimerRef.current = window.setTimeout(() => {
+      if (!wheelRef.current || isProgrammaticScrollRef.current) return;
+      const idx = Math.max(
+        0,
+        Math.min(grades.length - 1, Math.round(wheelRef.current.scrollTop / WHEEL_H))
+      );
+      if (grades[idx] && grades[idx] !== draft.gradeLevel) {
+        onChangeDraft({ ...draft, gradeLevel: grades[idx] });
+      }
+    }, 90);
   };
 
   return (
@@ -474,8 +495,14 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
                       <div
                         key={label}
                         onClick={() => {
+                          isProgrammaticScrollRef.current = true;
+                          if (scrollTimerRef.current) window.clearTimeout(scrollTimerRef.current);
+                          if (programTimerRef.current) window.clearTimeout(programTimerRef.current);
                           onChangeDraft({ ...draft, gradeLevel: label });
                           wheelRef.current?.scrollTo({ top: i * WHEEL_H, behavior: 'smooth' });
+                          programTimerRef.current = window.setTimeout(() => {
+                            isProgrammaticScrollRef.current = false;
+                          }, 350);
                         }}
                         className={`h-[40px] snap-center flex items-center justify-center transition-all cursor-pointer ${cls}`}
                       >

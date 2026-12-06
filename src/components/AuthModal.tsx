@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { signInWithEmail, signUpWithOnboarding } from '../lib/api';
 import type { OnboardingDraft } from '../types/database';
 
@@ -7,6 +7,7 @@ interface AuthModalProps {
   mode: 'login' | 'signup';
   onboardingDraft: OnboardingDraft;
   onModeChange: (mode: 'login' | 'signup') => void;
+  onSwitchToOnboarding?: () => void;
   onClose: () => void;
   onSuccess: (userId: string, isSignup: boolean) => void;
 }
@@ -16,6 +17,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   mode,
   onboardingDraft,
   onModeChange,
+  onSwitchToOnboarding,
   onClose,
   onSuccess,
 }) => {
@@ -24,6 +26,20 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!open) {
+      setFullName('');
+      setEmail('');
+      setPassword('');
+      setError(null);
+      setSubmitting(false);
+    }
+  }, [open]);
+
+  useEffect(() => {
+    setError(null);
+  }, [mode]);
 
   if (!open) return null;
 
@@ -37,7 +53,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setError('Bitte gib deinen Namen ein.');
       return;
     }
-    if (!email.trim() || !email.includes('@')) {
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email.trim())) {
       setError('Bitte gib eine gültige E-Mail-Adresse ein.');
       return;
     }
@@ -198,7 +215,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             disabled={submitting}
             onClick={() => {
               setError(null);
-              onModeChange(isSignup ? 'login' : 'signup');
+              if (!isSignup && onSwitchToOnboarding) {
+                onSwitchToOnboarding();
+              } else {
+                onModeChange(isSignup ? 'login' : 'signup');
+              }
             }}
             className="text-[#fafafa] font-semibold hover:underline ml-1 cursor-pointer"
           >

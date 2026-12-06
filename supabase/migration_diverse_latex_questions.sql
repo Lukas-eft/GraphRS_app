@@ -18,6 +18,10 @@ declare
   x int;
   y int;
   ans int;
+  a_red int;
+  b_red int;
+  g int;
+  alt_slope int;
   prompt_txt text;
   formula_txt text;
   correct_txt text;
@@ -223,11 +227,14 @@ begin
           opts := jsonb_build_array(correct_txt, format('$x^2 + %s$', d * c), format('$x^2 + %sx + %s$', d * c, d + c), format('$2x + %s$', d + c));
           expl_txt := format('$x^2 + %sx + %sx + %s = x^2 + %sx + %s$.', c, d, d * c, d + c, d * c);
         when 4 then
+          g := gcd(a, b);
+          a_red := a / g;
+          b_red := b / g;
           prompt_txt := 'Klammere den größten gemeinsamen Faktor aus.';
-          formula_txt := format('$%sx + %sy$', c * a, c * b);
-          correct_txt := format('$%s(%sx + %sy)$', c, a, b);
-          opts := jsonb_build_array(correct_txt, format('$%s(x + %sy)$', c, b), format('$%s(%sx + y)$', a, c), format('$%s(%sx + %sy)$', c + 1, a, b));
-          expl_txt := format('Der gemeinsame Faktor $%s$ lässt sich ausklammern: $%s(%sx + %sy)$.', c, c, a, b);
+          formula_txt := format('$%sx + %sy$', c * g * a_red, c * g * b_red);
+          correct_txt := format('$%s(%sx + %sy)$', c * g, a_red, b_red);
+          opts := jsonb_build_array(correct_txt, format('$%s(x + %sy)$', c * g, b_red + 1), format('$%s(%sx + y)$', c * g + 1, a_red), format('$%s(%sx + %sy)$', c * g + 2, a_red, b_red));
+          expl_txt := format('Der größte gemeinsame Faktor ist $%s$: $%s(%sx + %sy)$.', c * g, c * g, a_red, b_red);
         when 5 then
           prompt_txt := format('Berechne den Termwert für $x = %s$.', d + 1);
           formula_txt := format('$T(x) = %sx^2 - %s$', c, b);
@@ -306,10 +313,11 @@ begin
           opts := jsonb_build_array(correct_txt, format('$x = -%s$', x), format('$x = %s$', c * x), format('$x = %s$', x + 1));
           expl_txt := format('Setze $f(x) = 0$: $%sx = %s \Rightarrow x = %s$.', c, c * x, x);
         when 4 then
+          alt_slope := case when b = a then b + 2 else b end;
           prompt_txt := 'Welche Gerade ist parallel zu $f(x)$?';
           formula_txt := format('$f(x) = %sx + %s$', a, b);
           correct_txt := format('$g(x) = %sx - %s$', a, d);
-          opts := jsonb_build_array(correct_txt, format('$g(x) = -%sx + %s$', a, b), format('$g(x) = %sx + %s$', b, a), format('$g(x) = %sx + %s$', a + 1, b));
+          opts := jsonb_build_array(correct_txt, format('$g(x) = -%sx + %s$', a, b), format('$g(x) = %sx + %s$', alt_slope, a), format('$g(x) = %sx + %s$', a + 1, b));
           expl_txt := format('Parallele Geraden haben dieselbe Steigung $m = %s$.', a);
         when 5 then
           prompt_txt := 'Welcher Punkt liegt auf dem Graphen von $f$?';
@@ -579,7 +587,7 @@ begin
           formula_txt := format('$\int_{1}^{%s} %s \, dx$', c + 1, a);
           ans := a * c;
           correct_txt := format('$%s$', ans);
-          opts := jsonb_build_array(correct_txt, format('$%s$', a * (c + 1)), format('$%s$', a + c), format('$%s$', ans + a));
+          opts := jsonb_build_array(correct_txt, format('$%s$', a * (c + 1)), format('$%s$', a + c), format('$%s$', ans + a + 2));
           expl_txt := format('$[%sx]_{1}^{%s} = %s \cdot %s - %s \cdot 1 = %s$.', a, c + 1, a, c + 1, a, ans);
         when 9 then
           prompt_txt := 'Wie lautet die zweite Ableitung $f''''(x)$?';
@@ -643,10 +651,13 @@ begin
           opts := jsonb_build_array(correct_txt, format('$(%s,\; %s,\; %s)$', a, c, d), format('$(%s,\; -%s,\; %s)$', a, c, b), format('$(-%s,\; %s,\; %s)$', c, d, b));
           expl_txt := format('Die Koeffizienten vor $x_1, x_2, x_3$ bilden $\vec{n} = (%s,\; -%s,\; %s)$.', a, c, d);
         when 6 then
+          if d = 5 then
+            d := 4;
+          end if;
           prompt_txt := format('Die Wahrscheinlichkeit für Ereignis $A$ ist $P(A) = 0,%s$. Wie groß ist $P(\overline{A})$?', d);
           formula_txt := '$P(\overline{A}) = 1 - P(A)$';
           correct_txt := format('$0,%s$', 10 - d);
-          opts := jsonb_build_array(correct_txt, format('$0,%s$', d), format('$1,%s$', d), format('$0,%s$', greatest(1, 9 - d)));
+          opts := jsonb_build_array(correct_txt, format('$0,%s$', d), format('$1,%s$', d), format('$0,%s$', 9 - d));
           expl_txt := format('Gegenereignis: $1 - 0,%s = 0,%s$.', d, 10 - d);
         when 7 then
           prompt_txt := 'Wann stehen zwei Vektoren $\vec{a}, \vec{b} \neq \vec{0}$ senkrecht aufeinander?';

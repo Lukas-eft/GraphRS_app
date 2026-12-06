@@ -15,6 +15,10 @@ const MATH_ALLOWED_WORDS = new Set([
   'oder',
   'nur',
   'beide',
+  'über',
+  'gegenkathete',
+  'ankathete',
+  'hypotenuse',
   'min',
   'max',
   'text',
@@ -40,6 +44,17 @@ const MATH_ALLOWED_WORDS = new Set([
   'mathbb',
   'vec',
   'binom',
+  'quad',
+  'mid',
+  'left',
+  'right',
+  'overline',
+  'overrightarrow',
+  'pmatrix',
+  'begin',
+  'end',
+  'square',
+  'perp',
   'rightarrow',
   'Rightarrow',
   'Leftrightarrow',
@@ -129,10 +144,18 @@ export function toLatex(input: string): string {
   s = s.replace(/ℝ/g, '\\mathbb{R}');
   s = s.replace(/°/g, '^{\\circ}');
   s = s.replace(/(?<!\\)%/g, '\\%');
-  s = s.replace(/€/g, '\\,\\text{€}');
+  s = s.replace(/\\text\{€\}/g, '\\text{EURSYMBOL}');
+  s = s.replace(/€/g, '\\,\\text{EURSYMBOL}');
   s = s.replace(/\bcm³/g, '\\,\\text{cm}^{3}');
   s = s.replace(/\bcm²/g, '\\,\\text{cm}^{2}');
   s = s.replace(/(?<!\\text\{)\bcm\b/g, '\\,\\text{cm}');
+
+  // Binomial & German trig fraction labels
+  s = s.replace(/\(\s*([A-Za-z0-9]+)\s+über\s+([A-Za-z0-9]+)\s*\)/gi, '\\binom{$1}{$2}');
+  s = s.replace(
+    /\b(Gegenkathete|Ankathete|Hypotenuse)\s*\/\s*(Gegenkathete|Ankathete|Hypotenuse)\b/g,
+    '\\frac{\\text{$1}}{\\text{$2}}'
+  );
 
   // Clean simple numeric fractions like 1/3 or 2/3 when not already \frac
   if (!s.includes('\\frac')) {
@@ -153,8 +176,13 @@ export function isPureMath(text: string): boolean {
   }
   if (t.includes('$')) return false;
 
-  // Strip \text{...} blocks before checking for prose words
-  const stripped = t.replace(/\\text\{[^}]*\}/g, '');
+  // Strip \text{...}, LaTeX commands, digit-prefixed products (2ab, 4ac), and prime products (u'v, uv')
+  const stripped = t
+    .replace(/\\text\{[^}]*\}/g, ' ')
+    .replace(/\\[a-zA-Z]+/g, ' ')
+    .replace(/\b\d+[A-Za-z]{2,}\b/g, ' ')
+    .replace(/\b[A-Za-z]'[A-Za-z]\b/g, ' ')
+    .replace(/\b[A-Za-z]{2}'/g, ' ');
   const words = stripped.match(/[A-Za-zÄÖÜäöüß]{2,}/g) || [];
   const proseWords = words.filter((w) => !MATH_ALLOWED_WORDS.has(w.toLowerCase()));
   if (proseWords.length > 0) return false;
@@ -178,11 +206,12 @@ export const MathFormula: React.FC<MathFormulaProps> = ({
   const html = useMemo(() => {
     if (!pure) return '';
     try {
-      return katex.renderToString(toLatex(math), {
+      const rendered = katex.renderToString(toLatex(math), {
         displayMode,
         throwOnError: false,
         strict: false,
       });
+      return rendered.replace(/EURSYMBOL/g, '€');
     } catch {
       return '';
     }
