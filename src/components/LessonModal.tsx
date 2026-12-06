@@ -153,7 +153,7 @@ export const LessonModal: React.FC<LessonModalProps> = ({
   return (
     <div className="animate-modal-enter absolute inset-0 z-50 bg-[#09090b] flex flex-col">
       {/* Top bar */}
-      <div className="flex items-center justify-between px-5 pt-5 pb-3 border-b border-[#27272a] bg-[#09090b]">
+      <div className="shrink-0 flex items-center justify-between px-4 pt-3.5 pb-2.5 border-b border-[#27272a] bg-[#09090b]">
         <button
           type="button"
           onClick={onClose}
@@ -246,8 +246,8 @@ export const LessonModal: React.FC<LessonModalProps> = ({
           </button>
         </div>
       ) : (
-        <div className="flex-1 p-5 flex flex-col gap-4 overflow-y-auto no-scrollbar bg-[#09090b] max-w-[680px] mx-auto w-full">
-          <div className="space-y-4 shrink-0">
+        <div className="flex-1 min-h-0 px-4 py-3 flex flex-col gap-2.5 overflow-hidden bg-[#09090b] max-w-[680px] mx-auto w-full">
+          <div className="space-y-2.5 shrink-0">
             {/* Progress bar */}
             <div className="h-1.5 w-full rounded-full bg-[#27272a] overflow-hidden">
               <div
@@ -256,10 +256,10 @@ export const LessonModal: React.FC<LessonModalProps> = ({
               />
             </div>
 
-            {/* Top Explanation Banner (when wrong — or right — shown cleanly at top!) */}
+            {/* Top Explanation Banner (compact, never causes page scroll) */}
             {selectedOption !== null && currentQ && (
               <div
-                className={`animate-accordion-open rounded-2xl border p-3.5 space-y-1 ${
+                className={`animate-accordion-open rounded-2xl border px-3 py-2.5 space-y-0.5 ${
                   isCorrect
                     ? 'border-[#27272a] bg-[#141416]'
                     : 'border-[#dc2626]/40 bg-[#dc2626]/10'
@@ -267,28 +267,28 @@ export const LessonModal: React.FC<LessonModalProps> = ({
               >
                 <div className="flex items-center justify-between gap-2">
                   <p
-                    className={`text-[12.5px] font-semibold ${
+                    className={`text-[12px] font-semibold ${
                       isCorrect ? 'text-[#fafafa]' : 'text-[#dc2626]'
                     }`}
                   >
                     {isCorrect ? 'Richtig gelöst!' : 'Noch nicht ganz richtig'}
                   </p>
                   {!isCorrect && (
-                    <span className="text-[10.5px] font-medium text-[#a1a1aa]">
+                    <span className="text-[10px] font-medium text-[#a1a1aa]">
                       Kommt am Ende nochmal
                     </span>
                   )}
                 </div>
-                <p className="text-[12px] text-[#e4e4e7] leading-relaxed">
+                <p className="text-[11.5px] text-[#e4e4e7] leading-snug line-clamp-2">
                   <SmartMath text={currentQ.explanation} />
                 </p>
               </div>
             )}
 
             {/* Mascot + Question Header */}
-            <div className="flex items-center gap-3.5">
-              <div className="w-16 h-16 rounded-2xl border border-[#27272a] bg-[#141416] flex items-center justify-center shrink-0">
-                <PiMascot state={mascotMood} theme={theme} size={52} />
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-2xl border border-[#27272a] bg-[#141416] flex items-center justify-center shrink-0">
+                <PiMascot state={mascotMood} theme={theme} size={40} />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
@@ -301,7 +301,7 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                     </span>
                   )}
                 </div>
-                <h3 className="text-[17px] font-bold text-[#fafafa] leading-snug mt-0.5">
+                <h3 className="text-[15.5px] font-bold text-[#fafafa] leading-snug mt-0.5">
                   {currentQ ? <SmartMath text={currentQ.prompt} /> : null}
                 </h3>
               </div>
@@ -309,10 +309,10 @@ export const LessonModal: React.FC<LessonModalProps> = ({
 
             {/* LaTeX Formula Box */}
             {currentQ?.formula && (
-              <div className="rounded-2xl border border-[#27272a] bg-[#141416] px-4 py-3.5 text-center text-[#fafafa] overflow-x-auto no-scrollbar">
+              <div className="rounded-2xl border border-[#27272a] bg-[#141416] px-3.5 py-2.5 text-center text-[#fafafa] overflow-x-auto no-scrollbar">
                 <MathFormula
                   math={currentQ.formula}
-                  className="text-[17px] text-[#fafafa]"
+                  className="text-[15.5px] text-[#fafafa]"
                 />
               </div>
             )}
@@ -369,19 +369,19 @@ export const LessonModal: React.FC<LessonModalProps> = ({
             )}
 
             {/* Answer Choices (LaTeX rendered) */}
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-2 gap-2">
               {displayOptions.map((opt, optIdx) => {
                 const isPicked = selectedOption === opt;
                 const isRightOption = opt === currentQ?.correctAnswer;
                 let cls =
-                  'rounded-xl border border-[#27272a] bg-[#141416] hover:border-[#3f3f46] py-3 px-2.5 text-sm font-medium text-[#fafafa] transition-colors cursor-pointer flex items-center justify-center min-h-[48px]';
+                  'rounded-xl border border-[#27272a] bg-[#141416] hover:border-[#3f3f46] py-2.5 px-2 text-[13px] font-medium text-[#fafafa] transition-colors cursor-pointer flex items-center justify-center min-h-[42px]';
                 if (selectedOption !== null) {
                   if (isPicked && isRightOption) {
                     cls =
-                      'keep-dark-btn rounded-xl border border-[#fafafa] bg-[#fafafa] text-[#09090b] py-3 px-2.5 text-sm font-semibold transition-colors flex items-center justify-center min-h-[48px]';
+                      'keep-dark-btn rounded-xl border border-[#fafafa] bg-[#fafafa] text-[#09090b] py-2.5 px-2 text-[13px] font-semibold transition-colors flex items-center justify-center min-h-[42px]';
                   } else if (isPicked && !isRightOption) {
                     cls =
-                      'rounded-xl border border-[#dc2626] bg-[#dc2626]/15 text-[#fafafa] py-3 px-2.5 text-sm font-semibold transition-colors flex items-center justify-center min-h-[48px]';
+                      'rounded-xl border border-[#dc2626] bg-[#dc2626]/15 text-[#fafafa] py-2.5 px-2 text-[13px] font-semibold transition-colors flex items-center justify-center min-h-[42px]';
                   }
                 }
                 return (
@@ -401,9 +401,9 @@ export const LessonModal: React.FC<LessonModalProps> = ({
           {/* Interactive Scratchpad (Draw with finger/Pencil/mouse or Type) filling empty space */}
           <LessonScratchpad theme={theme} resetKey={`${lesson.id}-${stepIdx}`} />
 
-          <div className="space-y-2.5 shrink-0">
+          <div className="space-y-2 shrink-0">
             {saveError && (
-              <p className="text-[11.5px] text-[#dc2626] bg-[#dc2626]/10 border border-[#dc2626]/30 rounded-xl px-3 py-2">
+              <p className="text-[11px] text-[#dc2626] bg-[#dc2626]/10 border border-[#dc2626]/30 rounded-xl px-3 py-1.5">
                 {saveError}
               </p>
             )}
@@ -412,7 +412,7 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                 type="button"
                 disabled={saving}
                 onClick={handleNext}
-                className="keep-dark-btn w-full rounded-xl bg-[#fafafa] hover:bg-[#e4e4e7] text-[#18181b] py-3 text-[13px] font-semibold transition-colors cursor-pointer"
+                className="keep-dark-btn w-full rounded-xl bg-[#fafafa] hover:bg-[#e4e4e7] text-[#18181b] py-2.5 text-[13px] font-semibold transition-colors cursor-pointer"
               >
                 {saving
                   ? 'Fortschritt wird gespeichert...'
@@ -427,7 +427,7 @@ export const LessonModal: React.FC<LessonModalProps> = ({
             <button
               type="button"
               onClick={() => onOpenRelatedTutorial(lesson.related_tutorial_id)}
-              className="w-full rounded-xl border border-[#27272a] bg-[#141416] hover:bg-[#18181b] text-[#fafafa] py-3 text-xs font-semibold transition-colors cursor-pointer"
+              className="w-full rounded-xl border border-[#27272a] bg-[#141416] hover:bg-[#18181b] text-[#fafafa] py-2.5 text-xs font-semibold transition-colors cursor-pointer"
             >
               Hilfe? Video-Tutorial ansehen →
             </button>

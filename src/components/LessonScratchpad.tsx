@@ -416,7 +416,7 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
   const gridPx = Math.max(8, 16 * zoom);
 
   return (
-    <div className="flex-1 min-h-[215px] shrink-0 flex flex-col rounded-2xl border border-[#27272a] bg-[#141416] overflow-hidden">
+    <div className="flex-1 min-h-0 flex flex-col rounded-2xl border border-[#27272a] bg-[#141416] overflow-hidden">
       {/* Compact Top Header with Stift/Text, Zoom & Undo/Clear */}
       <div className="shrink-0 px-2.5 py-1.5 border-b border-[#27272a] flex items-center justify-between gap-1.5 bg-[#141416] relative z-30">
         <div className="flex items-center gap-1.5 min-w-0">
@@ -554,7 +554,7 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
         <div
           ref={containerRef}
           onWheel={handleWheel}
-          className="relative flex-1 min-h-[136px] math-grid bg-[#0e0e10] overflow-hidden"
+          className="relative flex-1 min-h-0 math-grid bg-[#0e0e10] overflow-hidden"
           style={{
             backgroundSize: `${gridPx}px ${gridPx}px`,
             backgroundPosition: `${pan.x}px ${pan.y}px`,
@@ -902,7 +902,7 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
           value={noteText}
           onChange={(e) => setNoteText(e.target.value)}
           placeholder="Nebenrechnung oder Zwischenschritte tippen..."
-          className="flex-1 w-full min-h-[136px] resize-none bg-[#0e0e10] px-3.5 py-2.5 font-mono text-[12.5px] text-[#fafafa] placeholder-[#52525b] focus:outline-none select-text"
+          className="flex-1 w-full min-h-0 resize-none bg-[#0e0e10] px-3.5 py-2.5 font-mono text-[12.5px] text-[#fafafa] placeholder-[#52525b] focus:outline-none select-text"
         />
       )}
     </div>
