@@ -221,9 +221,50 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
 
   const activeChapter = tutorial.chapters[activeChapterIdx];
   const currentSec = Math.round((tutorial.duration_seconds * currentPct) / 100);
-  const currentTimeStr = `${String(Math.floor(currentSec / 60)).padStart(2, '0')}:${String(
-    currentSec % 60
-  ).padStart(2, '0')}`;
+  const currentTimeStr = `${Math.floor(currentSec / 60)}:${String(currentSec % 60).padStart(
+    2,
+    '0'
+  )}`;
+
+  const seekToSeconds = (targetSec: number) => {
+    const dur =
+      hasRealVideo && videoRef.current?.duration && Number.isFinite(videoRef.current.duration)
+        ? videoRef.current.duration
+        : tutorial.duration_seconds || 1;
+    const clampedSec = Math.max(0, Math.min(dur, targetSec));
+    if (hasRealVideo && videoRef.current) {
+      videoRef.current.currentTime = clampedSec;
+    }
+    const pct = (clampedSec / Math.max(1, dur)) * 100;
+    setCurrentPct(pct);
+    onSaveProgress(tutorial.id, Math.round(pct));
+  };
+
+  const handlePrevStep = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    hasInteractedRef.current = true;
+    setControlsVisible(true);
+    scheduleAutoHide();
+    if (tutorial.chapters.length > 1 && activeChapterIdx > 0) {
+      const prevSec = parseTimeToSeconds(tutorial.chapters[activeChapterIdx - 1].time);
+      seekToSeconds(prevSec);
+    } else {
+      seekToSeconds(currentSec - 10);
+    }
+  };
+
+  const handleNextStep = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    hasInteractedRef.current = true;
+    setControlsVisible(true);
+    scheduleAutoHide();
+    if (tutorial.chapters.length > 1 && activeChapterIdx + 1 < tutorial.chapters.length) {
+      const nextSec = parseTimeToSeconds(tutorial.chapters[activeChapterIdx + 1].time);
+      seekToSeconds(nextSec);
+    } else {
+      seekToSeconds(currentSec + 10);
+    }
+  };
 
   const updateVolumeFromPointer = (clientX: number) => {
     const rect = volTrackRef.current?.getBoundingClientRect();
@@ -351,11 +392,121 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
         )}
         {hasRealVideo && (
           <div
-            className={`pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-black/30 transition-opacity duration-300 ${
+            className={`pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-black/45 transition-opacity duration-300 ${
               controlsVisible || !isPlaying ? 'opacity-100' : 'opacity-0'
             }`}
           />
         )}
+
+        {/* Top-Left Close Chevron & Top-Right Settings Gear (exact YouTube Mobile layout) */}
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className={`absolute top-2.5 left-3 right-3 z-30 flex items-center justify-between transition-all duration-300 ${
+            controlsVisible || !isPlaying
+              ? 'opacity-100 translate-y-0'
+              : 'opacity-0 -translate-y-1 pointer-events-none'
+          }`}
+        >
+          <button
+            type="button"
+            onClick={handleClose}
+            title="Video schließen"
+            aria-label="Video schließen"
+            className="w-9 h-9 rounded-full hover:bg-black/45 text-[#fafafa] flex items-center justify-center transition-colors cursor-pointer"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </button>
+
+          {/* Top-Right Settings Gear with Quality Dropdown */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setResMenuOpen((prev) => !prev)}
+              title="Einstellungen & Qualität"
+              aria-label="Einstellungen und Qualität"
+              className="w-9 h-9 rounded-full hover:bg-black/45 text-[#fafafa] flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className={`transition-transform duration-300 ${
+                  resMenuOpen ? 'rotate-45' : 'rotate-0'
+                }`}
+              >
+                <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+            </button>
+
+            {resMenuOpen && (
+              <div className="animate-accordion-open absolute right-0 mt-1.5 w-36 rounded-xl border border-[#27272a] bg-[#09090b]/95 backdrop-blur-md p-1 shadow-2xl text-left z-40">
+                <div className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#71717a]">
+                  Qualität
+                </div>
+                {RESOLUTIONS.map((res) => {
+                  const isSel = res === resolution;
+                  const isHd = res === '1080p' || res === '720p';
+                  return (
+                    <button
+                      key={res}
+                      type="button"
+                      onClick={() => {
+                        setResolution(res);
+                        setResMenuOpen(false);
+                        onShowToast(`Qualität: ${res}`);
+                      }}
+                      className={`w-full px-2.5 py-1.5 rounded-lg text-[11.5px] font-medium flex items-center justify-between cursor-pointer mt-0.5 first:mt-0 ${
+                        isSel
+                          ? 'text-[#fafafa] bg-[#27272a]/70'
+                          : 'text-[#a1a1aa] hover:text-[#fafafa] hover:bg-[#18181b]'
+                      }`}
+                    >
+                      <span>
+                        {res}{' '}
+                        {isHd && <span className="text-[9.5px] text-[#a1a1aa]">HD</span>}
+                      </span>
+                      {isSel && (
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          width="12"
+                          height="12"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2.5"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          className="text-[#fafafa]"
+                        >
+                          <polyline points="20 6 9 17 4 12" />
+                        </svg>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
 
         {!hasRealVideo && (
           <>
@@ -368,316 +519,283 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
           </>
         )}
 
-        <button
-          type="button"
-          aria-label={isPlaying ? 'Pause' : 'Abspielen'}
-          onClick={(e) => {
-            e.stopPropagation();
-            hasInteractedRef.current = true;
-            setIsPlaying((prev) => {
-              const next = !prev;
-              if (!next) setControlsVisible(true);
-              return next;
-            });
-          }}
-          className={`keep-dark-btn relative z-20 ${
-            hasRealVideo ? 'mt-4 bg-[#fafafa]/90' : 'mt-3.5 bg-[#fafafa]'
-          } w-12 h-12 rounded-full text-[#18181b] flex items-center justify-center shadow-lg cursor-pointer hover:scale-105 active:scale-95 transition-all duration-300 ${
-            controlsVisible || !isPlaying
-              ? 'opacity-100 scale-100'
-              : 'opacity-0 scale-90 pointer-events-none'
-          }`}
-        >
-          {isPlaying ? (
-            <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="currentColor">
-              <rect x="6" y="4" width="4" height="16" />
-              <rect x="14" y="4" width="4" height="16" />
-            </svg>
-          ) : (
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="19"
-              height="19"
-              viewBox="0 0 24 24"
-              fill="currentColor"
-              className="ml-0.5"
-            >
-              <polygon points="6 4 20 12 6 20 6 4" />
-            </svg>
-          )}
-        </button>
-
-        {/* Bottom YouTube-Style Control Bar: Progress Bar + Timestamp / Settings / Volume / Fullscreen */}
+        {/* Center 3-Button Row: Prev (|<) · Play/Pause · Next (>|) */}
         <div
           onClick={(e) => e.stopPropagation()}
-          className={`absolute bottom-2 left-3.5 right-3 z-30 space-y-1 transition-all duration-300 ${
+          className={`relative z-20 flex items-center justify-center gap-6 ${
+            hasRealVideo ? 'mt-4' : 'mt-3.5'
+          } transition-all duration-300 ${
+            controlsVisible || !isPlaying
+              ? 'opacity-100 scale-100'
+              : 'opacity-0 scale-95 pointer-events-none'
+          }`}
+        >
+          <button
+            type="button"
+            onClick={handlePrevStep}
+            title="Vorheriges Kapitel / -10s"
+            aria-label="Zurückspringen"
+            className="w-10 h-10 rounded-full bg-black/50 hover:bg-black/70 backdrop-blur-sm text-[#fafafa] flex items-center justify-center transition-all active:scale-95 cursor-pointer"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="17"
+              height="17"
+              viewBox="0 0 24 24"
+              fill="currentColor"
+            >
+              <rect x="4" y="5" width="2.5" height="14" rx="1" />
+              <polygon points="20 5 9 12 20 19 20 5" />
+            </svg>
+          </button>
+
+          <button
+            type="button"
+            aria-label={isPlaying ? 'Pause' : 'Abspielen'}
+            onClick={() => {
+              hasInteractedRef.current = true;
+              setIsPlaying((prev) => {
+                const next = !prev;
+                if (!next) setControlsVisible(true);
+                return next;
+              });
+            }}
+            className="w-14 h-14 rounded-full bg-black/55 hover:bg-black/75 backdrop-blur-sm text-[#fafafa] flex items-center justify-center shadow-lg transition-all hover:scale-105 active:scale-95 cursor-pointer"
+          >
+            {isPlaying ? (
+              <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+                <rect x="6" y="4" width="4" height="16" rx="1" />
+                <rect x="14" y="4" width="4" height="16" rx="1" />
+              </svg>
+            ) : (
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                className="ml-0.5"
+              >
+                <polygon points="6 4 20 12 6 20 6 4" />
+              </svg>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={handleNextStep}
+            title="Nächstes Kapitel / +10s"
+            aria-label="Vorspringen"
+            className="w-10 h-10 rounded-full bg-black/50 hover:bg-black/70 backdrop-blur-sm text-[#fafafa] flex items-center justify-center transition-all active:scale-95 cursor-pointer"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="17"
+              height="17"
+              viewBox="0 0 24 24"
+              fill="currentColor"
+            >
+              <polygon points="4 5 15 12 4 19 4 5" />
+              <rect x="17.5" y="5" width="2.5" height="14" rx="1" />
+            </svg>
+          </button>
+        </div>
+
+        {/* Bottom Overlay: Timestamp Pill (left) + Volume Slider & Diagonal Fullscreen Circle (right) */}
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className={`absolute bottom-3 left-3 right-3 z-30 flex items-center justify-between gap-2 transition-all duration-300 ${
             controlsVisible || !isPlaying
               ? 'opacity-100 translate-y-0'
               : 'opacity-0 translate-y-1 pointer-events-none'
           }`}
         >
-          {/* Full-width 60fps Scrubber Progress Bar */}
-          <div
-            ref={seekTrackRef}
-            role="slider"
-            aria-label="Videoposition"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.round(currentPct)}
-            tabIndex={0}
-            onPointerDown={(e) => {
-              e.stopPropagation();
-              hasInteractedRef.current = true;
-              draggingSeekRef.current = true;
-              setControlsVisible(true);
-              e.currentTarget.setPointerCapture(e.pointerId);
-              updateSeekFromPointer(e.clientX, false);
-            }}
-            onPointerMove={(e) => {
-              if (!draggingSeekRef.current) return;
-              updateSeekFromPointer(e.clientX, false);
-            }}
-            onPointerUp={(e) => {
-              if (!draggingSeekRef.current) return;
-              draggingSeekRef.current = false;
-              updateSeekFromPointer(e.clientX, true);
-            }}
-            onPointerCancel={() => {
-              draggingSeekRef.current = false;
-            }}
-            className="group/seek relative w-full py-2 -my-1.5 cursor-pointer touch-none"
-          >
-            <div className="relative h-1 group-hover/seek:h-1.5 w-full rounded-full bg-[#27272a] transition-[height] duration-150">
-              <div
-                className="progress-bar-fill absolute inset-y-0 left-0 bg-[#fafafa] rounded-full will-change-[width]"
-                style={{ width: `${currentPct}%` }}
-              />
-              <div
-                className="progress-bar-fill pointer-events-none absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-[#fafafa] shadow-md scale-75 group-hover/seek:scale-100 transition-transform duration-150"
-                style={{ left: `${currentPct}%` }}
-              />
-            </div>
+          {/* Timestamp Pill in unified Inter font */}
+          <div className="rounded-full bg-black/55 backdrop-blur-sm px-2.5 py-1 font-sans text-[11.5px] font-medium tabular-nums text-[#e4e4e7]">
+            <span className="text-[#fafafa]">{currentTimeStr}</span>
+            <span className="text-[#a1a1aa] mx-1">/</span>
+            <span className="text-[#d4d4d8]">{tutorial.duration}</span>
           </div>
 
-          {/* Controls Row: Timestamp (left) + Settings, Volume Slider, Fullscreen (right) */}
-          <div className="flex items-center justify-between gap-2 pt-0.5">
-            <div className="font-mono text-[10.5px] text-[#a1a1aa] tabular-nums">
-              <span className="text-[#e4e4e7]">{currentTimeStr}</span> /{' '}
-              <span>{tutorial.duration}</span>
-            </div>
-
-            <div className="flex items-center gap-1.5">
-              {/* YouTube-Style Settings Gear with Upward Quality Dropdown */}
-              <div className="relative">
-                <button
-                  type="button"
-                  onClick={() => setResMenuOpen((prev) => !prev)}
-                  title="Einstellungen & Qualität"
-                  aria-label="Einstellungen und Qualität"
-                  className="w-7 h-7 rounded-lg text-[#e4e4e7] hover:text-[#fafafa] hover:bg-[#18181b]/80 flex items-center justify-center transition-colors cursor-pointer"
-                >
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    className={`transition-transform duration-300 ${
-                      resMenuOpen ? 'rotate-45' : 'rotate-0'
-                    }`}
-                  >
-                    <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
-                    <circle cx="12" cy="12" r="3" />
-                  </svg>
-                </button>
-
-                {resMenuOpen && (
-                  <div className="animate-accordion-open absolute right-0 bottom-9 w-36 rounded-xl border border-[#27272a] bg-[#09090b]/95 backdrop-blur-md p-1 shadow-2xl text-left z-40">
-                    <div className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#71717a]">
-                      Qualität
-                    </div>
-                    {RESOLUTIONS.map((res) => {
-                      const isSel = res === resolution;
-                      const isHd = res === '1080p' || res === '720p';
-                      return (
-                        <button
-                          key={res}
-                          type="button"
-                          onClick={() => {
-                            setResolution(res);
-                            setResMenuOpen(false);
-                            onShowToast(`Qualität: ${res}`);
-                          }}
-                          className={`w-full px-2.5 py-1.5 rounded-lg text-[11.5px] font-medium flex items-center justify-between cursor-pointer mt-0.5 first:mt-0 ${
-                            isSel
-                              ? 'text-[#fafafa] bg-[#27272a]/70'
-                              : 'text-[#a1a1aa] hover:text-[#fafafa] hover:bg-[#18181b]'
-                          }`}
-                        >
-                          <span className={res === 'Auto' ? '' : 'font-mono'}>
-                            {res}{' '}
-                            {isHd && <span className="text-[9px] text-[#a1a1aa]">HD</span>}
-                          </span>
-                          {isSel && (
-                            <svg
-                              xmlns="http://www.w3.org/2000/svg"
-                              width="12"
-                              height="12"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="2.5"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              className="text-[#fafafa]"
-                            >
-                              <polyline points="20 6 9 17 4 12" />
-                            </svg>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-
-              {/* Horizontal Volume Slider (directly left of Fullscreen button) */}
-              <div className="flex items-center gap-1.5 rounded-lg px-1 py-0.5">
-                <button
-                  type="button"
-                  onClick={() => setVolume(volume === 0 ? lastNonZeroVol : 0)}
-                  className="text-[#e4e4e7] hover:text-[#fafafa] transition-colors cursor-pointer flex items-center justify-center"
-                  title="Stummschalten"
-                  aria-label="Stummschalten"
-                >
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
-                    {volume === 0 ? (
-                      <>
-                        <line x1="22" x2="16" y1="9" y2="15" />
-                        <line x1="16" x2="22" y1="9" y2="15" />
-                      </>
-                    ) : volume < 50 ? (
-                      <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
-                    ) : (
-                      <>
-                        <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
-                        <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
-                      </>
-                    )}
-                  </svg>
-                </button>
-                <div
-                  ref={volTrackRef}
-                  role="slider"
-                  aria-label="Lautstärke"
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={volume}
-                  tabIndex={0}
-                  onPointerDown={(e) => {
-                    e.stopPropagation();
-                    draggingVolRef.current = true;
-                    e.currentTarget.setPointerCapture(e.pointerId);
-                    updateVolumeFromPointer(e.clientX);
-                  }}
-                  onPointerMove={(e) => {
-                    if (!draggingVolRef.current) return;
-                    updateVolumeFromPointer(e.clientX);
-                  }}
-                  onPointerUp={() => {
-                    draggingVolRef.current = false;
-                  }}
-                  onPointerCancel={() => {
-                    draggingVolRef.current = false;
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'ArrowUp' || e.key === 'ArrowRight') {
-                      e.preventDefault();
-                      setVolume((v) => {
-                        const next = Math.min(100, v + 5);
-                        if (next > 0) setLastNonZeroVol(next);
-                        return next;
-                      });
-                    } else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') {
-                      e.preventDefault();
-                      setVolume((v) => Math.max(0, v - 5));
-                    }
-                  }}
-                  className="relative w-14 py-2 -my-1 flex items-center cursor-pointer touch-none"
-                >
-                  <div className="relative h-[3.5px] w-full rounded-full bg-[#3f3f46]">
-                    <div
-                      className="progress-bar-fill absolute inset-y-0 left-0 bg-[#fafafa] rounded-full"
-                      style={{ width: `${volume}%` }}
-                    />
-                    <div
-                      className="progress-bar-fill pointer-events-none absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-[#fafafa] shadow-md"
-                      style={{ left: `${volume}%` }}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Fullscreen Button (bottom-right corner) */}
+          <div className="flex items-center gap-2">
+            {/* Horizontal Volume Slider Pill (left of Fullscreen button) */}
+            <div className="flex items-center gap-1.5 rounded-full bg-black/55 backdrop-blur-sm px-2.5 py-1.5">
               <button
                 type="button"
-                onClick={handleToggleFullscreen}
-                title={isFullscreen ? 'Vollbild beenden' : 'Vollbild'}
-                aria-label={isFullscreen ? 'Vollbild beenden' : 'Vollbild'}
-                className="w-7 h-7 rounded-lg text-[#e4e4e7] hover:text-[#fafafa] hover:bg-[#18181b]/80 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                onClick={() => setVolume(volume === 0 ? lastNonZeroVol : 0)}
+                className="text-[#fafafa] hover:text-[#e4e4e7] transition-colors cursor-pointer flex items-center justify-center"
+                title="Stummschalten"
+                aria-label="Stummschalten"
               >
-                {isFullscreen ? (
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M8 3v3a2 2 0 0 1-2 2H3" />
-                    <path d="M21 8h-3a2 2 0 0 1-2-2V3" />
-                    <path d="M3 16h3a2 2 0 0 1 2 2v3" />
-                    <path d="M16 21v-3a2 2 0 0 1 2-2h3" />
-                  </svg>
-                ) : (
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M8 3H5a2 2 0 0 0-2 2v3" />
-                    <path d="M21 8V5a2 2 0 0 0-2-2h-3" />
-                    <path d="M3 16v3a2 2 0 0 0 2 2h3" />
-                    <path d="M16 21h3a2 2 0 0 0 2-2v-3" />
-                  </svg>
-                )}
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                  {volume === 0 ? (
+                    <>
+                      <line x1="22" x2="16" y1="9" y2="15" />
+                      <line x1="16" x2="22" y1="9" y2="15" />
+                    </>
+                  ) : volume < 50 ? (
+                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                  ) : (
+                    <>
+                      <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                      <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+                    </>
+                  )}
+                </svg>
               </button>
+              <div
+                ref={volTrackRef}
+                role="slider"
+                aria-label="Lautstärke"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={volume}
+                tabIndex={0}
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  draggingVolRef.current = true;
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                  updateVolumeFromPointer(e.clientX);
+                }}
+                onPointerMove={(e) => {
+                  if (!draggingVolRef.current) return;
+                  updateVolumeFromPointer(e.clientX);
+                }}
+                onPointerUp={() => {
+                  draggingVolRef.current = false;
+                }}
+                onPointerCancel={() => {
+                  draggingVolRef.current = false;
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'ArrowUp' || e.key === 'ArrowRight') {
+                    e.preventDefault();
+                    setVolume((v) => {
+                      const next = Math.min(100, v + 5);
+                      if (next > 0) setLastNonZeroVol(next);
+                      return next;
+                    });
+                  } else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') {
+                    e.preventDefault();
+                    setVolume((v) => Math.max(0, v - 5));
+                  }
+                }}
+                className="relative w-14 py-2 -my-1.5 flex items-center cursor-pointer touch-none"
+              >
+                <div className="relative h-[3.5px] w-full rounded-full bg-white/30">
+                  <div
+                    className="progress-bar-fill absolute inset-y-0 left-0 bg-[#fafafa] rounded-full"
+                    style={{ width: `${volume}%` }}
+                  />
+                  <div
+                    className="progress-bar-fill pointer-events-none absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-[#fafafa] shadow-md"
+                    style={{ left: `${volume}%` }}
+                  />
+                </div>
+              </div>
             </div>
+
+            {/* Bottom-Right Circular Fullscreen Button (exact diagonal arrows) */}
+            <button
+              type="button"
+              onClick={handleToggleFullscreen}
+              title={isFullscreen ? 'Vollbild beenden' : 'Vollbild'}
+              aria-label={isFullscreen ? 'Vollbild beenden' : 'Vollbild'}
+              className="w-9 h-9 rounded-full bg-black/55 hover:bg-black/75 backdrop-blur-sm text-[#fafafa] flex items-center justify-center transition-all active:scale-95 cursor-pointer shrink-0"
+            >
+              {isFullscreen ? (
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <polyline points="4 14 10 14 10 20" />
+                  <polyline points="20 10 14 10 14 4" />
+                  <line x1="14" x2="21" y1="10" y2="3" />
+                  <line x1="3" x2="10" y1="21" y2="14" />
+                </svg>
+              ) : (
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <polyline points="15 3 21 3 21 9" />
+                  <polyline points="9 21 3 21 3 15" />
+                  <line x1="21" x2="14" y1="3" y2="10" />
+                  <line x1="3" x2="10" y1="21" y2="14" />
+                </svg>
+              )}
+            </button>
+          </div>
+        </div>
+
+        {/* Flush Bottom-Edge 60fps YouTube Scrubber Progress Bar */}
+        <div
+          ref={seekTrackRef}
+          role="slider"
+          aria-label="Videoposition"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(currentPct)}
+          tabIndex={0}
+          onClick={(e) => e.stopPropagation()}
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            hasInteractedRef.current = true;
+            draggingSeekRef.current = true;
+            setControlsVisible(true);
+            e.currentTarget.setPointerCapture(e.pointerId);
+            updateSeekFromPointer(e.clientX, false);
+          }}
+          onPointerMove={(e) => {
+            if (!draggingSeekRef.current) return;
+            updateSeekFromPointer(e.clientX, false);
+          }}
+          onPointerUp={(e) => {
+            if (!draggingSeekRef.current) return;
+            draggingSeekRef.current = false;
+            updateSeekFromPointer(e.clientX, true);
+          }}
+          onPointerCancel={() => {
+            draggingSeekRef.current = false;
+          }}
+          className="group/seek absolute bottom-0 left-0 right-0 z-30 pt-2.5 cursor-pointer touch-none"
+        >
+          <div className="relative h-[3px] group-hover/seek:h-[5px] w-full bg-white/25 transition-[height] duration-150">
+            <div
+              className="progress-bar-fill absolute inset-y-0 left-0 bg-[#fafafa] will-change-[width]"
+              style={{ width: `${currentPct}%` }}
+            />
+            <div
+              className={`progress-bar-fill pointer-events-none absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-[#fafafa] shadow-md transition-opacity duration-200 ${
+                controlsVisible || !isPlaying ? 'opacity-100' : 'opacity-0 group-hover/seek:opacity-100'
+              }`}
+              style={{ left: `${currentPct}%` }}
+            />
           </div>
         </div>
       </div>
