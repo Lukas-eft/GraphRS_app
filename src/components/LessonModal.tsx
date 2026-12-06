@@ -265,20 +265,13 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                     : 'border-[#dc2626]/40 bg-[#dc2626]/10'
                 }`}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <p
-                    className={`text-[12px] font-semibold ${
-                      isCorrect ? 'text-[#fafafa]' : 'text-[#dc2626]'
-                    }`}
-                  >
-                    {isCorrect ? 'Richtig gelöst!' : 'Noch nicht ganz richtig'}
-                  </p>
-                  {!isCorrect && (
-                    <span className="text-[10px] font-medium text-[#a1a1aa]">
-                      Kommt am Ende nochmal
-                    </span>
-                  )}
-                </div>
+                <p
+                  className={`text-[12px] font-semibold ${
+                    isCorrect ? 'text-[#fafafa]' : 'text-[#dc2626]'
+                  }`}
+                >
+                  {isCorrect ? 'Richtig gelöst!' : 'Noch nicht ganz richtig'}
+                </p>
                 <p className="text-[11.5px] text-[#e4e4e7] leading-snug line-clamp-2">
                   <SmartMath text={currentQ.explanation} />
                 </p>
