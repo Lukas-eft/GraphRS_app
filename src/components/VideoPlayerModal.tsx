@@ -366,6 +366,7 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
             <video
               ref={videoRef}
               src={tutorial.video_url}
+              poster={tutorial.thumbnail_url || undefined}
               playsInline
               preload="metadata"
               onLoadedMetadata={(e) => {

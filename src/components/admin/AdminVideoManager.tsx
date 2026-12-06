@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   deleteTutorialAsAdmin,
+  deleteTutorialThumbnailFromStorage,
+  uploadTutorialThumbnail,
   uploadTutorialVideo,
   upsertTutorialAsAdmin,
 } from '../../lib/api';
@@ -27,6 +29,7 @@ const THUMB_TYPES = [
   { id: 'slope', label: 'Steigungsdreieck' },
 ];
 const MAX_VIDEO_BYTES = 200 * 1024 * 1024;
+const MAX_THUMB_BYTES = 5 * 1024 * 1024;
 
 const INPUT_CLASS =
   'w-full rounded-xl border border-[#27272a] bg-[#09090b] px-3 py-2 text-[13px] text-[#fafafa] placeholder-[#71717a] focus:outline-none focus:border-[#52525b] transition-colors';
@@ -64,6 +67,8 @@ interface TutorialDraft {
   chapters: TutorialChapter[];
   video_url: string;
   video_storage_path: string;
+  thumbnail_url: string;
+  thumbnail_storage_path: string;
 }
 
 function createEmptyDraft(nextSortOrder: number): TutorialDraft {
@@ -87,6 +92,8 @@ function createEmptyDraft(nextSortOrder: number): TutorialDraft {
     ],
     video_url: '',
     video_storage_path: '',
+    thumbnail_url: '',
+    thumbnail_storage_path: '',
   };
 }
 
@@ -107,6 +114,9 @@ export const AdminVideoManager: React.FC<AdminVideoManagerProps> = ({
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [localPreviewUrl, setLocalPreviewUrl] = useState<string | null>(null);
   const [dragActive, setDragActive] = useState(false);
+  const [selectedThumbFile, setSelectedThumbFile] = useState<File | null>(null);
+  const [localThumbPreviewUrl, setLocalThumbPreviewUrl] = useState<string | null>(null);
+  const [thumbDragActive, setThumbDragActive] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [confirmDeleteActive, setConfirmDeleteActive] = useState(false);
@@ -115,12 +125,19 @@ export const AdminVideoManager: React.FC<AdminVideoManagerProps> = ({
   const [advancedOpen, setAdvancedOpen] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const thumbInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     return () => {
       if (localPreviewUrl) URL.revokeObjectURL(localPreviewUrl);
     };
   }, [localPreviewUrl]);
+
+  useEffect(() => {
+    return () => {
+      if (localThumbPreviewUrl) URL.revokeObjectURL(localThumbPreviewUrl);
+    };
+  }, [localThumbPreviewUrl]);
 
   const filteredTutorials = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -155,6 +172,22 @@ export const AdminVideoManager: React.FC<AdminVideoManagerProps> = ({
     }
   };
 
+  const handleSelectThumbFile = (file: File | undefined | null) => {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setFormError('Bitte wähle eine gültige Bilddatei (.jpg, .png, .webp, .gif).');
+      return;
+    }
+    if (file.size > MAX_THUMB_BYTES) {
+      setFormError('Das Thumbnail darf maximal 5 MB groß sein.');
+      return;
+    }
+    setFormError(null);
+    setSelectedThumbFile(file);
+    if (localThumbPreviewUrl) URL.revokeObjectURL(localThumbPreviewUrl);
+    setLocalThumbPreviewUrl(URL.createObjectURL(file));
+  };
+
   const handleLoadedVideoMetadata = (e: React.SyntheticEvent<HTMLVideoElement>) => {
     const vid = e.currentTarget;
     if (vid.duration && Number.isFinite(vid.duration) && vid.duration > 0) {
@@ -172,7 +205,12 @@ export const AdminVideoManager: React.FC<AdminVideoManagerProps> = ({
       URL.revokeObjectURL(localPreviewUrl);
       setLocalPreviewUrl(null);
     }
+    if (localThumbPreviewUrl) {
+      URL.revokeObjectURL(localThumbPreviewUrl);
+      setLocalThumbPreviewUrl(null);
+    }
     setSelectedFile(null);
+    setSelectedThumbFile(null);
     setFormError(null);
     setConfirmDeleteActive(false);
     if (compact) setMobilePane('editor');
@@ -194,6 +232,8 @@ export const AdminVideoManager: React.FC<AdminVideoManagerProps> = ({
       chapters: Array.isArray(t.chapters) ? t.chapters.map((c) => ({ ...c })) : [],
       video_url: t.video_url || '',
       video_storage_path: t.video_storage_path || '',
+      thumbnail_url: t.thumbnail_url || '',
+      thumbnail_storage_path: t.thumbnail_storage_path || '',
     });
   };
 
@@ -202,7 +242,12 @@ export const AdminVideoManager: React.FC<AdminVideoManagerProps> = ({
       URL.revokeObjectURL(localPreviewUrl);
       setLocalPreviewUrl(null);
     }
+    if (localThumbPreviewUrl) {
+      URL.revokeObjectURL(localThumbPreviewUrl);
+      setLocalThumbPreviewUrl(null);
+    }
     setSelectedFile(null);
+    setSelectedThumbFile(null);
     setFormError(null);
     setConfirmDeleteActive(false);
     if (compact) setMobilePane('editor');
@@ -230,6 +275,9 @@ export const AdminVideoManager: React.FC<AdminVideoManagerProps> = ({
     try {
       let videoUrl = draft.video_url.trim();
       let storagePath = draft.video_storage_path.trim();
+      let thumbUrl = draft.thumbnail_url.trim();
+      let thumbStoragePath = draft.thumbnail_storage_path.trim();
+      const prevThumbStoragePath = loadedTutorial?.thumbnail_storage_path || '';
 
       if (selectedFile) {
         setUploading(true);
@@ -237,6 +285,14 @@ export const AdminVideoManager: React.FC<AdminVideoManagerProps> = ({
         setUploading(false);
         videoUrl = uploaded.publicUrl;
         storagePath = uploaded.storagePath;
+      }
+
+      if (selectedThumbFile) {
+        setUploading(true);
+        const uploadedThumb = await uploadTutorialThumbnail(selectedThumbFile);
+        setUploading(false);
+        thumbUrl = uploadedThumb.publicUrl;
+        thumbStoragePath = uploadedThumb.storagePath;
       }
 
       const durSecs =
@@ -264,7 +320,13 @@ export const AdminVideoManager: React.FC<AdminVideoManagerProps> = ({
         chapters: draft.chapters.filter((c) => c.label.trim().length > 0),
         video_url: videoUrl || null,
         video_storage_path: storagePath || null,
+        thumbnail_url: thumbUrl || null,
+        thumbnail_storage_path: thumbStoragePath || null,
       });
+
+      if (prevThumbStoragePath && prevThumbStoragePath !== thumbStoragePath) {
+        await deleteTutorialThumbnailFromStorage(prevThumbStoragePath).catch(() => {});
+      }
 
       const nextList = tutorials.some((t) => t.id === saved.id)
         ? tutorials.map((t) => (t.id === saved.id ? saved : t))
@@ -276,12 +338,19 @@ export const AdminVideoManager: React.FC<AdminVideoManagerProps> = ({
         URL.revokeObjectURL(localPreviewUrl);
         setLocalPreviewUrl(null);
       }
+      if (localThumbPreviewUrl) {
+        URL.revokeObjectURL(localThumbPreviewUrl);
+        setLocalThumbPreviewUrl(null);
+      }
       setSelectedFile(null);
+      setSelectedThumbFile(null);
       setDraft({
         ...draft,
         id: saved.id,
         video_url: saved.video_url || '',
         video_storage_path: saved.video_storage_path || '',
+        thumbnail_url: saved.thumbnail_url || '',
+        thumbnail_storage_path: saved.thumbnail_storage_path || '',
       });
       onShowToast(
         draft.id ? `Tutorial „${saved.title}“ aktualisiert!` : `Tutorial „${saved.title}“ erstellt!`
@@ -314,6 +383,7 @@ export const AdminVideoManager: React.FC<AdminVideoManagerProps> = ({
   };
 
   const previewVideoSrc = localPreviewUrl || draft.video_url || '';
+  const previewThumbSrc = localThumbPreviewUrl || draft.thumbnail_url || '';
   const loadedTutorial = draft.id ? tutorials.find((t) => t.id === draft.id) : undefined;
   const showList = !compact || mobilePane === 'list';
   const showEditor = !compact || mobilePane === 'editor';
@@ -622,6 +692,7 @@ export const AdminVideoManager: React.FC<AdminVideoManagerProps> = ({
             <div className="rounded-xl border border-[#27272a] bg-black overflow-hidden">
               <video
                 src={previewVideoSrc}
+                poster={previewThumbSrc || undefined}
                 controls
                 preload="metadata"
                 onLoadedMetadata={handleLoadedVideoMetadata}
@@ -629,6 +700,103 @@ export const AdminVideoManager: React.FC<AdminVideoManagerProps> = ({
               />
             </div>
           )}
+
+          {/* Custom Video Thumbnail Upload */}
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              setThumbDragActive(true);
+            }}
+            onDragLeave={() => setThumbDragActive(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setThumbDragActive(false);
+              handleSelectThumbFile(e.dataTransfer.files?.[0]);
+            }}
+            className={`rounded-2xl border border-dashed p-3.5 transition-colors ${
+              thumbDragActive
+                ? 'border-[#fafafa] bg-[#18181b]'
+                : 'border-[#27272a] bg-[#09090b] hover:border-[#3f3f46]'
+            }`}
+          >
+            <input
+              ref={thumbInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              onChange={(e) => handleSelectThumbFile(e.target.files?.[0])}
+              className="hidden"
+            />
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0 w-full sm:w-auto">
+                <div className="w-[84px] h-[48px] rounded-lg border border-[#27272a] bg-[#141416] math-grid overflow-hidden flex items-center justify-center shrink-0">
+                  {previewThumbSrc ? (
+                    <img
+                      src={previewThumbSrc}
+                      alt="Video Thumbnail"
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="#71717a"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <rect width="18" height="18" x="3" y="3" rx="2" ry="2" />
+                      <circle cx="9" cy="9" r="2" />
+                      <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
+                    </svg>
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[12.5px] font-semibold text-[#fafafa] truncate">
+                    {selectedThumbFile
+                      ? selectedThumbFile.name
+                      : draft.thumbnail_url
+                      ? 'Eigenes Thumbnail aktiv'
+                      : 'Video-Thumbnail (optional)'}
+                  </p>
+                  <p className="text-[11px] text-[#71717a] mt-0.5">
+                    16:9 empfohlen · JPG, PNG, WebP · max. 5 MB
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {previewThumbSrc && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (localThumbPreviewUrl) {
+                        URL.revokeObjectURL(localThumbPreviewUrl);
+                        setLocalThumbPreviewUrl(null);
+                      }
+                      setSelectedThumbFile(null);
+                      setDraft((prev) => ({
+                        ...prev,
+                        thumbnail_url: '',
+                        thumbnail_storage_path: '',
+                      }));
+                    }}
+                    className="rounded-xl border border-[#27272a] bg-[#141416] hover:border-[#dc2626]/50 hover:text-[#dc2626] px-2.5 py-2 text-[11.5px] font-medium text-[#a1a1aa] transition-colors cursor-pointer"
+                  >
+                    Entfernen
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => thumbInputRef.current?.click()}
+                  className="rounded-xl border border-[#27272a] bg-[#141416] hover:bg-[#18181b] px-3 py-2 text-[12px] font-semibold text-[#fafafa] transition-colors cursor-pointer"
+                >
+                  {previewThumbSrc ? 'Ändern' : 'Bild wählen'}
+                </button>
+              </div>
+            </div>
+          </div>
 
           {/* Core Metadata */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

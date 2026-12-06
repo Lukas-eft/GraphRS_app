@@ -350,33 +350,41 @@ export const TutorialsView: React.FC<TutorialsViewProps> = ({
           className="rounded-[22px] border border-[#27272a] bg-[#141416] overflow-hidden transition-colors hover:border-[#3f3f46] cursor-pointer group"
         >
           <div className="relative h-[168px] w-full bg-[#111113] math-grid border-b border-[#27272a] overflow-hidden flex items-center justify-center">
-            <svg viewBox="0 0 340 168" className="absolute inset-0 w-full h-full opacity-80">
-              <line x1="40" y1="138" x2="310" y2="138" stroke="#3f3f46" strokeWidth="1.2" />
-              <line x1="72" y1="22" x2="72" y2="152" stroke="#3f3f46" strokeWidth="1.2" />
-              <polyline points="305,134 311,138 305,142" fill="none" stroke="#52525b" strokeWidth="1.2" />
-              <polyline points="68,27 72,21 76,27" fill="none" stroke="#52525b" strokeWidth="1.2" />
-              <line
-                x1="56"
-                y1="148"
-                x2="270"
-                y2="34"
-                stroke="#fafafa"
-                strokeWidth="2"
-                strokeLinecap="round"
-                opacity="0.65"
-                className="svg-accent-stroke"
+            {featured.thumbnail_url ? (
+              <img
+                src={featured.thumbnail_url}
+                alt={featured.title}
+                className="absolute inset-0 w-full h-full object-cover"
               />
-              <circle cx="110" cy="119" r="3.5" fill="#09090b" stroke="#fafafa" strokeWidth="1.8" className="svg-accent-stroke" />
-              <circle cx="162" cy="91" r="3.5" fill="#09090b" stroke="#fafafa" strokeWidth="1.8" className="svg-accent-stroke" />
-              <circle cx="214" cy="64" r="4" fill="#fafafa" className="svg-accent-fill" />
-              <line x1="214" y1="64" x2="214" y2="138" stroke="#71717a" strokeWidth="1" strokeDasharray="3 3" />
-              <line x1="72" y1="64" x2="214" y2="64" stroke="#71717a" strokeWidth="1" strokeDasharray="3 3" />
-              <text x="220" y="124" fill="#a1a1aa" fontFamily="JetBrains Mono, monospace" fontSize="11">
-                {featured.formula}
-              </text>
-            </svg>
+            ) : (
+              <svg viewBox="0 0 340 168" className="absolute inset-0 w-full h-full opacity-80">
+                <line x1="40" y1="138" x2="310" y2="138" stroke="#3f3f46" strokeWidth="1.2" />
+                <line x1="72" y1="22" x2="72" y2="152" stroke="#3f3f46" strokeWidth="1.2" />
+                <polyline points="305,134 311,138 305,142" fill="none" stroke="#52525b" strokeWidth="1.2" />
+                <polyline points="68,27 72,21 76,27" fill="none" stroke="#52525b" strokeWidth="1.2" />
+                <line
+                  x1="56"
+                  y1="148"
+                  x2="270"
+                  y2="34"
+                  stroke="#fafafa"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  opacity="0.65"
+                  className="svg-accent-stroke"
+                />
+                <circle cx="110" cy="119" r="3.5" fill="#09090b" stroke="#fafafa" strokeWidth="1.8" className="svg-accent-stroke" />
+                <circle cx="162" cy="91" r="3.5" fill="#09090b" stroke="#fafafa" strokeWidth="1.8" className="svg-accent-stroke" />
+                <circle cx="214" cy="64" r="4" fill="#fafafa" className="svg-accent-fill" />
+                <line x1="214" y1="64" x2="214" y2="138" stroke="#71717a" strokeWidth="1" strokeDasharray="3 3" />
+                <line x1="72" y1="64" x2="214" y2="64" stroke="#71717a" strokeWidth="1" strokeDasharray="3 3" />
+                <text x="220" y="124" fill="#a1a1aa" fontFamily="JetBrains Mono, monospace" fontSize="11">
+                  {featured.formula}
+                </text>
+              </svg>
+            )}
 
-            <div className="absolute inset-0 bg-gradient-to-t from-[#141416] via-transparent to-[#09090b]/40" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#141416] via-black/15 to-[#09090b]/45" />
 
             <span className="keep-dark-badge absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full border border-[#3f3f46] bg-[#09090b]/85 backdrop-blur-sm px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-[#fafafa]">
               <span className="w-1.5 h-1.5 rounded-full bg-[#fafafa]" />
@@ -471,14 +479,17 @@ export const TutorialsView: React.FC<TutorialsViewProps> = ({
                 className="group rounded-2xl border border-[#27272a] bg-[#141416] hover:border-[#3f3f46] hover:bg-[#18181b] p-3 flex items-center gap-3.5 transition-all cursor-pointer"
               >
                 <div className="relative w-[104px] h-[66px] rounded-xl border border-[#27272a] bg-[#0e0e10] math-grid shrink-0 overflow-hidden flex items-center justify-center">
-                  <MiniThumbnailSVG type={t.thumb_type} />
-                  <div className="absolute inset-0 bg-black/15 group-hover:bg-black/0 transition-colors" />
-                  {t.video_url && (
-                    <span className="keep-dark-badge absolute top-1 left-1 rounded bg-[#09090b]/90 border border-[#27272a] px-1.5 py-0.5 font-mono text-[8.5px] font-bold uppercase tracking-wider text-[#fafafa]">
-                      Video
-                    </span>
+                  {t.thumbnail_url ? (
+                    <img
+                      src={t.thumbnail_url}
+                      alt={t.title}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <MiniThumbnailSVG type={t.thumb_type} />
                   )}
-                  <span className="keep-dark-badge absolute bottom-1 right-1 rounded bg-[#09090b]/90 border border-[#27272a] px-1.5 py-0.5 font-mono text-[9.5px] font-medium text-[#e4e4e7]">
+                  <div className="absolute inset-0 bg-black/15 group-hover:bg-black/0 transition-colors" />
+                  <span className="keep-dark-badge absolute bottom-1 right-1 rounded bg-[#09090b]/90 border border-[#27272a] px-1.5 py-0.5 font-sans text-[9.5px] font-medium tabular-nums text-[#e4e4e7]">
                     {t.duration}
                   </span>
                   {progressPct > 0 && (

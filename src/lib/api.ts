@@ -936,12 +936,106 @@ export async function deleteTutorialVideoFromStorage(storagePath: string): Promi
   await supabase.storage.from('tutorial-videos').remove([storagePath]);
 }
 
+async function compressThumbnailToBlob(
+  file: File
+): Promise<{ blob: Blob; ext: string; contentType: string }> {
+  const MAX_W = 1280;
+  const MAX_H = 720;
+  const imgUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Thumbnail konnte nicht geladen werden.'));
+      el.src = imgUrl;
+    });
+
+    const scale = Math.min(1, MAX_W / Math.max(1, img.width), MAX_H / Math.max(1, img.height));
+    const w = Math.max(1, Math.round(img.width * scale));
+    const h = Math.max(1, Math.round(img.height * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      return { blob: file, ext: 'jpg', contentType: file.type || 'image/jpeg' };
+    }
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, w, h);
+
+    const webpBlob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob((b) => resolve(b), 'image/webp', 0.85)
+    );
+    if (webpBlob && webpBlob.size > 0) {
+      return { blob: webpBlob, ext: 'webp', contentType: 'image/webp' };
+    }
+    const jpegBlob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob((b) => resolve(b), 'image/jpeg', 0.88)
+    );
+    if (jpegBlob && jpegBlob.size > 0) {
+      return { blob: jpegBlob, ext: 'jpg', contentType: 'image/jpeg' };
+    }
+    return { blob: file, ext: 'jpg', contentType: file.type || 'image/jpeg' };
+  } finally {
+    URL.revokeObjectURL(imgUrl);
+  }
+}
+
+export async function uploadTutorialThumbnail(
+  file: File
+): Promise<{ publicUrl: string; storagePath: string }> {
+  if (!file.type.startsWith('image/')) {
+    throw new Error('Bitte wähle eine gültige Bilddatei (JPG, PNG, WebP oder GIF).');
+  }
+  if (file.size > MAX_AVATAR_BYTES) {
+    throw new Error('Das Thumbnail darf maximal 5 MB groß sein.');
+  }
+
+  const { blob, ext, contentType } = await compressThumbnailToBlob(file);
+  const baseName =
+    file.name
+      .replace(/\.[^.]+$/, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 40) || 'thumb';
+  const storagePath = `${Date.now()}-${baseName}.${ext}`;
+
+  const { error: uploadErr } = await supabase.storage
+    .from('tutorial-thumbnails')
+    .upload(storagePath, blob, {
+      cacheControl: '3600',
+      upsert: false,
+      contentType,
+    });
+
+  if (uploadErr) {
+    throw new Error(`Thumbnail-Upload fehlgeschlagen: ${uploadErr.message}`);
+  }
+
+  const { data } = supabase.storage.from('tutorial-thumbnails').getPublicUrl(storagePath);
+  return {
+    publicUrl: data.publicUrl,
+    storagePath,
+  };
+}
+
+export async function deleteTutorialThumbnailFromStorage(storagePath: string): Promise<void> {
+  if (!storagePath) return;
+  await supabase.storage.from('tutorial-thumbnails').remove([storagePath]);
+}
+
 export async function upsertTutorialAsAdmin(
   payload: Omit<Tutorial, 'id'> & { id?: string }
 ): Promise<Tutorial> {
   const safeVideoUrl = payload.video_url?.trim() || null;
   if (safeVideoUrl && !/^https:\/\/.+/i.test(safeVideoUrl)) {
     throw new Error('Ungültige Video-URL: Nur sichere HTTPS-Links sind erlaubt.');
+  }
+  const safeThumbUrl = payload.thumbnail_url?.trim() || null;
+  if (safeThumbUrl && !/^https:\/\/.+/i.test(safeThumbUrl)) {
+    throw new Error('Ungültige Thumbnail-URL: Nur sichere HTTPS-Links sind erlaubt.');
   }
 
   const id =
@@ -972,8 +1066,10 @@ export async function upsertTutorialAsAdmin(
     is_featured: payload.is_featured,
     sort_order: payload.sort_order,
     chapters: payload.chapters,
-    video_url: payload.video_url || null,
+    video_url: safeVideoUrl,
     video_storage_path: payload.video_storage_path || null,
+    thumbnail_url: safeThumbUrl,
+    thumbnail_storage_path: payload.thumbnail_storage_path || null,
   };
 
   const { data, error } = await supabase
@@ -996,6 +1092,9 @@ export async function deleteTutorialAsAdmin(tutorial: Tutorial): Promise<void> {
   }
   if (tutorial.video_storage_path) {
     await deleteTutorialVideoFromStorage(tutorial.video_storage_path);
+  }
+  if (tutorial.thumbnail_storage_path) {
+    await deleteTutorialThumbnailFromStorage(tutorial.thumbnail_storage_path);
   }
 }
 

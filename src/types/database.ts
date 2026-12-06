@@ -99,6 +99,8 @@ export interface Tutorial {
   chapters: TutorialChapter[];
   video_url?: string | null;
   video_storage_path?: string | null;
+  thumbnail_url?: string | null;
+  thumbnail_storage_path?: string | null;
 }
 
 export interface UserTutorialProgress {
