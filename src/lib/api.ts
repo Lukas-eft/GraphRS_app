@@ -31,23 +31,49 @@ export function computeInitials(name: string): string {
 }
 
 export function computeUsername(name: string, email?: string): string {
-  const base = (name.trim().split(/\s+/)[0] || email?.split('@')[0] || 'lerner')
+  const raw = name.trim().split(/\s+/)[0] || email?.split('@')[0] || 'lerner';
+  const base = raw
     .toLowerCase()
+    .replace(/ä/g, 'ae')
+    .replace(/ö/g, 'oe')
+    .replace(/ü/g, 'ue')
+    .replace(/ß/g, 'ss')
     .replace(/[^a-z0-9_]/g, '');
   return base || 'lerner';
 }
 
-function getTodayIso(): string {
-  const d = new Date();
+function formatLocalIsoDate(d: Date): string {
   const year = d.getFullYear();
   const month = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
 }
 
+function getTodayIso(): string {
+  return formatLocalIsoDate(new Date());
+}
+
+function getLast7DaysStartIso(): string {
+  const d = new Date();
+  d.setDate(d.getDate() - 6);
+  return formatLocalIsoDate(d);
+}
+
+function computeConsecutiveStreak(activityDates: string[], todayIso: string): number {
+  const activeSet = new Set(activityDates);
+  activeSet.add(todayIso);
+  let streak = 0;
+  const cursor = new Date(`${todayIso}T12:00:00`);
+  while (activeSet.has(formatLocalIsoDate(cursor))) {
+    streak += 1;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  return Math.max(1, streak);
+}
+
 /**
  * Fetches curriculum courses from Supabase matching school_type, branch, and grade_level.
- * Returns the exact grade+branch match first, plus other grades in the same school_type/branch.
+ * Prioritizes exact grade + branch, then grade + ALL, then same grade in same school_type.
  */
 async function fetchCurriculumCourses(
   schoolType: string,
@@ -58,15 +84,25 @@ async function fetchCurriculumCourses(
     .from('courses')
     .select('*')
     .eq('school_type', schoolType)
-    .in('branch', [branch, 'ALL'])
     .order('sort_order', { ascending: true });
 
   const allMatchingSchool = (data || []) as Course[];
-  const exactGrade = allMatchingSchool.find(
+  const exactGradeBranch = allMatchingSchool.find(
     (c) => c.grade_level === gradeLevel && c.branch === branch
   );
-  const gradeFallback = allMatchingSchool.find((c) => c.grade_level === gradeLevel);
-  const primary = exactGrade || gradeFallback || allMatchingSchool[0];
+  const exactGradeAll = allMatchingSchool.find(
+    (c) => c.grade_level === gradeLevel && c.branch === 'ALL'
+  );
+  const exactGradeAnyBranch = allMatchingSchool.find((c) => c.grade_level === gradeLevel);
+  const branchFallback = allMatchingSchool.find(
+    (c) => c.branch === branch || c.branch === 'ALL'
+  );
+  const primary =
+    exactGradeBranch ||
+    exactGradeAll ||
+    exactGradeAnyBranch ||
+    branchFallback ||
+    allMatchingSchool[0];
 
   if (!primary) {
     // Ultimate fallback if a combination has no dedicated curriculum course
@@ -189,7 +225,7 @@ export async function signInWithEmail(email: string, password: string): Promise<
 }
 
 export async function signOutUser(): Promise<void> {
-  await supabase.auth.signOut();
+  await supabase.auth.signOut({ scope: 'local' });
 }
 
 export async function loadUserWorkspace(userId: string): Promise<WorkspaceData> {
@@ -258,8 +294,7 @@ export async function loadUserWorkspace(userId: string): Promise<WorkspaceData> 
     const { data: joinedCourseData } = await supabase
       .from('courses')
       .select('*')
-      .in('id', joinedIds)
-      .eq('is_default', false);
+      .in('id', joinedIds);
     customJoinedCourses = (joinedCourseData || []) as Course[];
   }
 
@@ -340,6 +375,15 @@ export async function loadUserWorkspace(userId: string): Promise<WorkspaceData> 
     tutorialProgress[row.tutorial_id] = row as UserTutorialProgress;
   });
 
+  const dailyActivity = (activityRes.data || []) as DailyActivity[];
+  const weekStartIso = getLast7DaysStartIso();
+  const rollingWeekMinutes = dailyActivity
+    .filter((a) => a.activity_date >= weekStartIso)
+    .reduce((sum, a) => sum + (a.minutes_learned || 0), 0);
+  if (dailyActivity.length > 0) {
+    profile = { ...profile, total_minutes_week: rollingWeekMinutes };
+  }
+
   return {
     profile,
     courses,
@@ -347,7 +391,7 @@ export async function loadUserWorkspace(userId: string): Promise<WorkspaceData> 
     lessonProgress,
     tutorials: (tutorialsRes.data || []) as Tutorial[],
     tutorialProgress,
-    dailyActivity: (activityRes.data || []) as DailyActivity[],
+    dailyActivity,
     leaderboard: (leaderboardRes.data || []) as LeaderboardEntry[],
   };
 }
@@ -405,9 +449,11 @@ export async function updateProfileInDb(
   userId: string,
   patch: Partial<Profile>
 ): Promise<Profile> {
+  // Never allow client-side updates to modify is_admin
+  const { is_admin: _ignoredAdmin, ...safePatch } = patch;
   const { data, error } = await supabase
     .from('profiles')
-    .update({ ...patch, updated_at: new Date().toISOString() })
+    .update({ ...safePatch, updated_at: new Date().toISOString() })
     .eq('id', userId)
     .select('*')
     .single();
@@ -435,104 +481,49 @@ export async function joinCourseByCode(
   userId: string,
   rawCode: string
 ): Promise<{ course: Course; lessons: Lesson[] }> {
-  const cleanCode = rawCode.trim().toUpperCase();
+  const cleanCode = rawCode.trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
   if (cleanCode.length < 4) {
-    throw new Error('Bitte gib einen gültigen Code ein (mind. 4 Zeichen).');
+    throw new Error('Bitte gib einen gültigen Code ein (mind. 4 Zeichen, nur Buchstaben/Zahlen/-).');
   }
 
-  const { data: existingCourse } = await supabase
+  const { data: existingCourse, error: lookupErr } = await supabase
     .from('courses')
     .select('*')
-    .ilike('code', cleanCode)
+    .eq('code', cleanCode)
     .maybeSingle();
 
-  let course: Course;
-
-  if (existingCourse) {
-    course = existingCourse as Course;
-  } else {
-    const slug = `custom-${cleanCode.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now().toString(36).slice(-4)}`;
-    const { data: created, error: createErr } = await supabase
-      .from('courses')
-      .insert({
-        id: slug,
-        title: `Kurs ${cleanCode}`,
-        code: cleanCode,
-        section_label: 'Klassen-Kurs · Einheit 01',
-        unit_title: 'Individuelle Übungen.',
-        is_default: false,
-        sort_order: 90,
-        created_by: userId,
-      })
-      .select('*')
-      .single();
-
-    if (createErr || !created) {
-      throw new Error(createErr?.message || 'Kurs konnte nicht erstellt werden.');
-    }
-    course = created as Course;
-
-    await supabase.from('lessons').insert([
-      {
-        id: `${slug}-l1`,
-        course_id: course.id,
-        sort_order: 1,
-        unit_label: 'Einheit 01',
-        title: 'Grundlagen-Check',
-        subtitle: `Startlektion für ${cleanCode}`,
-        duration_minutes: 3,
-        xp_reward: 50,
-        node_type: 'lesson',
-        related_tutorial_id: 't1',
-        curriculum_ref: cleanCode,
-        questions: [
-          {
-            prompt: 'Fasse den Term zusammen.',
-            formula: '4x + 3x - 2x',
-            options: ['5x', '7x', '9x', '5x²'],
-            correctAnswer: '5x',
-            explanation: '4 + 3 - 2 = 5, also 5x.',
-          },
-        ],
-      },
-      {
-        id: `${slug}-l2`,
-        course_id: course.id,
-        sort_order: 2,
-        unit_label: 'Einheit 02',
-        title: 'Gleichungen meistern',
-        subtitle: 'Äquivalenzumformungen üben',
-        duration_minutes: 4,
-        xp_reward: 55,
-        node_type: 'lesson',
-        related_tutorial_id: 't2',
-        curriculum_ref: cleanCode,
-        questions: [
-          {
-            prompt: 'Löse die Gleichung nach x auf.',
-            formula: '3x + 6 = 21',
-            options: ['x = 3', 'x = 5', 'x = 7', 'x = 9'],
-            correctAnswer: 'x = 5',
-            explanation: '3x = 15, also x = 5.',
-          },
-        ],
-      },
-    ]);
+  if (lookupErr) {
+    throw new Error(lookupErr.message);
   }
 
-  await supabase
+  if (!existingCourse) {
+    throw new Error('Kein Kurs mit diesem Code gefunden. Bitte prüfe den Code deiner Lehrkraft.');
+  }
+
+  const course = existingCourse as Course;
+
+  const { error: enrollErr } = await supabase
     .from('user_courses')
     .upsert({ user_id: userId, course_id: course.id }, { onConflict: 'user_id,course_id' });
 
-  await supabase
+  if (enrollErr) {
+    throw new Error(enrollErr.message);
+  }
+
+  const { error: profErr } = await supabase
     .from('profiles')
     .update({ active_course_id: course.id, updated_at: new Date().toISOString() })
     .eq('id', userId);
+
+  if (profErr) {
+    throw new Error(profErr.message);
+  }
 
   const { data: courseLessons } = await supabase
     .from('lessons')
     .select('*')
     .eq('course_id', course.id)
+    .order('section_index', { ascending: true })
     .order('sort_order', { ascending: true });
 
   return { course, lessons: (courseLessons || []) as Lesson[] };
@@ -552,6 +543,51 @@ export async function completeLessonInDb(params: {
   const { userId, lesson, score, profile } = params;
   const nowIso = new Date().toISOString();
   const today = getTodayIso();
+
+  // Prefer server-side SECURITY DEFINER RPC when installed
+  const { error: rpcError } = await supabase.rpc('complete_lesson_secure', {
+    p_lesson_id: lesson.id,
+    p_score: score,
+  });
+
+  if (!rpcError) {
+    const [profRes, progRes, todayActRes, leaderboard] = await Promise.all([
+      supabase.from('profiles').select('*').eq('id', userId).single(),
+      supabase
+        .from('user_lesson_progress')
+        .select('*')
+        .eq('user_id', userId)
+        .eq('lesson_id', lesson.id)
+        .single(),
+      supabase
+        .from('daily_activity')
+        .select('*')
+        .eq('user_id', userId)
+        .eq('activity_date', today)
+        .maybeSingle(),
+      fetchRealLeaderboard(),
+    ]);
+
+    return {
+      profile: (profRes.data || profile) as Profile,
+      lessonProgress: progRes.data as UserLessonProgress,
+      todayActivity: (todayActRes.data || {
+        activity_date: today,
+        minutes_learned: lesson.duration_minutes,
+        lessons_completed: 1,
+        xp_earned: lesson.xp_reward,
+      }) as DailyActivity,
+      leaderboard,
+    };
+  }
+
+  // Fallback when complete_lesson_secure RPC is not yet deployed
+  const isMissingRpc =
+    rpcError.code === 'PGRST202' ||
+    rpcError.message.toLowerCase().includes('complete_lesson_secure');
+  if (!isMissingRpc) {
+    throw new Error(rpcError.message);
+  }
 
   // Guard: do not allow repeating / re-awarding XP for an already completed lesson
   const { data: existingProgress } = await supabase
@@ -628,11 +664,28 @@ export async function completeLessonInDb(params: {
     .select('*')
     .single();
 
-  const nextWeeklyXp = profile.weekly_xp + lesson.xp_reward;
-  const nextTotalXp = profile.total_xp + lesson.xp_reward;
-  const nextWeekMinutes = profile.total_minutes_week + lesson.duration_minutes;
-  const nextStreak = Math.max(1, profile.streak_days);
-  const nextBestStreak = Math.max(profile.best_streak_days, nextStreak);
+  // Compute accurate streak and rolling 7-day weekly XP/minutes from daily_activity + fresh DB profile
+  const [{ data: freshProfData }, { data: allActivities }] = await Promise.all([
+    supabase.from('profiles').select('*').eq('id', userId).maybeSingle(),
+    supabase
+      .from('daily_activity')
+      .select('activity_date, minutes_learned, lessons_completed, xp_earned')
+      .eq('user_id', userId)
+      .order('activity_date', { ascending: false }),
+  ]);
+
+  const baseProfile = (freshProfData as Profile | null) || profile;
+  const activityRows = (allActivities || []) as DailyActivity[];
+  const weekStartIso = getLast7DaysStartIso();
+  const recentWeek = activityRows.filter((a) => a.activity_date >= weekStartIso);
+  const nextWeeklyXp = recentWeek.reduce((sum, a) => sum + (a.xp_earned || 0), 0);
+  const nextWeekMinutes = recentWeek.reduce((sum, a) => sum + (a.minutes_learned || 0), 0);
+  const nextTotalXp = baseProfile.total_xp + lesson.xp_reward;
+  const nextStreak = computeConsecutiveStreak(
+    activityRows.filter((a) => a.lessons_completed > 0 || a.minutes_learned > 0).map((a) => a.activity_date),
+    today
+  );
+  const nextBestStreak = Math.max(baseProfile.best_streak_days, nextStreak);
 
   const updatedProfile = await updateProfileInDb(userId, {
     weekly_xp: nextWeeklyXp,
@@ -684,6 +737,7 @@ export async function saveTutorialProgressInDb(
   const clamped = Math.max(0, Math.min(100, Math.round(progressPercent)));
   const status: 'new' | 'in_progress' | 'completed' =
     clamped >= 95 ? 'completed' : clamped > 0 ? 'in_progress' : 'new';
+  const nowIso = new Date().toISOString();
 
   const { data, error } = await supabase
     .from('user_tutorial_progress')
@@ -693,18 +747,45 @@ export async function saveTutorialProgressInDb(
         tutorial_id: tutorialId,
         progress_percent: clamped,
         status,
-        updated_at: new Date().toISOString(),
+        updated_at: nowIso,
       },
       { onConflict: 'user_id,tutorial_id' }
     )
     .select('*')
-    .single();
+    .maybeSingle();
 
-  if (error || !data) {
-    throw new Error(error?.message || 'Videofortschritt konnte nicht gespeichert werden.');
+  if (!error && data) {
+    return data as UserTutorialProgress;
   }
 
-  return data as UserTutorialProgress;
+  // Fallback on conflict / 409 if unique index on (user_id, tutorial_id) differs
+  const { data: existing } = await supabase
+    .from('user_tutorial_progress')
+    .select('*')
+    .eq('user_id', userId)
+    .eq('tutorial_id', tutorialId)
+    .maybeSingle();
+
+  if (existing) {
+    const { data: updated, error: updErr } = await supabase
+      .from('user_tutorial_progress')
+      .update({
+        progress_percent: clamped,
+        status,
+        updated_at: nowIso,
+      })
+      .eq('user_id', userId)
+      .eq('tutorial_id', tutorialId)
+      .select('*')
+      .single();
+
+    if (updErr || !updated) {
+      throw new Error(updErr?.message || 'Videofortschritt konnte nicht aktualisiert werden.');
+    }
+    return updated as UserTutorialProgress;
+  }
+
+  throw new Error(error?.message || 'Videofortschritt konnte nicht gespeichert werden.');
 }
 
 function translateAuthError(message: string): string {
@@ -722,4 +803,213 @@ function translateAuthError(message: string): string {
     return 'Bitte gib eine gültige E-Mail-Adresse ein.';
   }
   return message;
+}
+
+// ============================================================================
+// ADMIN PANEL APIs (Protected server-side via is_current_user_admin() RLS)
+// ============================================================================
+
+export interface AdminCatalogData {
+  courses: Course[];
+  lessons: Lesson[];
+  tutorials: Tutorial[];
+}
+
+export async function fetchAdminCatalog(): Promise<AdminCatalogData> {
+  const [coursesRes, lessonsRes, tutorialsRes] = await Promise.all([
+    supabase.from('courses').select('*').order('sort_order', { ascending: true }),
+    supabase
+      .from('lessons')
+      .select('*')
+      .order('course_id', { ascending: true })
+      .order('section_index', { ascending: true })
+      .order('sort_order', { ascending: true }),
+    supabase.from('tutorials').select('*').order('sort_order', { ascending: true }),
+  ]);
+
+  if (coursesRes.error) throw new Error(coursesRes.error.message);
+  if (lessonsRes.error) throw new Error(lessonsRes.error.message);
+  if (tutorialsRes.error) throw new Error(tutorialsRes.error.message);
+
+  return {
+    courses: (coursesRes.data || []) as Course[],
+    lessons: (lessonsRes.data || []) as Lesson[],
+    tutorials: (tutorialsRes.data || []) as Tutorial[],
+  };
+}
+
+export async function uploadTutorialVideo(
+  file: File
+): Promise<{ publicUrl: string; storagePath: string }> {
+  const ext = (file.name.split('.').pop() || 'mp4').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const baseName = file.name
+    .replace(/\.[^.]+$/, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48) || 'video';
+  const storagePath = `${Date.now()}-${baseName}.${ext || 'mp4'}`;
+
+  const { error: uploadErr } = await supabase.storage
+    .from('tutorial-videos')
+    .upload(storagePath, file, {
+      cacheControl: '3600',
+      upsert: false,
+      contentType: file.type || 'video/mp4',
+    });
+
+  if (uploadErr) {
+    throw new Error(`Video-Upload fehlgeschlagen: ${uploadErr.message}`);
+  }
+
+  const { data } = supabase.storage.from('tutorial-videos').getPublicUrl(storagePath);
+  return {
+    publicUrl: data.publicUrl,
+    storagePath,
+  };
+}
+
+export async function deleteTutorialVideoFromStorage(storagePath: string): Promise<void> {
+  if (!storagePath) return;
+  await supabase.storage.from('tutorial-videos').remove([storagePath]);
+}
+
+export async function upsertTutorialAsAdmin(
+  payload: Omit<Tutorial, 'id'> & { id?: string }
+): Promise<Tutorial> {
+  const id =
+    payload.id ||
+    `tut-${payload.title
+      .toLowerCase()
+      .replace(/ä/g, 'ae')
+      .replace(/ö/g, 'oe')
+      .replace(/ü/g, 'ue')
+      .replace(/ß/g, 'ss')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 24)}-${Date.now().toString(36).slice(-4)}`;
+
+  const row = {
+    id,
+    course_id: payload.course_id || null,
+    unit_label: payload.unit_label,
+    section_label: payload.section_label,
+    category: payload.category,
+    title: payload.title,
+    subtitle: payload.subtitle,
+    description: payload.description,
+    duration: payload.duration,
+    duration_seconds: payload.duration_seconds,
+    formula: payload.formula,
+    thumb_type: payload.thumb_type,
+    is_featured: payload.is_featured,
+    sort_order: payload.sort_order,
+    chapters: payload.chapters,
+    video_url: payload.video_url || null,
+    video_storage_path: payload.video_storage_path || null,
+  };
+
+  const { data, error } = await supabase
+    .from('tutorials')
+    .upsert(row, { onConflict: 'id' })
+    .select('*')
+    .single();
+
+  if (error || !data) {
+    throw new Error(error?.message || 'Tutorial konnte nicht gespeichert werden.');
+  }
+
+  return data as Tutorial;
+}
+
+export async function deleteTutorialAsAdmin(tutorial: Tutorial): Promise<void> {
+  const { error } = await supabase.from('tutorials').delete().eq('id', tutorial.id);
+  if (error) {
+    throw new Error(error.message);
+  }
+  if (tutorial.video_storage_path) {
+    await deleteTutorialVideoFromStorage(tutorial.video_storage_path);
+  }
+}
+
+export async function upsertLessonAsAdmin(
+  payload: Omit<Lesson, 'id'> & { id?: string }
+): Promise<Lesson> {
+  const id =
+    payload.id ||
+    `les-${payload.course_id.slice(0, 12)}-s${payload.section_index ?? 1}-${Date.now().toString(36)}`;
+
+  const row = {
+    id,
+    course_id: payload.course_id,
+    section_index: payload.section_index ?? 1,
+    section_title: payload.section_title || 'Grundlagen',
+    sort_order: payload.sort_order,
+    unit_label: payload.unit_label,
+    title: payload.title,
+    subtitle: payload.subtitle,
+    duration_minutes: payload.duration_minutes,
+    xp_reward: payload.xp_reward,
+    node_type: payload.node_type,
+    related_tutorial_id: payload.related_tutorial_id || null,
+    curriculum_ref: payload.curriculum_ref || '',
+    questions: payload.questions,
+  };
+
+  const { data, error } = await supabase
+    .from('lessons')
+    .upsert(row, { onConflict: 'id' })
+    .select('*')
+    .single();
+
+  if (error || !data) {
+    throw new Error(error?.message || 'Lektion konnte nicht gespeichert werden.');
+  }
+
+  return data as Lesson;
+}
+
+export async function deleteLessonAsAdmin(lessonId: string): Promise<void> {
+  const { error } = await supabase.from('lessons').delete().eq('id', lessonId);
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
+export async function createCourseAsAdmin(payload: {
+  title: string;
+  code: string;
+  school_type: string;
+  branch: string;
+  grade_level: string;
+  section_label: string;
+  unit_title: string;
+}): Promise<Course> {
+  const cleanCode = payload.code.trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
+  const id = `course-${cleanCode.toLowerCase() || Date.now().toString(36)}-${Date.now()
+    .toString(36)
+    .slice(-3)}`;
+
+  const { data, error } = await supabase
+    .from('courses')
+    .insert({
+      id,
+      title: payload.title.trim(),
+      code: cleanCode || null,
+      school_type: payload.school_type || null,
+      branch: payload.branch || null,
+      grade_level: payload.grade_level || null,
+      section_label: payload.section_label.trim() || 'Abschnitt 01 · Einheit 01',
+      unit_title: payload.unit_title.trim() || 'Grundlagen.',
+      is_default: false,
+      sort_order: 80,
+    })
+    .select('*')
+    .single();
+
+  if (error || !data) {
+    throw new Error(error?.message || 'Kurs konnte nicht erstellt werden.');
+  }
+
+  return data as Course;
 }

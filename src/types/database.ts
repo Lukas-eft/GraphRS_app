@@ -20,6 +20,7 @@ export interface Profile {
   total_xp: number;
   total_minutes_week: number;
   onboarding_completed: boolean;
+  is_admin?: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -95,6 +96,8 @@ export interface Tutorial {
   is_featured: boolean;
   sort_order: number;
   chapters: TutorialChapter[];
+  video_url?: string | null;
+  video_storage_path?: string | null;
 }
 
 export interface UserTutorialProgress {
@@ -139,4 +142,5 @@ export type AppView =
   | 'tutorials'
   | 'liga'
   | 'profil'
-  | 'settings';
+  | 'settings'
+  | 'admin';

@@ -198,11 +198,15 @@ export const TutorialsView: React.FC<TutorialsViewProps> = ({
   }, [tutorials, activeCategory, searchQuery]);
 
   const featuredProgress = featured
-    ? tutorialProgress[featured.id]?.progress_percent ?? 65
-    : 65;
+    ? tutorialProgress[featured.id]?.progress_percent ?? 0
+    : 0;
   const featuredElapsed = featured
     ? formatSeconds((featured.duration_seconds * featuredProgress) / 100)
-    : '4:20';
+    : '0:00';
+  const totalPlaylistMinutes = useMemo(
+    () => Math.max(1, Math.round(tutorials.reduce((sum, t) => sum + (t.duration_seconds || 0), 0) / 60)),
+    [tutorials]
+  );
 
   return (
     <div className="flex-1 overflow-y-auto no-scrollbar px-5 pt-4 pb-32 space-y-5">
@@ -284,10 +288,11 @@ export const TutorialsView: React.FC<TutorialsViewProps> = ({
                 strokeWidth="2"
                 strokeLinecap="round"
                 opacity="0.65"
+                className="svg-accent-stroke"
               />
-              <circle cx="110" cy="119" r="3.5" fill="#09090b" stroke="#fafafa" strokeWidth="1.8" />
-              <circle cx="162" cy="91" r="3.5" fill="#09090b" stroke="#fafafa" strokeWidth="1.8" />
-              <circle cx="214" cy="64" r="4" fill="#fafafa" />
+              <circle cx="110" cy="119" r="3.5" fill="#09090b" stroke="#fafafa" strokeWidth="1.8" className="svg-accent-stroke" />
+              <circle cx="162" cy="91" r="3.5" fill="#09090b" stroke="#fafafa" strokeWidth="1.8" className="svg-accent-stroke" />
+              <circle cx="214" cy="64" r="4" fill="#fafafa" className="svg-accent-fill" />
               <line x1="214" y1="64" x2="214" y2="138" stroke="#71717a" strokeWidth="1" strokeDasharray="3 3" />
               <line x1="72" y1="64" x2="214" y2="64" stroke="#71717a" strokeWidth="1" strokeDasharray="3 3" />
               <text x="220" y="124" fill="#a1a1aa" fontFamily="JetBrains Mono, monospace" fontSize="11">
@@ -297,16 +302,16 @@ export const TutorialsView: React.FC<TutorialsViewProps> = ({
 
             <div className="absolute inset-0 bg-gradient-to-t from-[#141416] via-transparent to-[#09090b]/40" />
 
-            <span className="absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full border border-[#3f3f46] bg-[#09090b]/85 backdrop-blur-sm px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-[#fafafa]">
+            <span className="keep-dark-badge absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full border border-[#3f3f46] bg-[#09090b]/85 backdrop-blur-sm px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-[#fafafa]">
               <span className="w-1.5 h-1.5 rounded-full bg-[#fafafa]" />
-              Weiter ansehen
+              {featuredProgress > 0 ? 'Weiter ansehen' : 'Empfohlen'}
             </span>
 
-            <span className="absolute top-3 right-3 rounded-md border border-[#27272a] bg-[#09090b]/85 backdrop-blur-sm px-2 py-0.5 font-mono text-[11px] font-medium text-[#e4e4e7]">
+            <span className="keep-dark-badge absolute top-3 right-3 rounded-md border border-[#27272a] bg-[#09090b]/85 backdrop-blur-sm px-2 py-0.5 font-mono text-[11px] font-medium text-[#e4e4e7]">
               {featured.duration}
             </span>
 
-            <div className="relative z-10 w-14 h-14 rounded-full bg-[#fafafa] text-[#18181b] flex items-center justify-center play-pill-shadow group-hover:scale-105 transition-transform">
+            <div className="keep-dark-btn relative z-10 w-14 h-14 rounded-full bg-[#fafafa] text-[#18181b] flex items-center justify-center play-pill-shadow group-hover:scale-105 transition-transform">
               <svg
                 xmlns="http://www.w3.org/2000/svg"
                 width="22"
@@ -351,7 +356,7 @@ export const TutorialsView: React.FC<TutorialsViewProps> = ({
             <div className="flex items-center gap-3">
               <div className="flex-1 h-1.5 rounded-full bg-[#27272a] overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-[#fafafa] transition-all"
+                  className="progress-bar-fill h-full rounded-full bg-[#fafafa] transition-all"
                   style={{ width: `${featuredProgress}%` }}
                 />
               </div>
@@ -394,12 +399,17 @@ export const TutorialsView: React.FC<TutorialsViewProps> = ({
                 <div className="relative w-[104px] h-[66px] rounded-xl border border-[#27272a] bg-[#0e0e10] math-grid shrink-0 overflow-hidden flex items-center justify-center">
                   <MiniThumbnailSVG type={t.thumb_type} />
                   <div className="absolute inset-0 bg-black/15 group-hover:bg-black/0 transition-colors" />
-                  <span className="absolute bottom-1 right-1 rounded bg-[#09090b]/90 border border-[#27272a] px-1.5 py-0.5 font-mono text-[9.5px] font-medium text-[#e4e4e7]">
+                  {t.video_url && (
+                    <span className="keep-dark-badge absolute top-1 left-1 rounded bg-[#09090b]/90 border border-[#27272a] px-1.5 py-0.5 font-mono text-[8.5px] font-bold uppercase tracking-wider text-[#fafafa]">
+                      Video
+                    </span>
+                  )}
+                  <span className="keep-dark-badge absolute bottom-1 right-1 rounded bg-[#09090b]/90 border border-[#27272a] px-1.5 py-0.5 font-mono text-[9.5px] font-medium text-[#e4e4e7]">
                     {t.duration}
                   </span>
                   {progressPct > 0 && (
                     <div className="absolute bottom-0 left-0 right-0 h-[2.5px] bg-[#27272a]">
-                      <div className="h-full bg-[#fafafa]" style={{ width: `${progressPct}%` }} />
+                      <div className="progress-bar-fill h-full bg-[#fafafa]" style={{ width: `${progressPct}%` }} />
                     </div>
                   )}
                 </div>
@@ -429,7 +439,7 @@ export const TutorialsView: React.FC<TutorialsViewProps> = ({
                       </span>
                     ) : status === 'in_progress' ? (
                       <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#fafafa]">
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#fafafa]" />
+                        <span className="status-dot-accent w-1.5 h-1.5 rounded-full bg-[#fafafa]" />
                         {progressPct}%
                       </span>
                     ) : (
@@ -456,9 +466,9 @@ export const TutorialsView: React.FC<TutorialsViewProps> = ({
             <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
               Prüfungsvorbereitung
             </p>
-            <p className="text-[14px] font-semibold text-[#fafafa]">Kompakt-Playlist: Terme</p>
+            <p className="text-[14px] font-semibold text-[#fafafa]">Kompakt-Playlist: Alle Themen</p>
             <p className="text-[12px] text-[#a1a1aa]">
-              Alle {tutorials.length} Videos am Stück · 27 Min.
+              Alle {tutorials.length} Videos am Stück · {totalPlaylistMinutes} Min.
             </p>
           </div>
           <button

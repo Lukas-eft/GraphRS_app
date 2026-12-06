@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   playCorrectSound,
   playLessonCompleteSound,
@@ -12,14 +12,31 @@ import type { Lesson } from '../types/database';
 interface LessonModalProps {
   lesson: Lesson | null;
   theme: 'dark' | 'light';
+  previewMode?: boolean;
   onClose: () => void;
   onCompleteLesson: (lesson: Lesson, score: number) => Promise<void>;
   onOpenRelatedTutorial: (tutorialId: string | null) => void;
 }
 
+function deduplicateOptions(options: string[], correctAnswer: string): string[] {
+  const seen = new Set<string>();
+  const unique: string[] = [];
+  for (const opt of options) {
+    if (!seen.has(opt)) {
+      seen.add(opt);
+      unique.push(opt);
+    }
+  }
+  if (correctAnswer && !seen.has(correctAnswer)) {
+    unique.unshift(correctAnswer);
+  }
+  return unique;
+}
+
 export const LessonModal: React.FC<LessonModalProps> = ({
   lesson,
   theme,
+  previewMode = false,
   onClose,
   onCompleteLesson,
   onOpenRelatedTutorial,
@@ -27,42 +44,62 @@ export const LessonModal: React.FC<LessonModalProps> = ({
   const [questionIdx, setQuestionIdx] = useState(0);
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
   const [isCorrect, setIsCorrect] = useState<boolean | null>(null);
-  const [correctCount, setCorrectCount] = useState(0);
+  const [firstTryCorrectCount, setFirstTryCorrectCount] = useState(0);
+  const [wrongIndices, setWrongIndices] = useState<Set<number>>(() => new Set());
   const [mascotMood, setMascotMood] = useState<PiState>('thinking');
   const [finished, setFinished] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   useEffect(() => {
     setQuestionIdx(0);
     setSelectedOption(null);
     setIsCorrect(null);
-    setCorrectCount(0);
+    setFirstTryCorrectCount(0);
+    setWrongIndices(new Set());
     setMascotMood('thinking');
     setFinished(false);
     setSaving(false);
+    setSaveError(null);
   }, [lesson?.id]);
 
-  if (!lesson) return null;
-
-  const questions = lesson.questions.length > 0 ? lesson.questions : [];
+  const questions = useMemo(
+    () => (lesson && lesson.questions.length > 0 ? lesson.questions : []),
+    [lesson]
+  );
   const currentQ = questions[questionIdx];
+  const displayOptions = useMemo(
+    () => (currentQ ? deduplicateOptions(currentQ.options || [], currentQ.correctAnswer) : []),
+    [currentQ]
+  );
+
+  if (!lesson) return null;
 
   const handleSelectOption = (opt: string) => {
     if (!currentQ || selectedOption !== null) return;
     setSelectedOption(opt);
+    setSaveError(null);
     const right = opt === currentQ.correctAnswer;
     setIsCorrect(right);
     if (right) {
-      setCorrectCount((prev) => prev + 1);
+      if (!wrongIndices.has(questionIdx)) {
+        setFirstTryCorrectCount((prev) => prev + 1);
+      }
       setMascotMood('happy');
       playCorrectSound();
     } else {
+      setWrongIndices((prev) => {
+        const next = new Set(prev);
+        next.add(questionIdx);
+        return next;
+      });
       setMascotMood('sad');
       playWrongSound();
     }
   };
 
   const handleNext = async () => {
+    setSaveError(null);
     if (questionIdx + 1 < questions.length) {
       playTapSound();
       setQuestionIdx((prev) => prev + 1);
@@ -72,11 +109,23 @@ export const LessonModal: React.FC<LessonModalProps> = ({
     } else {
       setSaving(true);
       setMascotMood('happy');
-      const finalScore = Math.round((correctCount / Math.max(1, questions.length)) * 100);
+      const finalScore = Math.round((firstTryCorrectCount / Math.max(1, questions.length)) * 100);
+      if (previewMode) {
+        playLessonCompleteSound();
+        setFinished(true);
+        setSaving(false);
+        return;
+      }
       try {
         await onCompleteLesson(lesson, finalScore);
         playLessonCompleteSound();
         setFinished(true);
+      } catch (err) {
+        setSaveError(
+          err instanceof Error
+            ? err.message
+            : 'Fortschritt konnte nicht gespeichert werden. Bitte erneut versuchen.'
+        );
       } finally {
         setSaving(false);
       }
@@ -118,6 +167,7 @@ export const LessonModal: React.FC<LessonModalProps> = ({
           Abbrechen
         </button>
         <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
+          {previewMode ? 'Vorschau · ' : ''}
           {lesson.unit_label} · Aufgabe {Math.min(questionIdx + 1, questions.length)}/{questions.length}
         </span>
         <span className="w-12" />
@@ -128,14 +178,20 @@ export const LessonModal: React.FC<LessonModalProps> = ({
           <PiMascot state="happy" theme={theme} size={132} />
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
-              Lektion abgeschlossen
+              {previewMode ? 'Vorschau beendet' : 'Lektion abgeschlossen'}
             </p>
             <h3 className="text-[24px] font-bold tracking-tight text-[#fafafa] mt-1">
               Stark gemacht!
             </h3>
             <p className="text-[13px] text-[#a1a1aa] mt-1.5">
-              Du hast <span className="font-mono text-[#fafafa]">+{lesson.xp_reward} XP</span> gesammelt
-              und deinen Fortschritt gespeichert.
+              {previewMode ? (
+                'Im Vorschau-Modus werden keine XP oder Fortschritte gespeichert.'
+              ) : (
+                <>
+                  Du hast <span className="font-mono text-[#fafafa]">+{lesson.xp_reward} XP</span> gesammelt
+                  und deinen Fortschritt gespeichert.
+                </>
+              )}
             </p>
           </div>
 
@@ -149,7 +205,7 @@ export const LessonModal: React.FC<LessonModalProps> = ({
             <div className="rounded-2xl border border-[#27272a] bg-[#141416] p-3">
               <p className="text-[10px] uppercase tracking-[0.12em] text-[#a1a1aa]">Treffer</p>
               <p className="font-mono text-[20px] font-bold text-[#fafafa] mt-0.5">
-                {correctCount}/{questions.length}
+                {firstTryCorrectCount}/{questions.length}
               </p>
             </div>
           </div>
@@ -162,14 +218,28 @@ export const LessonModal: React.FC<LessonModalProps> = ({
             Weiter zum Lernpfad
           </button>
         </div>
+      ) : questions.length === 0 ? (
+        <div className="flex-1 p-6 flex flex-col items-center justify-center text-center space-y-4 bg-[#09090b]">
+          <PiMascot state="thinking" theme={theme} size={110} />
+          <p className="text-sm font-semibold text-[#fafafa]">
+            Für diese Lektion sind noch keine Aufgaben hinterlegt.
+          </p>
+          <button
+            type="button"
+            onClick={onClose}
+            className="keep-dark-btn rounded-full bg-[#fafafa] text-[#18181b] px-6 py-2.5 text-xs font-semibold cursor-pointer"
+          >
+            Zurück zum Lernpfad
+          </button>
+        </div>
       ) : (
         <div className="flex-1 p-5 flex flex-col justify-between overflow-y-auto no-scrollbar bg-[#09090b]">
           <div className="space-y-4">
             {/* Progress bar */}
             <div className="h-1.5 w-full rounded-full bg-[#27272a] overflow-hidden">
               <div
-                className="h-full rounded-full bg-[#fafafa] transition-all duration-300"
-                style={{ width: `${Math.max(12, progressPct)}%` }}
+                className="progress-bar-fill h-full rounded-full bg-[#fafafa] transition-all duration-300"
+                style={{ width: `${Math.max(8, progressPct)}%` }}
               />
             </div>
 
@@ -201,7 +271,12 @@ export const LessonModal: React.FC<LessonModalProps> = ({
             {/* Optional Value Table (LaTeX Headers & Values) */}
             {currentQ?.tableData && (
               <div className="rounded-2xl border border-[#27272a] bg-[#141416] overflow-hidden text-xs">
-                <div className="grid grid-cols-4 border-b border-[#27272a] text-[#a1a1aa]">
+                <div
+                  className="grid border-b border-[#27272a] text-[#a1a1aa]"
+                  style={{
+                    gridTemplateColumns: `repeat(${currentQ.tableData.x.length + 1}, minmax(0, 1fr))`,
+                  }}
+                >
                   <div className="p-2.5 border-r border-[#27272a] text-center">
                     <MathFormula math="x" />
                   </div>
@@ -218,7 +293,12 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                     </div>
                   ))}
                 </div>
-                <div className="grid grid-cols-4 text-[#fafafa]">
+                <div
+                  className="grid text-[#fafafa]"
+                  style={{
+                    gridTemplateColumns: `repeat(${currentQ.tableData.fx.length + 1}, minmax(0, 1fr))`,
+                  }}
+                >
                   <div className="p-2.5 border-r border-[#27272a] text-[#a1a1aa] text-center">
                     <MathFormula math="f(x)" />
                   </div>
@@ -241,9 +321,9 @@ export const LessonModal: React.FC<LessonModalProps> = ({
 
             {/* Answer Choices (LaTeX rendered) */}
             <div className="grid grid-cols-2 gap-2.5">
-              {currentQ?.options.map((opt) => {
+              {displayOptions.map((opt, optIdx) => {
                 const isPicked = selectedOption === opt;
-                const isRightOption = opt === currentQ.correctAnswer;
+                const isRightOption = opt === currentQ?.correctAnswer;
                 let cls =
                   'rounded-xl border border-[#27272a] bg-[#141416] hover:border-[#3f3f46] py-3 px-2.5 text-sm font-medium text-[#fafafa] transition-colors cursor-pointer flex items-center justify-center min-h-[48px]';
                 if (selectedOption !== null) {
@@ -257,7 +337,7 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                 }
                 return (
                   <button
-                    key={opt}
+                    key={`${questionIdx}-${optIdx}`}
                     type="button"
                     onClick={() => handleSelectOption(opt)}
                     className={cls}
@@ -282,6 +362,11 @@ export const LessonModal: React.FC<LessonModalProps> = ({
           </div>
 
           <div className="space-y-2.5 pt-4">
+            {saveError && (
+              <p className="text-[11.5px] text-[#dc2626] bg-[#dc2626]/10 border border-[#dc2626]/30 rounded-xl px-3 py-2">
+                {saveError}
+              </p>
+            )}
             {selectedOption !== null && (
               <button
                 type="button"

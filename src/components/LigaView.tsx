@@ -1,10 +1,24 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import type { LeaderboardEntry } from '../types/database';
 
 interface LigaViewProps {
   entries: LeaderboardEntry[];
   currentUserId: string;
   onRefresh: () => Promise<void>;
+}
+
+function getWeekCountdownLabel(): string {
+  const now = new Date();
+  const day = now.getDay(); // 0 = Sun, 1 = Mon ... 6 = Sat
+  const daysUntilSunday = day === 0 ? 0 : 7 - day;
+  const endOfWeek = new Date(now);
+  endOfWeek.setDate(now.getDate() + daysUntilSunday);
+  endOfWeek.setHours(23, 59, 59, 999);
+  const diffMs = Math.max(0, endOfWeek.getTime() - now.getTime());
+  const totalHours = Math.floor(diffMs / (1000 * 60 * 60));
+  const days = Math.floor(totalHours / 24);
+  const hours = totalHours % 24;
+  return `${days} ${days === 1 ? 'Tag' : 'Tage'} ${hours} Std.`;
 }
 
 export const LigaView: React.FC<LigaViewProps> = ({
@@ -17,6 +31,10 @@ export const LigaView: React.FC<LigaViewProps> = ({
   const realUsers = entries
     .filter((e) => Boolean(e.user_id))
     .sort((a, b) => b.weekly_xp - a.weekly_xp);
+
+  const myEntry = realUsers.find((e) => e.user_id === currentUserId);
+  const activeTier = Math.max(1, Math.min(5, myEntry?.league_tier ?? 4));
+  const countdownLabel = useMemo(() => getWeekCountdownLabel(), []);
 
   const top1 = realUsers[0];
   const top2 = realUsers[1];
@@ -38,135 +56,103 @@ export const LigaView: React.FC<LigaViewProps> = ({
       {/* Duolingo-Style Centered League Shield Header */}
       <div className="pt-1 pb-4 border-b border-[#27272a] flex flex-col items-center text-center">
         <div className="flex items-center justify-center gap-3 pt-1 pb-3.5">
-          {/* Shield 1 */}
-          <div className="w-10 h-11 flex items-center justify-center opacity-50">
-            <svg viewBox="0 0 40 46" className="w-full h-full">
-              <path
-                d="M20 2 L36 8 V22 C36 33 28.5 40.5 20 44 C11.5 40.5 4 33 4 22 V8 Z"
-                fill="#18181b"
-                stroke="#3f3f46"
-                strokeWidth="1.6"
-              />
-              <text
-                x="20"
-                y="27"
-                textAnchor="middle"
-                fill="#a1a1aa"
-                fontFamily="JetBrains Mono, monospace"
-                fontSize="11"
-                fontWeight="600"
+          {[1, 2, 3, 4, 5].map((tier) => {
+            const roman = ['I', 'II', 'III', 'IV', 'V'][tier - 1];
+            if (tier === activeTier) {
+              return (
+                <div
+                  key={tier}
+                  className="w-[66px] h-[74px] flex items-center justify-center drop-shadow-[0_0_20px_rgba(250,250,250,0.16)]"
+                >
+                  <svg viewBox="0 0 64 72" className="w-full h-full">
+                    <defs>
+                      <linearGradient id="activeShieldGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#fafafa" />
+                        <stop offset="100%" stopColor="#d4d4d8" />
+                      </linearGradient>
+                    </defs>
+                    <path
+                      d="M32 3 L58 13 V34 C58 51 46 63 32 69 C18 63 6 51 6 34 V13 Z"
+                      fill="url(#activeShieldGrad)"
+                      stroke="#fafafa"
+                      strokeWidth="2"
+                    />
+                    <path
+                      d="M32 9 L52 17 V34 C52 47.5 42.5 57.5 32 62.5 C21.5 57.5 12 47.5 12 34 V17 Z"
+                      fill="#141416"
+                    />
+                    <g
+                      transform="translate(20, 22)"
+                      fill="none"
+                      stroke="#fafafa"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+                      <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+                      <path d="M4 22h16" />
+                      <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+                      <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+                      <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+                    </g>
+                  </svg>
+                </div>
+              );
+            }
+            if (tier > activeTier) {
+              return (
+                <div key={tier} className="w-11 h-12 flex items-center justify-center opacity-55">
+                  <svg viewBox="0 0 40 46" className="w-full h-full">
+                    <path
+                      d="M20 2 L36 8 V22 C36 33 28.5 40.5 20 44 C11.5 40.5 4 33 4 22 V8 Z"
+                      fill="#121214"
+                      stroke="#27272a"
+                      strokeWidth="1.6"
+                      strokeDasharray="3 2.5"
+                    />
+                    <g
+                      transform="translate(13, 15) scale(0.58)"
+                      fill="none"
+                      stroke="#71717a"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+                      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                    </g>
+                  </svg>
+                </div>
+              );
+            }
+            return (
+              <div
+                key={tier}
+                className="w-10 h-11 flex items-center justify-center opacity-70"
               >
-                I
-              </text>
-            </svg>
-          </div>
-
-          {/* Shield 2 */}
-          <div className="w-11 h-12 flex items-center justify-center opacity-70">
-            <svg viewBox="0 0 40 46" className="w-full h-full">
-              <path
-                d="M20 2 L36 8 V22 C36 33 28.5 40.5 20 44 C11.5 40.5 4 33 4 22 V8 Z"
-                fill="#1e1e22"
-                stroke="#52525b"
-                strokeWidth="1.6"
-              />
-              <text
-                x="20"
-                y="27"
-                textAnchor="middle"
-                fill="#d4d4d8"
-                fontFamily="JetBrains Mono, monospace"
-                fontSize="11"
-                fontWeight="600"
-              >
-                II
-              </text>
-            </svg>
-          </div>
-
-          {/* Shield 3 */}
-          <div className="w-12 h-[54px] flex items-center justify-center opacity-85">
-            <svg viewBox="0 0 40 46" className="w-full h-full">
-              <path
-                d="M20 2 L36 8 V22 C36 33 28.5 40.5 20 44 C11.5 40.5 4 33 4 22 V8 Z"
-                fill="#232329"
-                stroke="#71717a"
-                strokeWidth="1.6"
-              />
-              <text
-                x="20"
-                y="27"
-                textAnchor="middle"
-                fill="#e4e4e7"
-                fontFamily="JetBrains Mono, monospace"
-                fontSize="11"
-                fontWeight="600"
-              >
-                III
-              </text>
-            </svg>
-          </div>
-
-          {/* Shield 4 (ACTIVE) */}
-          <div className="w-[66px] h-[74px] flex items-center justify-center drop-shadow-[0_0_20px_rgba(250,250,250,0.16)]">
-            <svg viewBox="0 0 64 72" className="w-full h-full">
-              <defs>
-                <linearGradient id="activeShieldGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#fafafa" />
-                  <stop offset="100%" stopColor="#d4d4d8" />
-                </linearGradient>
-              </defs>
-              <path
-                d="M32 3 L58 13 V34 C58 51 46 63 32 69 C18 63 6 51 6 34 V13 Z"
-                fill="url(#activeShieldGrad)"
-                stroke="#fafafa"
-                strokeWidth="2"
-              />
-              <path
-                d="M32 9 L52 17 V34 C52 47.5 42.5 57.5 32 62.5 C21.5 57.5 12 47.5 12 34 V17 Z"
-                fill="#141416"
-              />
-              <g
-                transform="translate(20, 22)"
-                fill="none"
-                stroke="#fafafa"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
-                <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
-                <path d="M4 22h16" />
-                <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
-                <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
-                <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
-              </g>
-            </svg>
-          </div>
-
-          {/* Shield 5 (Locked) */}
-          <div className="w-11 h-12 flex items-center justify-center opacity-55">
-            <svg viewBox="0 0 40 46" className="w-full h-full">
-              <path
-                d="M20 2 L36 8 V22 C36 33 28.5 40.5 20 44 C11.5 40.5 4 33 4 22 V8 Z"
-                fill="#121214"
-                stroke="#27272a"
-                strokeWidth="1.6"
-                strokeDasharray="3 2.5"
-              />
-              <g
-                transform="translate(13, 15) scale(0.58)"
-                fill="none"
-                stroke="#71717a"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
-                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-              </g>
-            </svg>
-          </div>
+                <svg viewBox="0 0 40 46" className="w-full h-full">
+                  <path
+                    d="M20 2 L36 8 V22 C36 33 28.5 40.5 20 44 C11.5 40.5 4 33 4 22 V8 Z"
+                    fill="#1e1e22"
+                    stroke="#52525b"
+                    strokeWidth="1.6"
+                  />
+                  <text
+                    x="20"
+                    y="27"
+                    textAnchor="middle"
+                    fill="#d4d4d8"
+                    fontFamily="JetBrains Mono, monospace"
+                    fontSize="11"
+                    fontWeight="600"
+                  >
+                    {roman}
+                  </text>
+                </svg>
+              </div>
+            );
+          })}
         </div>
 
         <h1 className="text-[24px] font-bold tracking-tight text-[#fafafa] leading-tight">
@@ -192,7 +178,7 @@ export const LigaView: React.FC<LigaViewProps> = ({
               <circle cx="12" cy="12" r="10" />
               <polyline points="12 6 12 12 16 14" />
             </svg>
-            <span>3 Tage 14 Std.</span>
+            <span>{countdownLabel}</span>
           </div>
 
           <button
@@ -245,8 +231,8 @@ export const LigaView: React.FC<LigaViewProps> = ({
               <p className="font-mono text-[10px] text-[#52525b] mb-2">0 XP</p>
             </>
           )}
-          <div className="w-full h-[60px] rounded-t-2xl rounded-b-lg border border-[#27272a] bg-gradient-to-b from-[#1f1f24] to-[#121214] flex flex-col items-center justify-center">
-            <span className="font-mono text-[20px] font-bold text-[#71717a] leading-none">2</span>
+          <div className="liga-podium-2 w-full h-[60px] rounded-t-2xl rounded-b-lg border border-[#27272a] bg-gradient-to-b from-[#1f1f24] to-[#121214] flex flex-col items-center justify-center">
+            <span className="font-mono text-[20px] font-bold text-[#a1a1aa] leading-none">2</span>
           </div>
         </div>
 
@@ -288,7 +274,7 @@ export const LigaView: React.FC<LigaViewProps> = ({
               <p className="font-mono text-[10px] text-[#52525b] mb-2">0 XP</p>
             </>
           )}
-          <div className="w-full h-[84px] rounded-t-2xl rounded-b-lg border border-[#3f3f46] bg-gradient-to-b from-[#2a2a30] to-[#141416] flex flex-col items-center justify-center">
+          <div className="liga-podium-1 w-full h-[84px] rounded-t-2xl rounded-b-lg border border-[#3f3f46] bg-gradient-to-b from-[#2a2a30] to-[#141416] flex flex-col items-center justify-center">
             <span className="font-mono text-[26px] font-bold text-[#fafafa] leading-none">1</span>
           </div>
         </div>
@@ -314,7 +300,7 @@ export const LigaView: React.FC<LigaViewProps> = ({
               <p className="font-mono text-[10px] text-[#52525b] mb-2">0 XP</p>
             </>
           )}
-          <div className="w-full h-[46px] rounded-t-2xl rounded-b-lg border border-[#3f3f46] bg-gradient-to-b from-[#232329] to-[#121214] flex flex-col items-center justify-center">
+          <div className="liga-podium-3 w-full h-[46px] rounded-t-2xl rounded-b-lg border border-[#3f3f46] bg-gradient-to-b from-[#232329] to-[#121214] flex flex-col items-center justify-center">
             <span className="font-mono text-[18px] font-bold text-[#e4e4e7] leading-none">3</span>
           </div>
         </div>
@@ -357,13 +343,13 @@ export const LigaView: React.FC<LigaViewProps> = ({
                 }
               >
                 {me && (
-                  <span className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-[#fafafa]" />
+                  <span className="liga-active-bar absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-[#fafafa]" />
                 )}
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="flex flex-col items-center w-6 shrink-0">
                     <span
                       className={`font-mono text-xs ${
-                        me || rank <= 2 ? 'font-bold text-[#fafafa]' : 'text-[#71717a]'
+                        me || rank <= 3 ? 'font-bold text-[#fafafa]' : 'text-[#71717a]'
                       }`}
                     >
                       {String(rank).padStart(2, '0')}
@@ -408,7 +394,7 @@ export const LigaView: React.FC<LigaViewProps> = ({
                 <div className="text-right shrink-0">
                   <span
                     className={`font-mono text-[13px] ${
-                      me || rank <= 2 ? 'font-bold text-[#fafafa]' : 'font-medium text-[#a1a1aa]'
+                      me || rank <= 3 ? 'font-bold text-[#fafafa]' : 'font-medium text-[#a1a1aa]'
                     }`}
                   >
                     {entry.weekly_xp}
