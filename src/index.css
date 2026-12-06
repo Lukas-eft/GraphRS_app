@@ -58,6 +58,16 @@ body,
   padding: 0;
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+  touch-action: manipulation;
+}
+
+/* Prevent iOS/Android mobile browsers from auto-zooming on input focus (requires >= 16px) */
+@media (pointer: coarse), (max-width: 768px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
 }
 
 /* Desktop studio backdrop */
