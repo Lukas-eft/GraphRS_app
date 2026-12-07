@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   resendConfirmationEmail,
   signInWithEmail,
+  signInWithGoogleOAuth,
   signUpWithOnboarding,
   tryCompleteConfirmedLogin,
 } from '../lib/api';
@@ -32,6 +33,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [oauthLoading, setOauthLoading] = useState(false);
 
   const [awaitingConfirmation, setAwaitingConfirmation] = useState(false);
   const [checkingConfirm, setCheckingConfirm] = useState(false);
@@ -46,6 +48,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setError(null);
       setInfoMsg(null);
       setSubmitting(false);
+      setOauthLoading(false);
       setAwaitingConfirmation(false);
       setCheckingConfirm(false);
       setResendCooldown(0);
@@ -131,6 +134,23 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
   };
 
+  const handleGoogleSignIn = async () => {
+    if (submitting || oauthLoading) return;
+    setError(null);
+    setInfoMsg(null);
+    setOauthLoading(true);
+    try {
+      await signInWithGoogleOAuth({
+        onboarding: isSignup ? onboardingDraft : null,
+      });
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Google-Anmeldung konnte nicht gestartet werden.'
+      );
+      setOauthLoading(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -187,7 +207,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   return (
     <div
       onClick={(e) => {
-        if (e.target === e.currentTarget && !submitting) onClose();
+        if (e.target === e.currentTarget && !submitting && !oauthLoading) onClose();
       }}
       className="animate-modal-enter absolute inset-0 z-50 bg-[#09090b]/85 backdrop-blur-sm flex items-end justify-center p-4 pb-8"
     >
@@ -320,7 +340,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              disabled={submitting}
+              disabled={submitting || oauthLoading}
               aria-label="Schließen"
               className="w-8 h-8 -mt-1 -mr-1 rounded-lg hover:bg-[#1e1e22] flex items-center justify-center text-[#a1a1aa] hover:text-[#fafafa] transition-colors cursor-pointer shrink-0"
             >
@@ -342,6 +362,53 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </div>
 
           <div className="space-y-3">
+            <button
+              type="button"
+              disabled={submitting || oauthLoading}
+              onClick={() => void handleGoogleSignIn()}
+              className="w-full rounded-xl border border-[#27272a] bg-[#0e0e10] hover:bg-[#18181b] disabled:opacity-60 px-4 py-2.5 text-[13px] font-semibold text-[#fafafa] flex items-center justify-center gap-2.5 transition-colors cursor-pointer"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
+                <path
+                  fill="#4285F4"
+                  d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+                />
+                <path
+                  fill="#34A853"
+                  d="M12 24c3.3 0 6.08-1.09 8.11-2.96l-3.88-3.05c-1.09.73-2.48 1.16-4.23 1.16-3.26 0-6.02-2.2-7-5.16H1.01v3.14C3.05 21.18 7.21 24 12 24Z"
+                />
+                <path
+                  fill="#FBBC05"
+                  d="M5 13.99c-.25-.73-.39-1.52-.39-2.33s.14-1.6.39-2.33V6.19H1.01A11.99 11.99 0 0 0 0 11.66c0 1.93.46 3.76 1.01 5.47L5 13.99Z"
+                />
+                <path
+                  fill="#EA4335"
+                  d="M12 4.75c1.8 0 3.41.62 4.68 1.84l3.51-3.51C18.07 1.19 15.3 0 12 0 7.21 0 3.05 2.82 1.01 6.89L5 10.03c.98-2.96 3.74-5.28 7-5.28Z"
+                />
+              </svg>
+              <span>
+                {oauthLoading
+                  ? 'Weiterleitung zu Google...'
+                  : isSignup
+                  ? 'Mit Google fortfahren'
+                  : 'Mit Google anmelden'}
+              </span>
+            </button>
+
+            <div className="flex items-center gap-3 py-0.5">
+              <div className="h-px flex-1 bg-[#27272a]" />
+              <span className="text-[10.5px] font-medium uppercase tracking-[0.1em] text-[#71717a]">
+                oder
+              </span>
+              <div className="h-px flex-1 bg-[#27272a]" />
+            </div>
+
             {isSignup && (
               <div className="space-y-1">
                 <label
@@ -407,7 +474,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
           <button
             type="submit"
-            disabled={submitting}
+            disabled={submitting || oauthLoading}
             className="keep-dark-btn w-full rounded-xl bg-[#fafafa] hover:bg-[#e4e4e7] disabled:opacity-60 text-[#18181b] py-3 text-[13px] font-semibold transition-colors cursor-pointer"
           >
             {submitting
@@ -423,7 +490,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <span>{isSignup ? 'Schon ein Konto?' : 'Noch kein Konto?'}</span>
             <button
               type="button"
-              disabled={submitting}
+              disabled={submitting || oauthLoading}
               onClick={() => {
                 setError(null);
                 if (!isSignup && onSwitchToOnboarding) {
