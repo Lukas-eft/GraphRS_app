@@ -416,7 +416,7 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
   const gridPx = Math.max(8, 16 * zoom);
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col rounded-2xl border border-[#27272a] bg-[#141416] overflow-hidden">
+    <div className="relative isolate z-0 flex-1 min-h-0 flex flex-col rounded-2xl border border-[#27272a] bg-[#141416] overflow-hidden">
       {/* Compact Top Header with Stift/Text, Zoom & Undo/Clear */}
       <div className="shrink-0 px-2.5 py-1.5 border-b border-[#27272a] flex items-center justify-between gap-1.5 bg-[#141416] relative z-30">
         <div className="flex items-center gap-1.5 min-w-0">

@@ -480,9 +480,9 @@ export const LessonModal: React.FC<LessonModalProps> = ({
           onClick={(e) => {
             if (e.target === e.currentTarget) setShowExitConfirm(false);
           }}
-          className="animate-modal-enter absolute inset-0 z-20 bg-[#09090b]/85 backdrop-blur-sm flex items-center justify-center p-5"
+          className="absolute inset-0 z-[60] bg-[#09090b]/85 backdrop-blur-sm flex items-center justify-center p-5"
         >
-          <div className="w-full max-w-[330px] rounded-[24px] border border-[#27272a] bg-[#141416] p-5 shadow-2xl space-y-4 text-center">
+          <div className="animate-modal-enter w-full max-w-[330px] rounded-[24px] border border-[#27272a] bg-[#141416] p-5 shadow-2xl space-y-4 text-center">
             <div className="mx-auto w-14 h-14 rounded-2xl border border-[#27272a] bg-[#09090b] flex items-center justify-center">
               <PiMascot state="sad" theme={theme} size={42} />
             </div>
