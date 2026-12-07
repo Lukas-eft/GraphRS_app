@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../lib/i18n';
 import {
   playCorrectSound,
@@ -23,6 +23,7 @@ interface LessonModalProps {
   lesson: Lesson | null;
   theme: 'dark' | 'light';
   previewMode?: boolean;
+  exitRequestSignal?: number;
   onClose: () => void;
   onCompleteLesson: (lesson: Lesson, score: number) => Promise<void>;
   onRecordMistake?: (payload: LessonMistakePayload) => void;
@@ -48,6 +49,7 @@ export const LessonModal: React.FC<LessonModalProps> = ({
   lesson,
   theme,
   previewMode = false,
+  exitRequestSignal = 0,
   onClose,
   onCompleteLesson,
   onRecordMistake,
@@ -72,6 +74,8 @@ export const LessonModal: React.FC<LessonModalProps> = ({
   const [finished, setFinished] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [showExitConfirm, setShowExitConfirm] = useState(false);
+  const lastExitSignalRef = useRef(exitRequestSignal);
 
   useEffect(() => {
     setQueue(baseQuestions.map((_, i) => ({ origIdx: i, isReview: false })));
@@ -85,7 +89,28 @@ export const LessonModal: React.FC<LessonModalProps> = ({
     setFinished(false);
     setSaving(false);
     setSaveError(null);
+    setShowExitConfirm(false);
   }, [lesson?.id, baseQuestions]);
+
+  const handleRequestClose = useCallback(() => {
+    if (finished || baseQuestions.length === 0) {
+      onClose();
+      return;
+    }
+    playTapSound();
+    setShowExitConfirm(true);
+  }, [finished, baseQuestions.length, onClose]);
+
+  useEffect(() => {
+    if (exitRequestSignal !== lastExitSignalRef.current) {
+      lastExitSignalRef.current = exitRequestSignal;
+      if (showExitConfirm) {
+        setShowExitConfirm(false);
+      } else {
+        handleRequestClose();
+      }
+    }
+  }, [exitRequestSignal, showExitConfirm, handleRequestClose]);
 
   const currentItem = queue[stepIdx];
   const currentQ = currentItem ? baseQuestions[currentItem.origIdx] : undefined;
@@ -177,7 +202,7 @@ export const LessonModal: React.FC<LessonModalProps> = ({
       <div className="shrink-0 flex items-center justify-between px-4 pt-3.5 pb-2.5 border-b border-[#27272a] bg-[#09090b]">
         <button
           type="button"
-          onClick={onClose}
+          onClick={handleRequestClose}
           className="inline-flex items-center gap-1.5 py-1 pr-2 -ml-1 text-xs font-medium text-[#a1a1aa] hover:text-[#fafafa] cursor-pointer"
         >
           <svg
@@ -445,6 +470,53 @@ export const LessonModal: React.FC<LessonModalProps> = ({
             >
               {t.lesHelpVideo}
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Confirmation Dialog before cancelling an active lesson */}
+      {showExitConfirm && (
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowExitConfirm(false);
+          }}
+          className="animate-modal-enter absolute inset-0 z-20 bg-[#09090b]/85 backdrop-blur-sm flex items-center justify-center p-5"
+        >
+          <div className="w-full max-w-[330px] rounded-[24px] border border-[#27272a] bg-[#141416] p-5 shadow-2xl space-y-4 text-center">
+            <div className="mx-auto w-14 h-14 rounded-2xl border border-[#27272a] bg-[#09090b] flex items-center justify-center">
+              <PiMascot state="sad" theme={theme} size={42} />
+            </div>
+            <div className="space-y-1.5">
+              <h4 className="text-[17px] font-bold tracking-tight text-[#fafafa]">
+                {t.lesExitTitle}
+              </h4>
+              <p className="text-[12.5px] text-[#a1a1aa] leading-relaxed">
+                {t.lesExitSub}
+              </p>
+            </div>
+            <div className="space-y-2 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  playTapSound();
+                  setShowExitConfirm(false);
+                }}
+                className="keep-dark-btn w-full rounded-xl bg-[#fafafa] hover:bg-[#e4e4e7] text-[#18181b] py-2.5 text-[13px] font-semibold transition-colors cursor-pointer"
+              >
+                {t.lesExitStay}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  playTapSound();
+                  setShowExitConfirm(false);
+                  onClose();
+                }}
+                className="w-full rounded-xl border border-[#dc2626]/40 bg-[#dc2626]/10 hover:bg-[#dc2626]/20 text-[#dc2626] py-2.5 text-[13px] font-semibold transition-colors cursor-pointer"
+              >
+                {t.lesExitConfirm}
+              </button>
+            </div>
           </div>
         </div>
       )}

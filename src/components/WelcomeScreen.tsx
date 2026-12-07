@@ -166,13 +166,6 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
         </svg>
 
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#09090b] via-[#09090b]/85 via-40% to-transparent" />
-
-        <div className="pointer-events-none absolute top-5 left-1/2 -translate-x-1/2 z-10 inline-flex items-center gap-2 rounded-full border border-[#27272a] bg-[#141416]/85 backdrop-blur-md px-3 py-1">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#fafafa]" />
-          <span className="font-mono text-[11px] font-medium text-[#e4e4e7]">
-            {HERO_FUNCTIONS[heroFnIdx].label}
-          </span>
-        </div>
       </div>
 
       {/* Lower Centered Brand, Bold Tagline, Social Proof & Side-by-Side Pill Buttons */}
