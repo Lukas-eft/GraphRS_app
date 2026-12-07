@@ -549,6 +549,9 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
   const [sessions, setSessions] = useState<PiChatSession[]>([]);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarSearchOpen, setSidebarSearchOpen] = useState(false);
+  const [sidebarQuery, setSidebarQuery] = useState('');
+  const [openSessionMenuId, setOpenSessionMenuId] = useState<string | null>(null);
   const [deletingSessionId, setDeletingSessionId] = useState<string | null>(null);
   const [messages, setMessages] = useState<PiChatMessage[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(true);
@@ -587,20 +590,6 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
     const cleaned = raw.replace(/\s+/g, ' ').trim();
     if (!cleaned) return t.piNewChat;
     return cleaned.length > 52 ? `${cleaned.slice(0, 52).trimEnd()}…` : cleaned;
-  };
-
-  const formatSessionDate = (iso: string) => {
-    const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) return '';
-    const now = new Date();
-    const sameDay =
-      d.getFullYear() === now.getFullYear() &&
-      d.getMonth() === now.getMonth() &&
-      d.getDate() === now.getDate();
-    if (sameDay) {
-      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-    }
-    return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.`;
   };
 
   const stopSmoothReveal = () => {
@@ -1055,25 +1044,35 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
     () => sessions.find((s) => s.id === activeSessionId) || null,
     [sessions, activeSessionId]
   );
+  const filteredSessions = useMemo(() => {
+    const q = sidebarQuery.trim().toLowerCase();
+    if (!q) return sessions;
+    return sessions.filter((s) => s.title.toLowerCase().includes(q));
+  }, [sessions, sidebarQuery]);
+
+  const allLabel = lang === 'en' ? 'All' : lang === 'ru' ? 'Все' : 'Alle';
+  const searchPlaceholder =
+    lang === 'en' ? 'Filter chats...' : lang === 'ru' ? 'Поиск чатов...' : 'Chats filtern...';
 
   return (
     <div className="animate-view-enter relative flex-1 flex flex-col min-h-0 overflow-hidden max-w-[680px] mx-auto w-full">
-      {/* Compact Top Bar with Sidebar History Toggle & New Chat */}
-      <div className="shrink-0 flex items-center justify-between gap-2 px-4 pt-3 pb-2 border-b border-[#27272a]/70 bg-[#09090b] relative z-20">
+      {/* Minimal Gemini-style Top Bar */}
+      <div className="shrink-0 flex items-center justify-between gap-2 px-3.5 pt-2.5 pb-2 bg-[#09090b] relative z-20">
         <button
           type="button"
           onClick={() => {
             playTapSound();
+            setOpenSessionMenuId(null);
             setSidebarOpen((v) => !v);
           }}
           aria-label={t.piHistoryTitle}
           title={t.piHistoryTitle}
-          className="w-8 h-8 rounded-xl border border-[#27272a] bg-[#141416] hover:bg-[#18181b] text-[#a1a1aa] hover:text-[#fafafa] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+          className="w-9 h-9 rounded-full hover:bg-[#18181b] text-[#a1a1aa] hover:text-[#fafafa] flex items-center justify-center transition-colors cursor-pointer shrink-0"
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
-            width="15"
-            height="15"
+            width="18"
+            height="18"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -1081,12 +1080,13 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
             strokeLinecap="round"
             strokeLinejoin="round"
           >
-            <rect width="18" height="18" x="3" y="3" rx="2" />
-            <path d="M9 3v18" />
+            <line x1="4" x2="20" y1="6" y2="6" />
+            <line x1="4" x2="20" y1="12" y2="12" />
+            <line x1="4" x2="20" y1="18" y2="18" />
           </svg>
         </button>
 
-        <span className="text-[12.5px] font-semibold text-[#fafafa] truncate flex-1 text-center">
+        <span className="text-[13px] font-semibold text-[#e4e4e7] truncate flex-1 text-center">
           {activeSession?.title || t.piTitle}
         </span>
 
@@ -1096,12 +1096,12 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
           onClick={handleStartNewChat}
           aria-label={t.piNewChat}
           title={t.piNewChat}
-          className="w-8 h-8 rounded-xl border border-[#27272a] bg-[#141416] hover:bg-[#18181b] text-[#a1a1aa] hover:text-[#fafafa] disabled:opacity-40 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+          className="w-9 h-9 rounded-full hover:bg-[#18181b] text-[#a1a1aa] hover:text-[#fafafa] disabled:opacity-40 flex items-center justify-center transition-colors cursor-pointer shrink-0"
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
-            width="15"
-            height="15"
+            width="16"
+            height="16"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -1115,7 +1115,7 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
         </button>
       </div>
 
-      {/* Toggleable Slide-Over Chat History Sidebar */}
+      {/* Google Gemini-style Slide-Over Chat History Sidebar */}
       <div
         onTouchStart={(e) => e.stopPropagation()}
         onTouchMove={(e) => e.stopPropagation()}
@@ -1124,23 +1124,96 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
         }`}
       >
         <div
-          onClick={() => setSidebarOpen(false)}
-          className="absolute inset-0 bg-[#09090b]/70 backdrop-blur-[2px]"
+          onClick={() => {
+            setOpenSessionMenuId(null);
+            setSidebarOpen(false);
+          }}
+          className="absolute inset-0 bg-[#09090b]/65 backdrop-blur-[2px]"
         />
         <aside
-          className={`absolute inset-y-0 left-0 w-[78%] max-w-[288px] bg-[#141416] border-r border-[#27272a] shadow-2xl flex flex-col transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          onClick={() => {
+            if (openSessionMenuId) setOpenSessionMenuId(null);
+          }}
+          className={`absolute inset-y-0 left-0 w-[82%] max-w-[300px] bg-[#141416] shadow-2xl flex flex-col transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
             sidebarOpen ? 'translate-x-0' : '-translate-x-full'
           } ${inModal ? 'pb-4' : 'pb-[96px]'}`}
         >
-          <div className="shrink-0 flex items-center justify-between px-4 pt-3.5 pb-3 border-b border-[#27272a]">
-            <span className="text-[12px] font-bold uppercase tracking-[0.12em] text-[#a1a1aa]">
-              {t.piHistoryTitle}
-            </span>
+          {/* Top Hamburger Toggle */}
+          <div className="shrink-0 flex items-center justify-between px-3 pt-2.5 pb-1">
             <button
               type="button"
-              onClick={() => setSidebarOpen(false)}
+              onClick={() => {
+                setOpenSessionMenuId(null);
+                setSidebarOpen(false);
+              }}
               aria-label="Schließen"
-              className="w-7 h-7 rounded-lg hover:bg-[#18181b] text-[#a1a1aa] hover:text-[#fafafa] flex items-center justify-center transition-colors cursor-pointer"
+              className="w-9 h-9 rounded-full hover:bg-[#1e1e22] text-[#a1a1aa] hover:text-[#fafafa] flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <line x1="4" x2="20" y1="6" y2="6" />
+                <line x1="4" x2="20" y1="12" y2="12" />
+                <line x1="4" x2="20" y1="18" y2="18" />
+              </svg>
+            </button>
+          </div>
+
+          {/* Gemini-style "Neuer Chat" row */}
+          <div className="shrink-0 px-2.5 pt-1 pb-2">
+            <button
+              type="button"
+              disabled={sending}
+              onClick={handleStartNewChat}
+              className="w-full rounded-full hover:bg-[#1e1e22] px-3.5 py-2.5 text-[13.5px] font-medium text-[#e4e4e7] hover:text-[#fafafa] flex items-center gap-3 transition-colors disabled:opacity-45 cursor-pointer"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.9"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="text-[#a1a1aa] shrink-0"
+              >
+                <path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                <path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z" />
+              </svg>
+              <span>{t.piNewChat}</span>
+            </button>
+          </div>
+
+          {/* "Alle" + Filter icon header (1:1 Google Gemini style) */}
+          <div className="shrink-0 flex items-center justify-between pl-5 pr-3 pt-1 pb-1.5">
+            <span className="text-[12.5px] font-medium text-[#a1a1aa]">{allLabel}</span>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                playTapSound();
+                setSidebarSearchOpen((v) => {
+                  if (v) setSidebarQuery('');
+                  return !v;
+                });
+              }}
+              aria-label={searchPlaceholder}
+              title={searchPlaceholder}
+              className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+                sidebarSearchOpen
+                  ? 'bg-[#27272a] text-[#fafafa]'
+                  : 'text-[#a1a1aa] hover:bg-[#1e1e22] hover:text-[#fafafa]'
+              }`}
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
@@ -1149,99 +1222,132 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
-                strokeWidth="2"
+                strokeWidth="1.9"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               >
-                <path d="M18 6 6 18" />
-                <path d="m6 6 12 12" />
+                <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
               </svg>
             </button>
           </div>
 
-          <div className="shrink-0 p-3">
-            <button
-              type="button"
-              disabled={sending}
-              onClick={handleStartNewChat}
-              className="keep-dark-btn w-full rounded-xl bg-[#fafafa] hover:bg-[#e4e4e7] text-[#18181b] py-2 px-3 text-[12.5px] font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-45 cursor-pointer"
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.3"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M5 12h14" />
-                <path d="M12 5v14" />
-              </svg>
-              {t.piNewChat}
-            </button>
-          </div>
+          {sidebarSearchOpen && (
+            <div className="shrink-0 px-3 pb-2" onClick={(e) => e.stopPropagation()}>
+              <input
+                type="text"
+                value={sidebarQuery}
+                onChange={(e) => setSidebarQuery(e.target.value)}
+                placeholder={searchPlaceholder}
+                autoFocus
+                className="w-full rounded-full border border-[#27272a] bg-[#09090b] px-3.5 py-1.5 text-[12.5px] text-[#fafafa] placeholder:text-[#71717a] outline-none focus:border-[#3f3f46]"
+              />
+            </div>
+          )}
 
-          <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-2.5 pb-3 space-y-1">
-            {sessions.length === 0 ? (
-              <p className="px-3 py-6 text-center text-[12px] text-[#71717a]">
+          {/* Clean single-line Gemini pill list */}
+          <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-2 pb-3 space-y-0.5">
+            {filteredSessions.length === 0 ? (
+              <p className="px-4 py-6 text-center text-[12.5px] text-[#71717a]">
                 {t.piHistoryEmpty}
               </p>
             ) : (
-              sessions.map((sess) => {
+              filteredSessions.map((sess) => {
                 const isActive = sess.id === activeSessionId;
+                const isMenuOpen = openSessionMenuId === sess.id;
                 return (
                   <div
                     key={sess.id}
-                    onClick={() => void handleSelectSession(sess)}
+                    onClick={() => {
+                      setOpenSessionMenuId(null);
+                      void handleSelectSession(sess);
+                    }}
                     role="button"
                     tabIndex={0}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
+                        setOpenSessionMenuId(null);
                         void handleSelectSession(sess);
                       }
                     }}
-                    className={`group flex items-center gap-2 rounded-xl border px-3 py-2.5 transition-colors cursor-pointer ${
+                    className={`group relative flex items-center gap-1 rounded-full pl-3.5 pr-1.5 py-2 transition-colors cursor-pointer ${
                       isActive
-                        ? 'border-[#3f3f46] bg-[#1e1e22] text-[#fafafa]'
-                        : 'border-transparent hover:bg-[#18181b] text-[#a1a1aa] hover:text-[#fafafa]'
+                        ? 'bg-[#27272a]/85 text-[#fafafa]'
+                        : 'text-[#e4e4e7] hover:bg-[#1e1e22]'
                     }`}
                   >
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[12.5px] font-medium truncate text-[#fafafa]">
-                        {sess.title}
-                      </p>
-                      <p className="text-[10.5px] text-[#71717a] mt-0.5">
-                        {formatSessionDate(sess.updated_at)}
-                      </p>
-                    </div>
+                    <span
+                      className={`flex-1 min-w-0 truncate text-[13.5px] leading-snug ${
+                        isActive ? 'font-semibold text-[#fafafa]' : 'font-normal text-[#e4e4e7]'
+                      }`}
+                    >
+                      {sess.title}
+                    </span>
+
                     <button
                       type="button"
-                      disabled={deletingSessionId === sess.id}
-                      onClick={(e) => void handleDeleteSession(e, sess.id)}
-                      aria-label={t.piDeleteChat}
-                      title={t.piDeleteChat}
-                      className="p-1.5 rounded-lg text-[#71717a] hover:text-[#dc2626] hover:bg-[#dc2626]/10 transition-colors cursor-pointer shrink-0"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        playTapSound();
+                        setOpenSessionMenuId((cur) => (cur === sess.id ? null : sess.id));
+                      }}
+                      aria-label="Optionen"
+                      className={`w-7 h-7 rounded-full flex items-center justify-center text-[#a1a1aa] hover:text-[#fafafa] hover:bg-[#27272a] transition-opacity shrink-0 cursor-pointer ${
+                        isActive || isMenuOpen
+                          ? 'opacity-100'
+                          : 'opacity-0 group-hover:opacity-100 focus:opacity-100'
+                      }`}
                     >
                       <svg
                         xmlns="http://www.w3.org/2000/svg"
-                        width="13"
-                        height="13"
+                        width="15"
+                        height="15"
                         viewBox="0 0 24 24"
                         fill="none"
                         stroke="currentColor"
-                        strokeWidth="2"
+                        strokeWidth="2.1"
                         strokeLinecap="round"
                         strokeLinejoin="round"
                       >
-                        <path d="M3 6h18" />
-                        <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
-                        <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+                        <circle cx="12" cy="5" r="1" />
+                        <circle cx="12" cy="12" r="1" />
+                        <circle cx="12" cy="19" r="1" />
                       </svg>
                     </button>
+
+                    {isMenuOpen && (
+                      <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="animate-accordion-open absolute right-2 top-full mt-1 z-50 min-w-[140px] rounded-xl border border-[#27272a] bg-[#18181b] p-1 shadow-2xl"
+                      >
+                        <button
+                          type="button"
+                          disabled={deletingSessionId === sess.id}
+                          onClick={(e) => {
+                            setOpenSessionMenuId(null);
+                            void handleDeleteSession(e, sess.id);
+                          }}
+                          className="w-full rounded-lg px-3 py-2 text-left text-[12.5px] font-medium text-[#dc2626] hover:bg-[#dc2626]/10 flex items-center gap-2 transition-colors cursor-pointer"
+                        >
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="13"
+                            height="13"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          >
+                            <path d="M3 6h18" />
+                            <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+                            <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+                          </svg>
+                          {t.piDeleteChat}
+                        </button>
+                      </div>
+                    )}
                   </div>
                 );
               })
