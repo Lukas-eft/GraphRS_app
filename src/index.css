@@ -162,8 +162,8 @@ body,
 
 @keyframes swipeInFromRight {
   from {
-    opacity: 0.75;
-    transform: translate3d(26px, 0, 0);
+    opacity: 0.9;
+    transform: translate3d(20px, 0, 0);
   }
   to {
     opacity: 1;
@@ -173,8 +173,8 @@ body,
 
 @keyframes swipeInFromLeft {
   from {
-    opacity: 0.75;
-    transform: translate3d(-26px, 0, 0);
+    opacity: 0.9;
+    transform: translate3d(-20px, 0, 0);
   }
   to {
     opacity: 1;
@@ -183,11 +183,11 @@ body,
 }
 
 .animate-swipe-from-right {
-  animation: swipeInFromRight 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: swipeInFromRight 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .animate-swipe-from-left {
-  animation: swipeInFromLeft 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: swipeInFromLeft 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @keyframes modalEnter {

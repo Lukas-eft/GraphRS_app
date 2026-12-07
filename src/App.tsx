@@ -806,6 +806,16 @@ export function App() {
       }
     }
     const t = e.touches[0];
+    // Avoid colliding with iOS Safari / Android system edge-back gestures on main tabs
+    const isEdgeBackView =
+      effectiveView === 'settings' || effectiveView === 'admin' || Boolean(activeVideoModal);
+    const screenW = typeof window !== 'undefined' ? window.innerWidth : 390;
+    if (!isEdgeBackView && (t.clientX < 18 || t.clientX > screenW - 18)) {
+      blocked = true;
+    }
+    if (!blocked) {
+      setSwipeAnimDir(null);
+    }
     swipeStartRef.current = {
       x: t.clientX,
       y: t.clientY,
@@ -818,7 +828,15 @@ export function App() {
   const handleShellTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
     const start = swipeStartRef.current;
     if (!start || start.blocked || e.touches.length !== 1) return;
-    if (activeLessonModal || previewLessonModal || addCourseOpen || authModalOpen) return;
+    if (
+      activeLessonModal ||
+      previewLessonModal ||
+      addCourseOpen ||
+      authModalOpen ||
+      piExplainPrompt
+    ) {
+      return;
+    }
 
     const t = e.touches[0];
     const dx = t.clientX - start.x;
@@ -897,8 +915,14 @@ export function App() {
       return;
     }
 
-    // Never hijack swipes while LessonModal, AddCourseModal, or AuthModal is open
-    if (activeLessonModal || previewLessonModal || addCourseOpen || authModalOpen) {
+    // Never hijack swipes while modals are open
+    if (
+      activeLessonModal ||
+      previewLessonModal ||
+      addCourseOpen ||
+      authModalOpen ||
+      piExplainPrompt
+    ) {
       setSwipeDragX(0);
       return;
     }
@@ -1102,23 +1126,25 @@ export function App() {
               );
             })()}
 
-            {/* Views (with live 60fps finger-tracking swipe container) */}
+            {/* Views (stable outer drag container + separate inner transition wrapper so iOS WebKit never freezes/blackscreens) */}
             <div
-              key={`${effectiveView}-${swipeAnimDir || 'idle'}`}
               style={{
                 transform: swipeDragX !== 0 ? `translate3d(${swipeDragX}px, 0, 0)` : undefined,
-                transition: isSwiping ? 'none' : 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
-                willChange: isSwiping ? 'transform' : undefined,
+                transition: isSwiping ? 'none' : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
               }}
-              className={`flex-1 flex flex-col min-h-0 ${
-                swipeAnimDir === 'from-right'
-                  ? 'animate-swipe-from-right'
-                  : swipeAnimDir === 'from-left'
-                  ? 'animate-swipe-from-left'
-                  : ''
-              }`}
+              className="flex-1 flex flex-col min-h-0"
             >
-            {view === 'welcome' && (
+              <div
+                onAnimationEnd={() => setSwipeAnimDir(null)}
+                className={`flex-1 flex flex-col min-h-0 ${
+                  swipeAnimDir === 'from-right'
+                    ? 'animate-swipe-from-right'
+                    : swipeAnimDir === 'from-left'
+                    ? 'animate-swipe-from-left'
+                    : ''
+                }`}
+              >
+            {effectiveView === 'welcome' && (
               <WelcomeScreen
                 onLoginClick={() => {
                   setAuthMode('login');
@@ -1129,7 +1155,7 @@ export function App() {
               />
             )}
 
-            {view === 'onboarding' && (
+            {effectiveView === 'onboarding' && (
               <OnboardingFlow
                 draft={onboardingDraft}
                 onChangeDraft={setOnboardingDraft}
@@ -1141,7 +1167,7 @@ export function App() {
               />
             )}
 
-            {view === 'home' && workspace && (
+            {effectiveView === 'home' && workspace && (
               <HomeView
                 course={activeCourse}
                 lessons={activeCourseLessons}
@@ -1157,7 +1183,7 @@ export function App() {
               />
             )}
 
-            {view === 'tutorials' && workspace && (
+            {effectiveView === 'tutorials' && workspace && (
               <TutorialsView
                 tutorials={workspace.tutorials}
                 tutorialProgress={workspace.tutorialProgress}
@@ -1168,7 +1194,7 @@ export function App() {
               />
             )}
 
-            {view === 'pi' && workspace && userId && (
+            {effectiveView === 'pi' && workspace && userId && (
               <PiChatView
                 userId={userId}
                 profile={workspace.profile}
@@ -1182,7 +1208,7 @@ export function App() {
               />
             )}
 
-            {view === 'liga' && workspace && userId && (
+            {effectiveView === 'liga' && workspace && userId && (
               <LigaView
                 entries={workspace.leaderboard}
                 currentUserId={userId}
@@ -1236,6 +1262,7 @@ export function App() {
                 onShowToast={showToast}
               />
             )}
+              </div>
             </div>
 
             {/* Floating Bottom Navigation */}
