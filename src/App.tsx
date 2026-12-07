@@ -595,6 +595,7 @@ export function App() {
   const [isOffline, setIsOffline] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? !navigator.onLine : false
   );
+  const [mistakesPausedAfterPractice, setMistakesPausedAfterPractice] = useState(false);
   const practicedMistakeIdsRef = useRef<string[]>([]);
 
   useEffect(() => {
@@ -616,14 +617,14 @@ export function App() {
     playTapSound();
 
     const seenKeys = new Set<string>();
-    const chosenIds: string[] = [];
+    const practicedKeys = new Set<string>();
     const questions: Lesson['questions'] = [];
 
     for (const m of workspace.recentMistakes) {
       const key = `${m.lesson_id}:${m.question_index}`;
       if (seenKeys.has(key)) continue;
       seenKeys.add(key);
-      chosenIds.push(m.id);
+      practicedKeys.add(key);
 
       // Prefer the original full question (with all 4 choices & tableData) from loaded lessons
       const sourceLesson = workspace.lessons.find((l) => l.id === m.lesson_id);
@@ -648,7 +649,10 @@ export function App() {
     }
 
     if (questions.length === 0) return;
-    practicedMistakeIdsRef.current = chosenIds;
+    // Collect ALL mistake rows matching the practiced questions (including duplicates)
+    practicedMistakeIdsRef.current = workspace.recentMistakes
+      .filter((m) => practicedKeys.has(`${m.lesson_id}:${m.question_index}`))
+      .map((m) => m.id);
 
     const practiceLesson: Lesson = {
       id: '__mistakes_practice__',
@@ -672,10 +676,11 @@ export function App() {
   const handleCompleteLesson = async (lesson: Lesson, score: number) => {
     if (!userId || !workspace) return;
 
-    // Targeted Weaknesses Practice session: clear practiced mistakes from Supabase
+    // Targeted Weaknesses Practice session: clear practiced mistakes from Supabase and advance to normal lessons
     if (lesson.id === '__mistakes_practice__') {
       const idsToClear = practicedMistakeIdsRef.current;
       practicedMistakeIdsRef.current = [];
+      setMistakesPausedAfterPractice(true);
       try {
         await deleteExerciseMistakesInDb(userId, idsToClear);
       } catch {
@@ -690,9 +695,12 @@ export function App() {
             }
           : prev
       );
-      showToast('Schwächen erfolgreich trainiert!');
+      showToast('Schwächen erfolgreich trainiert! Weiter geht’s mit deinen Lektionen.');
       return;
     }
+
+    // Completing a normal lesson re-enables weaknesses practice if new mistakes exist
+    setMistakesPausedAfterPractice(false);
 
     const { profile, lessonProgress, todayActivity, leaderboard } = await completeLessonInDb({
       userId,
@@ -1314,7 +1322,7 @@ export function App() {
                 course={activeCourse}
                 lessons={activeCourseLessons}
                 lessonProgress={workspace.lessonProgress}
-                recentMistakes={workspace.recentMistakes}
+                recentMistakes={mistakesPausedAfterPractice ? [] : workspace.recentMistakes}
                 dailyLessonsGoal={workspace.profile.daily_lessons_goal}
                 completedTodayCount={completedTodayCount}
                 scrollTrigger={homeScrollTrigger}
