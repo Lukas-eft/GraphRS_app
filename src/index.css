@@ -502,58 +502,7 @@ input[type='range'].ob-range-slider::-moz-range-thumb {
   background: linear-gradient(to left, #fafafa 0%, rgba(250, 250, 250, 0.85) 45%, transparent 100%) !important;
 }
 
-/* Active Streak: Glowing red-orange flame & badge (Dark + Light mode) */
-@keyframes streakGlowPulse {
-  0%,
-  100% {
-    filter: drop-shadow(0 0 5px rgba(249, 115, 22, 0.85))
-      drop-shadow(0 0 12px rgba(239, 68, 68, 0.55));
-    transform: scale(1);
-  }
-  50% {
-    filter: drop-shadow(0 0 8px rgba(251, 146, 60, 0.98))
-      drop-shadow(0 0 18px rgba(239, 68, 68, 0.78));
-    transform: scale(1.06);
-  }
-}
-
+/* Active Streak: Clean red flame SVG only */
 .streak-flame-active {
-  animation: streakGlowPulse 2.4s ease-in-out infinite;
-  will-change: filter, transform;
-}
-
-.streak-pill-active {
-  background: linear-gradient(135deg, rgba(239, 68, 68, 0.16), rgba(249, 115, 22, 0.18)) !important;
-  border-color: rgba(249, 115, 22, 0.45) !important;
-  box-shadow:
-    0 0 16px -2px rgba(249, 115, 22, 0.35),
-    inset 0 0 10px rgba(239, 68, 68, 0.12);
-}
-
-.app-shell.phone-light .streak-pill-active {
-  background: linear-gradient(135deg, rgba(239, 68, 68, 0.12), rgba(249, 115, 22, 0.16)) !important;
-  border-color: rgba(234, 88, 12, 0.42) !important;
-  box-shadow: 0 0 14px -2px rgba(249, 115, 22, 0.28);
-}
-
-.streak-count-active {
-  color: #fb923c !important;
-  text-shadow: 0 0 10px rgba(249, 115, 22, 0.55);
-}
-
-.app-shell.phone-light .streak-count-active {
-  color: #ea580c !important;
-  text-shadow: 0 0 8px rgba(249, 115, 22, 0.3);
-}
-
-.streak-card-active {
-  border-color: rgba(249, 115, 22, 0.42) !important;
-  box-shadow:
-    0 0 22px -6px rgba(249, 115, 22, 0.28),
-    inset 0 0 18px -8px rgba(239, 68, 68, 0.16);
-}
-
-.app-shell.phone-light .streak-card-active {
-  border-color: rgba(234, 88, 12, 0.38) !important;
-  box-shadow: 0 0 18px -6px rgba(249, 115, 22, 0.22);
+  color: #ef4444 !important;
 }

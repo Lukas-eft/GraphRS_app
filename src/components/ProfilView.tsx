@@ -264,67 +264,28 @@ export const ProfilView: React.FC<ProfilViewProps> = ({
 
       {/* 1x2 Stats Grid (Lernserie & Lernzeit) */}
       <div className="grid grid-cols-2 gap-3">
-        <div
-          className={`rounded-2xl border border-[#27272a] bg-[#141416] p-3.5 space-y-2 transition-all ${
-            isStreakGlowing ? 'streak-card-active' : ''
-          }`}
-        >
+        <div className="rounded-2xl border border-[#27272a] bg-[#141416] p-3.5 space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
               {t.profStreak}
             </span>
-            {isStreakGlowing ? (
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="17"
-                height="17"
-                viewBox="0 0 24 24"
-                className="streak-flame-active shrink-0"
-              >
-                <defs>
-                  <linearGradient id="profStreakFlameGrad" x1="12" y1="22" x2="12" y2="2" gradientUnits="userSpaceOnUse">
-                    <stop offset="0%" stopColor="#dc2626" />
-                    <stop offset="52%" stopColor="#f97316" />
-                    <stop offset="100%" stopColor="#fbbf24" />
-                  </linearGradient>
-                </defs>
-                <path
-                  d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"
-                  fill="url(#profStreakFlameGrad)"
-                  stroke="#fb923c"
-                  strokeWidth="0.9"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                <path
-                  d="M12 20a3 3 0 0 0 3-3c0-1.4-.9-2.4-2-3.5-.3 1.1-.8 1.9-1.8 2.2A2 2 0 0 0 9 17a3 3 0 0 0 3 3z"
-                  fill="#fef08a"
-                  opacity="0.88"
-                />
-              </svg>
-            ) : (
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="15"
-                height="15"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.9"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="text-[#71717a]"
-              >
-                <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
-              </svg>
-            )}
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill={isStreakGlowing ? 'currentColor' : 'none'}
+              stroke="currentColor"
+              strokeWidth="1.9"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className={isStreakGlowing ? 'streak-flame-active' : 'text-[#fafafa]'}
+            >
+              <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
+            </svg>
           </div>
           <div>
-            <p
-              className={`text-[20px] font-bold tracking-tight ${
-                isStreakGlowing ? 'streak-count-active' : 'text-[#fafafa]'
-              }`}
-            >
+            <p className="text-[20px] font-bold tracking-tight text-[#fafafa]">
               {displayStreakDays} {displayStreakDays === 1 ? t.ligaDay : t.ligaDays}
             </p>
             <p className="text-[11px] text-[#71717a] mt-0.5">
