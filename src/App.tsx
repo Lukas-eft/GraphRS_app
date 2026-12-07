@@ -65,7 +65,7 @@ export function App() {
   const [onboardingDraft, setOnboardingDraft] = useState<OnboardingDraft>(DEFAULT_ONBOARDING);
   const [disclaimerAccepted, setDisclaimerAccepted] = useState<boolean>(() => {
     try {
-      return localStorage.getItem('graphrs_disclaimer_accepted_v1') === '1';
+      return localStorage.getItem('graphrs_disclaimer_accepted_v2') === '1';
     } catch {
       return false;
     }
@@ -73,7 +73,7 @@ export function App() {
   const handleAcceptDisclaimer = () => {
     setDisclaimerAccepted(true);
     try {
-      localStorage.setItem('graphrs_disclaimer_accepted_v1', '1');
+      localStorage.setItem('graphrs_disclaimer_accepted_v2', '1');
     } catch {
       // ignore storage restrictions
     }
