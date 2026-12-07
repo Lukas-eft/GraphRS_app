@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AddCourseModal } from './components/AddCourseModal';
 import { AdminPanelView } from './components/admin/AdminPanelView';
-import { AuthModal } from './components/AuthModal';
+import { AuthModal, type AuthModalMode } from './components/AuthModal';
 import { BottomNav, type MainNavTab } from './components/BottomNav';
 import { HomeView } from './components/HomeView';
 import { LessonModal, type LessonMistakePayload } from './components/LessonModal';
@@ -63,7 +63,8 @@ export function App() {
 
   const [onboardingDraft, setOnboardingDraft] = useState<OnboardingDraft>(DEFAULT_ONBOARDING);
   const [authModalOpen, setAuthModalOpen] = useState(false);
-  const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
+  const [authMode, setAuthMode] = useState<AuthModalMode>('login');
+  const isPasswordRecoveryRef = useRef(false);
   const [addCourseOpen, setAddCourseOpen] = useState(false);
   const [activeLessonModal, setActiveLessonModal] = useState<Lesson | null>(null);
   const [previewLessonModal, setPreviewLessonModal] = useState<Lesson | null>(null);
@@ -220,6 +221,13 @@ export function App() {
       }
     }
 
+    // Detect Supabase password recovery link on initial load
+    if (typeof window !== 'undefined' && window.location.hash.includes('type=recovery')) {
+      isPasswordRecoveryRef.current = true;
+      setAuthMode('reset');
+      setAuthModalOpen(true);
+    }
+
     // Server-verified boot check (uses auth.getUser() + profiles check, never resurrects deleted users)
     verifyActiveSession()
       .then(({ userId: verifiedUid, revoked }) => {
@@ -241,7 +249,13 @@ export function App() {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === 'SIGNED_OUT') {
+      if (event === 'PASSWORD_RECOVERY') {
+        isPasswordRecoveryRef.current = true;
+        setAuthMode('reset');
+        setAuthModalOpen(true);
+        setBooting(false);
+      } else if (event === 'SIGNED_OUT') {
+        isPasswordRecoveryRef.current = false;
         setUserId(null);
         setWorkspace(null);
         setActiveLessonModal(null);
@@ -249,6 +263,9 @@ export function App() {
         setActiveVideoModal(null);
         setView('welcome');
       } else if (event === 'SIGNED_IN' && session?.user) {
+        if (isPasswordRecoveryRef.current) {
+          return;
+        }
         // Supabase re-emits SIGNED_IN on browser tab focus/visibilitychange; do NOT reset active view or lesson!
         if (activeUserIdRef.current === session.user.id) {
           return;
@@ -1291,8 +1308,18 @@ export function App() {
                 setAuthModalOpen(false);
                 setView('onboarding');
               }}
-              onClose={() => setAuthModalOpen(false)}
-              onSuccess={handleAuthSuccess}
+              onClose={() => {
+                isPasswordRecoveryRef.current = false;
+                setAuthModalOpen(false);
+              }}
+              onSuccess={(uid, isSignup) => {
+                const wasReset = authMode === 'reset' || isPasswordRecoveryRef.current;
+                isPasswordRecoveryRef.current = false;
+                if (wasReset) {
+                  showToast('Passwort erfolgreich geändert!');
+                }
+                handleAuthSuccess(uid, isSignup);
+              }}
             />
 
             <AddCourseModal

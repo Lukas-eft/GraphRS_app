@@ -323,6 +323,29 @@ export async function resendConfirmationEmail(email: string): Promise<void> {
   }
 }
 
+export async function requestPasswordReset(email: string): Promise<void> {
+  const redirectUrl = typeof window !== 'undefined' ? window.location.origin : undefined;
+  const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+    redirectTo: redirectUrl,
+  });
+  if (error) {
+    throw new Error(translateAuthError(error.message));
+  }
+}
+
+export async function updateUserPassword(newPassword: string): Promise<string> {
+  const { data, error } = await supabase.auth.updateUser({
+    password: newPassword,
+  });
+  if (error) {
+    throw new Error(translateAuthError(error.message));
+  }
+  if (!data.user) {
+    throw new Error('Passwort konnte nicht aktualisiert werden. Bitte fordere einen neuen Link an.');
+  }
+  return data.user.id;
+}
+
 /**
  * Quietly checks whether the user has confirmed their email and can now establish a session.
  * Returns { userId } once confirmed, or null while still awaiting confirmation.

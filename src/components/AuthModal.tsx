@@ -1,20 +1,60 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  requestPasswordReset,
   resendConfirmationEmail,
   signInWithEmail,
   signUpWithOnboarding,
   tryCompleteConfirmedLogin,
+  updateUserPassword,
 } from '../lib/api';
 import type { OnboardingDraft } from '../types/database';
 
+export type AuthModalMode = 'login' | 'signup' | 'forgot' | 'reset';
+
 interface AuthModalProps {
   open: boolean;
-  mode: 'login' | 'signup';
+  mode: AuthModalMode;
   onboardingDraft: OnboardingDraft;
-  onModeChange: (mode: 'login' | 'signup') => void;
+  onModeChange: (mode: AuthModalMode) => void;
   onSwitchToOnboarding?: () => void;
   onClose: () => void;
   onSuccess: (userId: string, isSignup: boolean) => void;
+}
+
+function EyeIcon({ visible }: { visible: boolean }) {
+  return visible ? (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
+      <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
+      <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
+      <line x1="2" x2="22" y1="2" y2="22" />
+    </svg>
+  ) : (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+  );
 }
 
 export const AuthModal: React.FC<AuthModalProps> = ({
@@ -29,12 +69,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [oauthLoading, setOauthLoading] = useState(false);
 
   const [awaitingConfirmation, setAwaitingConfirmation] = useState(false);
+  const [resetEmailSent, setResetEmailSent] = useState(false);
   const [checkingConfirm, setCheckingConfirm] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
   const completedRef = useRef(false);
@@ -44,11 +88,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setFullName('');
       setEmail('');
       setPassword('');
+      setConfirmPassword('');
+      setShowPassword(false);
+      setShowConfirmPassword(false);
       setError(null);
       setInfoMsg(null);
       setSubmitting(false);
       setOauthLoading(false);
       setAwaitingConfirmation(false);
+      setResetEmailSent(false);
       setCheckingConfirm(false);
       setResendCooldown(0);
       completedRef.current = false;
@@ -58,6 +106,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   useEffect(() => {
     setError(null);
     setInfoMsg(null);
+    setShowPassword(false);
+    setShowConfirmPassword(false);
+    if (mode !== 'forgot') {
+      setResetEmailSent(false);
+    }
   }, [mode]);
 
   // Cooldown timer for "E-Mail erneut senden"
@@ -119,6 +172,21 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   if (!open) return null;
 
   const isSignup = mode === 'signup';
+  const isForgot = mode === 'forgot';
+  const isReset = mode === 'reset';
+
+  const handleResendReset = async () => {
+    if (resendCooldown > 0 || !email.trim()) return;
+    setError(null);
+    setInfoMsg(null);
+    try {
+      await requestPasswordReset(email);
+      setResendCooldown(30);
+      setInfoMsg('Link zum Zurücksetzen wurde erneut gesendet.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'E-Mail konnte nicht gesendet werden.');
+    }
+  };
 
   const handleResend = async () => {
     if (resendCooldown > 0 || !email.trim()) return;
@@ -150,6 +218,54 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     e.preventDefault();
     setError(null);
     setInfoMsg(null);
+
+    if (isForgot) {
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(email.trim())) {
+        setError('Bitte gib eine gültige E-Mail-Adresse ein.');
+        return;
+      }
+      setSubmitting(true);
+      try {
+        await requestPasswordReset(email);
+        setResetEmailSent(true);
+        setResendCooldown(30);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'E-Mail konnte nicht gesendet werden.');
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
+    if (isReset) {
+      if (password.length < 6) {
+        setError('Das neue Passwort muss mindestens 6 Zeichen lang sein.');
+        return;
+      }
+      if (password !== confirmPassword) {
+        setError('Die Passwörter stimmen nicht überein.');
+        return;
+      }
+      setSubmitting(true);
+      try {
+        const uid = await updateUserPassword(password);
+        try {
+          if (window.location.hash.includes('type=recovery')) {
+            window.history.replaceState(null, '', window.location.pathname + window.location.search);
+          }
+        } catch {
+          // ignore
+        }
+        completedRef.current = true;
+        onSuccess(uid, false);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Passwort konnte nicht geändert werden.');
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
 
     if (isSignup && fullName.trim().length < 2) {
       setError('Bitte gib deinen Namen ein.');
@@ -316,6 +432,287 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             Andere E-Mail-Adresse verwenden
           </button>
         </div>
+      ) : isForgot && resetEmailSent ? (
+        <div className="w-full max-w-[400px] rounded-[26px] border border-[#27272a] bg-[#141416] p-5 shadow-2xl space-y-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="w-11 h-11 rounded-2xl border border-[#27272a] bg-[#09090b] flex items-center justify-center text-[#fafafa]">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <rect width="20" height="16" x="2" y="4" rx="2" />
+                <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+              </svg>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Schließen"
+              className="w-8 h-8 -mt-1 -mr-1 rounded-lg hover:bg-[#1e1e22] flex items-center justify-center text-[#a1a1aa] hover:text-[#fafafa] transition-colors cursor-pointer shrink-0"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M18 6 6 18" />
+                <path d="m6 6 12 12" />
+              </svg>
+            </button>
+          </div>
+
+          <div className="space-y-1.5">
+            <h3 className="text-[20px] font-bold tracking-tight text-[#fafafa]">
+              Reset-Link gesendet
+            </h3>
+            <p className="text-[13px] text-[#a1a1aa] leading-relaxed">
+              Wir haben dir einen Link zum Zurücksetzen deines Passworts an{' '}
+              <span className="font-semibold text-[#fafafa] break-all">{email.trim()}</span>{' '}
+              gesendet. Öffne dein Postfach (auch Spam) und klicke auf den Link.
+            </p>
+          </div>
+
+          {infoMsg && (
+            <p className="text-[11.5px] text-[#e4e4e7] bg-[#18181b] border border-[#27272a] rounded-xl px-3 py-2">
+              {infoMsg}
+            </p>
+          )}
+
+          {error && (
+            <p className="text-[11.5px] text-[#dc2626] bg-[#dc2626]/10 border border-[#dc2626]/30 rounded-xl px-3 py-2">
+              {error}
+            </p>
+          )}
+
+          <div className="space-y-2">
+            <button
+              type="button"
+              disabled={resendCooldown > 0}
+              onClick={() => void handleResendReset()}
+              className="w-full rounded-xl border border-[#27272a] bg-[#09090b] hover:bg-[#18181b] disabled:opacity-50 text-[#e4e4e7] py-2.5 text-[12.5px] font-medium transition-colors cursor-pointer"
+            >
+              {resendCooldown > 0
+                ? `Erneut senden in ${resendCooldown}s`
+                : 'Reset-Link erneut senden'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setResetEmailSent(false);
+                onModeChange('login');
+              }}
+              className="keep-dark-btn w-full rounded-xl bg-[#fafafa] hover:bg-[#e4e4e7] text-[#18181b] py-3 text-[13px] font-semibold transition-colors cursor-pointer"
+            >
+              Zurück zur Anmeldung
+            </button>
+          </div>
+        </div>
+      ) : isForgot ? (
+        <form
+          onSubmit={handleSubmit}
+          className="w-full max-w-[400px] rounded-[26px] border border-[#27272a] bg-[#141416] p-5 shadow-2xl space-y-4"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h3 className="text-[20px] font-bold tracking-tight text-[#fafafa]">
+                Passwort vergessen?
+              </h3>
+              <p className="text-[12.5px] text-[#a1a1aa] mt-1">
+                Gib deine E-Mail-Adresse ein — wir senden dir einen Link zum Zurücksetzen.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={submitting}
+              aria-label="Schließen"
+              className="w-8 h-8 -mt-1 -mr-1 rounded-lg hover:bg-[#1e1e22] flex items-center justify-center text-[#a1a1aa] hover:text-[#fafafa] transition-colors cursor-pointer shrink-0"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M18 6 6 18" />
+                <path d="m6 6 12 12" />
+              </svg>
+            </button>
+          </div>
+
+          <div className="space-y-1">
+            <label
+              htmlFor="authForgotEmailInput"
+              className="block text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]"
+            >
+              E-Mail
+            </label>
+            <input
+              id="authForgotEmailInput"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="name@schule.de"
+              autoComplete="email"
+              autoFocus
+              className="w-full rounded-xl border border-[#27272a] bg-[#0e0e10] px-3.5 py-2.5 text-[13px] text-[#fafafa] placeholder-[#52525b] focus:outline-none focus:border-[#52525b]"
+            />
+          </div>
+
+          {error && (
+            <p className="text-[11.5px] text-[#dc2626] bg-[#dc2626]/10 border border-[#dc2626]/30 rounded-xl px-3 py-2">
+              {error}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className="keep-dark-btn w-full rounded-xl bg-[#fafafa] hover:bg-[#e4e4e7] disabled:opacity-60 text-[#18181b] py-3 text-[13px] font-semibold transition-colors cursor-pointer"
+          >
+            {submitting ? 'Link wird gesendet...' : 'Reset-Link senden'}
+          </button>
+
+          <p className="text-center text-[11.5px] text-[#a1a1aa]">
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => onModeChange('login')}
+              className="text-[#fafafa] font-semibold hover:underline cursor-pointer"
+            >
+              Zurück zur Anmeldung
+            </button>
+          </p>
+        </form>
+      ) : isReset ? (
+        <form
+          onSubmit={handleSubmit}
+          className="w-full max-w-[400px] rounded-[26px] border border-[#27272a] bg-[#141416] p-5 shadow-2xl space-y-4"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h3 className="text-[20px] font-bold tracking-tight text-[#fafafa]">
+                Neues Passwort setzen
+              </h3>
+              <p className="text-[12.5px] text-[#a1a1aa] mt-1">
+                Wähle ein neues Passwort mit mindestens 6 Zeichen.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={submitting}
+              aria-label="Schließen"
+              className="w-8 h-8 -mt-1 -mr-1 rounded-lg hover:bg-[#1e1e22] flex items-center justify-center text-[#a1a1aa] hover:text-[#fafafa] transition-colors cursor-pointer shrink-0"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M18 6 6 18" />
+                <path d="m6 6 12 12" />
+              </svg>
+            </button>
+          </div>
+
+          <div className="space-y-3">
+            <div className="space-y-1">
+              <label
+                htmlFor="authNewPassInput"
+                className="block text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]"
+              >
+                Neues Passwort
+              </label>
+              <div className="relative">
+                <input
+                  id="authNewPassInput"
+                  type={showPassword ? 'text' : 'password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  autoComplete="new-password"
+                  autoFocus
+                  className="w-full rounded-xl border border-[#27272a] bg-[#0e0e10] pl-3.5 pr-10 py-2.5 text-[13px] text-[#fafafa] placeholder-[#52525b] focus:outline-none focus:border-[#52525b]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? 'Passwort verstecken' : 'Passwort anzeigen'}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-[#71717a] hover:text-[#fafafa] transition-colors cursor-pointer"
+                >
+                  <EyeIcon visible={showPassword} />
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <label
+                htmlFor="authConfirmPassInput"
+                className="block text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]"
+              >
+                Passwort bestätigen
+              </label>
+              <div className="relative">
+                <input
+                  id="authConfirmPassInput"
+                  type={showConfirmPassword ? 'text' : 'password'}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="••••••••"
+                  autoComplete="new-password"
+                  className="w-full rounded-xl border border-[#27272a] bg-[#0e0e10] pl-3.5 pr-10 py-2.5 text-[13px] text-[#fafafa] placeholder-[#52525b] focus:outline-none focus:border-[#52525b]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmPassword((v) => !v)}
+                  aria-label={showConfirmPassword ? 'Passwort verstecken' : 'Passwort anzeigen'}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-[#71717a] hover:text-[#fafafa] transition-colors cursor-pointer"
+                >
+                  <EyeIcon visible={showConfirmPassword} />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {error && (
+            <p className="text-[11.5px] text-[#dc2626] bg-[#dc2626]/10 border border-[#dc2626]/30 rounded-xl px-3 py-2">
+              {error}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className="keep-dark-btn w-full rounded-xl bg-[#fafafa] hover:bg-[#e4e4e7] disabled:opacity-60 text-[#18181b] py-3 text-[13px] font-semibold transition-colors cursor-pointer"
+          >
+            {submitting ? 'Speichere...' : 'Passwort speichern'}
+          </button>
+        </form>
       ) : (
         <form
           onSubmit={handleSubmit}
@@ -443,21 +840,44 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </div>
 
             <div className="space-y-1">
-              <label
-                htmlFor="authPassInput"
-                className="block text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]"
-              >
-                Passwort
-              </label>
-              <input
-                id="authPassInput"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                autoComplete={isSignup ? 'new-password' : 'current-password'}
-                className="w-full rounded-xl border border-[#27272a] bg-[#0e0e10] px-3.5 py-2.5 text-[13px] text-[#fafafa] placeholder-[#52525b] focus:outline-none focus:border-[#52525b]"
-              />
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor="authPassInput"
+                  className="block text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]"
+                >
+                  Passwort
+                </label>
+                {!isSignup && (
+                  <button
+                    type="button"
+                    disabled={submitting || oauthLoading}
+                    onClick={() => onModeChange('forgot')}
+                    className="text-[11px] font-medium text-[#a1a1aa] hover:text-[#fafafa] transition-colors cursor-pointer"
+                  >
+                    Passwort vergessen?
+                  </button>
+                )}
+              </div>
+              <div className="relative">
+                <input
+                  id="authPassInput"
+                  type={showPassword ? 'text' : 'password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  autoComplete={isSignup ? 'new-password' : 'current-password'}
+                  className="w-full rounded-xl border border-[#27272a] bg-[#0e0e10] pl-3.5 pr-10 py-2.5 text-[13px] text-[#fafafa] placeholder-[#52525b] focus:outline-none focus:border-[#52525b]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? 'Passwort verstecken' : 'Passwort anzeigen'}
+                  title={showPassword ? 'Passwort verstecken' : 'Passwort anzeigen'}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-[#71717a] hover:text-[#fafafa] transition-colors cursor-pointer"
+                >
+                  <EyeIcon visible={showPassword} />
+                </button>
+              </div>
             </div>
           </div>
 
