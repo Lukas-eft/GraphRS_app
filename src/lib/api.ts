@@ -1645,10 +1645,42 @@ export async function deletePiChatSession(userId: string, sessionId: string): Pr
   }
 }
 
+export async function uploadPiChatImageToStorage(
+  userId: string,
+  base64: string,
+  mimeType: 'image/jpeg' | 'image/webp' | 'image/png'
+): Promise<string | null> {
+  try {
+    const binary = atob(base64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    const blob = new Blob([bytes], { type: mimeType });
+    const ext = mimeType === 'image/png' ? 'png' : mimeType === 'image/webp' ? 'webp' : 'jpg';
+    const path = `${userId}/img-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.${ext}`;
+
+    const { error: uploadErr } = await supabase.storage
+      .from('pi-chat-images')
+      .upload(path, blob, {
+        cacheControl: '31536000',
+        upsert: false,
+        contentType: mimeType,
+      });
+
+    if (uploadErr) return null;
+    const { data: pub } = supabase.storage.from('pi-chat-images').getPublicUrl(path);
+    return pub.publicUrl || null;
+  } catch {
+    return null;
+  }
+}
+
 export async function attachPiMessagesToSession(
   sessionId: string,
   messageIds: string[],
-  title?: string
+  title?: string,
+  userImageUrl?: string | null
 ): Promise<void> {
   const uuidRegex =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -1658,6 +1690,7 @@ export async function attachPiMessagesToSession(
       p_session_id: sessionId,
       p_message_ids: validIds,
       p_title: title ? title.replace(/\s+/g, ' ').trim().slice(0, 64) : null,
+      p_user_image_url: userImageUrl || null,
     });
   } catch {
     // non-fatal best-effort session attachment
@@ -1670,7 +1703,7 @@ export async function fetchPiChatHistory(
 ): Promise<PiChatMessage[]> {
   let query = supabase
     .from('pi_chat_messages')
-    .select('id, session_id, role, content, off_topic, created_at')
+    .select('id, session_id, role, content, image_url, off_topic, created_at')
     .eq('user_id', userId)
     .order('created_at', { ascending: false })
     .limit(60);

@@ -20,6 +20,7 @@ import {
   renamePiChatSession,
   sendPiChatMessage,
   updatePiNotebook,
+  uploadPiChatImageToStorage,
 } from '../lib/api';
 import { useI18n } from '../lib/i18n';
 import { playTapSound } from '../lib/sounds';
@@ -1037,6 +1038,11 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
       }
     }
 
+    // Upload attached image to Supabase Storage in parallel so it persists across chat reloads
+    const uploadedImagePromise = pendingImg
+      ? uploadPiChatImageToStorage(userId, pendingImg.base64, pendingImg.mimeType)
+      : Promise.resolve<string | null>(null);
+
     try {
       const res = await sendPiChatMessage({
         message: text,
@@ -1052,10 +1058,13 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
         },
       });
 
-      if (pendingImg && res.userMessage?.id) {
+      const persistedImageUrl = await uploadedImagePromise;
+      const displayImageUrl = persistedImageUrl || pendingImg?.previewUrl || null;
+
+      if (displayImageUrl && res.userMessage?.id) {
         setMessageImages((prev) => ({
           ...prev,
-          [res.userMessage.id]: pendingImg.previewUrl,
+          [res.userMessage.id]: displayImageUrl,
         }));
       }
 
@@ -1074,12 +1083,13 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
         });
       }
 
-      // Attach both persisted messages to the active Supabase session & bump timestamp
+      // Attach both persisted messages (and image_url) to the active Supabase session & bump timestamp
       if (sessionId) {
         void attachPiMessagesToSession(
           sessionId,
           [res.userMessage.id, res.assistantMessage.id],
-          sessionTitle
+          sessionTitle,
+          persistedImageUrl
         );
         const nowIso = new Date().toISOString();
         setSessions((prev) => {
@@ -1099,7 +1109,7 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
 
       setMessages((prev) => [
         ...prev.filter((m) => m.id !== optimisticId),
-        { ...res.userMessage, session_id: sessionId },
+        { ...res.userMessage, session_id: sessionId, image_url: displayImageUrl },
         { ...res.assistantMessage, session_id: sessionId },
       ]);
       setRateLimit(res.rateLimit);
@@ -2100,10 +2110,10 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
                     ref={isLastUserMsg ? lastUserMsgRef : undefined}
                     className="flex flex-col items-end"
                   >
-                    {messageImages[msg.id] && (
+                    {(msg.image_url || messageImages[msg.id]) && (
                       <div className="mb-1.5 max-w-[200px] rounded-2xl overflow-hidden border border-[#27272a] bg-[#141416]">
                         <img
-                          src={messageImages[msg.id]}
+                          src={msg.image_url || messageImages[msg.id]}
                           alt="Hochgeladene Aufgabe"
                           className="w-full h-auto max-h-[180px] object-cover block"
                         />

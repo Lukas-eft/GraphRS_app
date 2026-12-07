@@ -180,6 +180,7 @@ export interface PiChatMessage {
   session_id?: string | null;
   role: 'user' | 'assistant';
   content: string;
+  image_url?: string | null;
   off_topic?: boolean;
   created_at: string;
 }

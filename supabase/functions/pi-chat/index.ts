@@ -15,6 +15,7 @@ const GROQ_CHAT_COMPLETIONS_URL = "https://api.groq.com/openai/v1/chat/completio
 const LOCKED_MODEL = "gemini-4-hydrogen";
 const LOCKED_THINKING_LEVEL = "low";
 const LOCKED_GROQ_MODEL = "openai/gpt-oss-20b";
+const LOCKED_GROQ_VISION_MODEL = "meta-llama/llama-4-scout-17b-16e-instruct";
 const HOURLY_LIMIT = 30;
 const MAX_MESSAGE_LENGTH = 2000;
 const MAX_HISTORY_TURNS = 12;
@@ -396,10 +397,15 @@ async function openGroqFallbackStream(params: {
   systemInstruction: string;
   history: ChatHistoryRow[];
   userMessage: string;
+  imageBase64?: string | null;
+  imageMimeType?: string | null;
 }): Promise<{ ok: true; response: Response } | { ok: false; status: number; details: string }> {
-  const { apiKey, systemInstruction, history, userMessage } = params;
+  const { apiKey, systemInstruction, history, userMessage, imageBase64, imageMimeType } = params;
 
-  const messages: Array<{ role: "system" | "user" | "assistant"; content: string }> = [
+  const messages: Array<{
+    role: "system" | "user" | "assistant";
+    content: string | Array<Record<string, unknown>>;
+  }> = [
     { role: "system", content: systemInstruction },
   ];
 
@@ -412,7 +418,20 @@ async function openGroqFallbackStream(params: {
     });
   }
 
-  messages.push({ role: "user", content: userMessage });
+  if (imageBase64 && imageMimeType) {
+    messages.push({
+      role: "user",
+      content: [
+        { type: "text", text: userMessage },
+        {
+          type: "image_url",
+          image_url: { url: `data:${imageMimeType};base64,${imageBase64}` },
+        },
+      ],
+    });
+  } else {
+    messages.push({ role: "user", content: userMessage });
+  }
 
   try {
     const res = await fetch(GROQ_CHAT_COMPLETIONS_URL, {
@@ -423,7 +442,7 @@ async function openGroqFallbackStream(params: {
         "Accept": "text/event-stream",
       },
       body: JSON.stringify({
-        model: LOCKED_GROQ_MODEL,
+        model: imageBase64 ? LOCKED_GROQ_VISION_MODEL : LOCKED_GROQ_MODEL,
         messages,
         stream: true,
         max_tokens: 1400,
@@ -491,13 +510,15 @@ async function openFailoverStream(params: {
     );
   }
 
-  // 2. Fall back to Groq's lightest active chat model (openai/gpt-oss-20b)
+  // 2. Fall back to Groq's lightest active chat/vision model
   if (groqApiKey) {
     const groqRes = await openGroqFallbackStream({
       apiKey: groqApiKey,
       systemInstruction,
       history,
       userMessage,
+      imageBase64,
+      imageMimeType,
     });
     if (groqRes.ok) {
       return { ok: true, provider: "groq", response: groqRes.response };
