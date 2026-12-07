@@ -55,14 +55,55 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const activeSectionRef = useRef<HTMLDivElement>(null);
   const activeNodeRef = useRef<HTMLButtonElement>(null);
   const { lang, t } = useI18n();
-  const orderedLessons = useMemo(
-    () =>
-      [...lessons].sort((a, b) => {
-        const secDiff = (a.section_index ?? 1) - (b.section_index ?? 1);
-        return secDiff !== 0 ? secDiff : a.sort_order - b.sort_order;
-      }),
-    [lessons]
-  );
+  const orderedLessons = useMemo(() => {
+    const sorted = [...lessons].sort((a, b) => {
+      const secDiff = (a.section_index ?? 1) - (b.section_index ?? 1);
+      return secDiff !== 0 ? secDiff : a.sort_order - b.sort_order;
+    });
+
+    if (recentMistakes.length === 0 || !onStartMistakesPractice || sorted.length === 0) {
+      return sorted;
+    }
+
+    const uniqueMistakeCount = Math.min(
+      6,
+      new Set(recentMistakes.map((m) => `${m.lesson_id}:${m.question_index}`)).size
+    );
+    if (uniqueMistakeCount === 0) return sorted;
+
+    const firstIncompleteIdx = sorted.findIndex((l) => lessonProgress[l.id]?.status !== 'completed');
+    const insertIdx = firstIncompleteIdx >= 0 ? firstIncompleteIdx : sorted.length;
+    const anchorLesson = sorted[Math.min(insertIdx, sorted.length - 1)];
+
+    const mistakesNode: Lesson = {
+      id: '__mistakes_practice__',
+      course_id: anchorLesson.course_id,
+      section_index: anchorLesson.section_index ?? 1,
+      section_title: anchorLesson.section_title,
+      unit_label: lang === 'en' ? 'Review' : lang === 'ru' ? 'Повтор' : 'Wiederholung',
+      title:
+        lang === 'en'
+          ? 'Practice weak spots'
+          : lang === 'ru'
+          ? 'Тренировка ошибок'
+          : 'Deine Schwächen üben',
+      subtitle: '',
+      duration_minutes: Math.max(3, uniqueMistakeCount),
+      xp_reward: 30,
+      node_type: 'lesson',
+      related_tutorial_id: null,
+      sort_order: anchorLesson.sort_order - 0.5,
+      questions: Array.from({ length: uniqueMistakeCount }, () => ({
+        prompt: '',
+        formula: '',
+        options: [],
+        correctAnswer: '',
+        explanation: '',
+      })),
+    };
+
+    return [...sorted.slice(0, insertIdx), mistakesNode, ...sorted.slice(insertIdx)];
+  }, [lessons, recentMistakes, onStartMistakesPractice, lessonProgress, lang]);
 
   const sections = useMemo<MapSection[]>(() => {
     const map = new Map<number, MapSection>();
@@ -151,63 +192,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
         ref={scrollContainerRef}
         className="animate-view-enter flex-1 overflow-y-auto no-scrollbar px-5 pt-1 pb-36 space-y-6 max-w-[540px] mx-auto w-full"
       >
-        {/* Targeted Weaknesses Practice Card (Spaced Repetition from user_exercise_mistakes) */}
-        {recentMistakes.length > 0 && onStartMistakesPractice && (() => {
-          const uniqueMistakeCount = new Set(
-            recentMistakes.map((m) => `${m.lesson_id}:${m.question_index}`)
-          ).size;
-          const title =
-            lang === 'en'
-              ? 'Practice your weak spots'
-              : lang === 'ru'
-              ? 'Тренировка ошибок'
-              : 'Deine Schwächen üben';
-          const sub =
-            lang === 'en'
-              ? `${uniqueMistakeCount} saved ${uniqueMistakeCount === 1 ? 'mistake' : 'mistakes'} ready to review`
-              : lang === 'ru'
-              ? `${uniqueMistakeCount} ${uniqueMistakeCount === 1 ? 'ошибка' : 'ошибок'} для повторения`
-              : `${uniqueMistakeCount} ${uniqueMistakeCount === 1 ? 'Fehler' : 'Fehler'} gezielt wiederholen`;
-          const cta = lang === 'en' ? 'Practice' : lang === 'ru' ? 'Начать' : 'Üben';
-
-          return (
-            <button
-              type="button"
-              onClick={onStartMistakesPractice}
-              className="w-full rounded-2xl border border-[#27272a] bg-[#141416] hover:bg-[#18181b] hover:border-[#3f3f46] px-4 py-3 flex items-center justify-between gap-3 text-left transition-all active:scale-[0.99] cursor-pointer"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl border border-[#27272a] bg-[#09090b] flex items-center justify-center text-[#fafafa] shrink-0">
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="17"
-                    height="17"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <circle cx="12" cy="12" r="10" />
-                    <circle cx="12" cy="12" r="6" />
-                    <circle cx="12" cy="12" r="2" />
-                  </svg>
-                </div>
-                <div className="min-w-0">
-                  <p className="text-[13.5px] font-semibold text-[#fafafa] leading-snug truncate">
-                    {title}
-                  </p>
-                  <p className="text-[11.5px] text-[#a1a1aa] truncate mt-0.5">{sub}</p>
-                </div>
-              </div>
-              <span className="keep-dark-btn shrink-0 rounded-full bg-[#fafafa] text-[#18181b] px-3.5 py-1.5 text-[11.5px] font-semibold">
-                {cta} →
-              </span>
-            </button>
-          );
-        })()}
-
         <div>
           <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
             {t.homePath}
@@ -308,6 +292,14 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   const leftPct = `${(pos.x / 350) * 100}%`;
 
                   if (isActive) {
+                    const isMistakesNode = lesson.id === '__mistakes_practice__';
+                    const handleOpenActive = () => {
+                      if (isMistakesNode && onStartMistakesPractice) {
+                        onStartMistakesPractice();
+                      } else {
+                        onStartLesson(lesson);
+                      }
+                    };
                     const calloutOnRight = pos.x <= 175;
                     const isFinalBonus = isBonus && idx === totalSec - 1;
                     const showSideCard = !isFinalBonus;
@@ -316,7 +308,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                         <button
                           ref={activeNodeRef}
                           type="button"
-                          onClick={() => onStartLesson(lesson)}
+                          onClick={handleOpenActive}
                           style={{ left: leftPct, top: `${pos.y - 46}px` }}
                           className="absolute -translate-x-1/2 flex flex-col items-center group cursor-pointer z-10"
                         >
@@ -350,18 +342,36 @@ export const HomeView: React.FC<HomeViewProps> = ({
                               />
                             </svg>
                             <div className="home-star-btn w-[62px] h-[58px] -mt-[5px] rounded-[24px] bg-[#fafafa] text-[#18181b] flex items-center justify-center tactile-star-shadow group-hover:scale-105 group-active:translate-y-0.5 transition-transform">
-                              <svg
-                                xmlns="http://www.w3.org/2000/svg"
-                                width="23"
-                                height="23"
-                                viewBox="0 0 24 24"
-                                fill="currentColor"
-                                stroke="currentColor"
-                                strokeWidth="1.2"
-                                strokeLinejoin="round"
-                              >
-                                <polygon points="12 2.5 14.9 8.4 21.4 9.3 16.7 13.9 17.8 20.4 12 17.3 6.2 20.4 7.3 13.9 2.6 9.3 9.1 8.4 12 2.5" />
-                              </svg>
+                              {isMistakesNode ? (
+                                <svg
+                                  xmlns="http://www.w3.org/2000/svg"
+                                  width="23"
+                                  height="23"
+                                  viewBox="0 0 24 24"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  strokeWidth="2.2"
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                >
+                                  <circle cx="12" cy="12" r="10" />
+                                  <circle cx="12" cy="12" r="6" />
+                                  <circle cx="12" cy="12" r="2" />
+                                </svg>
+                              ) : (
+                                <svg
+                                  xmlns="http://www.w3.org/2000/svg"
+                                  width="23"
+                                  height="23"
+                                  viewBox="0 0 24 24"
+                                  fill="currentColor"
+                                  stroke="currentColor"
+                                  strokeWidth="1.2"
+                                  strokeLinejoin="round"
+                                >
+                                  <polygon points="12 2.5 14.9 8.4 21.4 9.3 16.7 13.9 17.8 20.4 12 17.3 6.2 20.4 7.3 13.9 2.6 9.3 9.1 8.4 12 2.5" />
+                                </svg>
+                              )}
                             </div>
                           </div>
                           <span className="mt-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[#fafafa]">
@@ -377,14 +387,16 @@ export const HomeView: React.FC<HomeViewProps> = ({
                         {showSideCard && (
                           <button
                             type="button"
-                            onClick={() => onStartLesson(lesson)}
+                            onClick={handleOpenActive}
                             style={{ top: `${Math.max(4, pos.y - 44)}px` }}
                             className={`absolute ${
                               calloutOnRight ? 'right-0' : 'left-0'
                             } w-[124px] sm:w-[132px] text-left rounded-2xl border border-[#27272a] bg-[#141416] hover:border-[#3f3f46] p-2.5 sm:p-3 transition-colors cursor-pointer z-10`}
                           >
                             <p className="text-[9px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
-                              Weiter geht&apos;s
+                              {isMistakesNode
+                                ? lesson.unit_label
+                                : "Weiter geht's"}
                             </p>
                             <p className="text-[12px] sm:text-[12.5px] font-bold text-[#fafafa] mt-1 leading-snug break-words">
                               {lesson.title}
