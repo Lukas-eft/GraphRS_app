@@ -12,6 +12,7 @@ import {
   fetchPiChatHistory,
   fetchPiChatSessions,
   fetchPiRateLimitStatus,
+  renamePiChatSession,
   sendPiChatMessage,
 } from '../lib/api';
 import { useI18n } from '../lib/i18n';
@@ -552,7 +553,13 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
   const [sidebarSearchOpen, setSidebarSearchOpen] = useState(false);
   const [sidebarQuery, setSidebarQuery] = useState('');
   const [openSessionMenuId, setOpenSessionMenuId] = useState<string | null>(null);
+  const [renamingSessionId, setRenamingSessionId] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState('');
+  const [savingRename, setSavingRename] = useState(false);
   const [deletingSessionId, setDeletingSessionId] = useState<string | null>(null);
+  const [sidebarDragX, setSidebarDragX] = useState(0);
+  const [isDraggingSidebar, setIsDraggingSidebar] = useState(false);
+  const sidebarTouchRef = useRef<{ x: number; y: number; time: number; locked: 'x' | 'y' | null } | null>(null);
   const [messages, setMessages] = useState<PiChatMessage[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(true);
   const [input, setInput] = useState('');
@@ -1022,6 +1029,96 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
     }
   };
 
+  const handleStartRenameSession = (e: React.MouseEvent, sess: PiChatSession) => {
+    e.stopPropagation();
+    playTapSound();
+    setOpenSessionMenuId(null);
+    setRenamingSessionId(sess.id);
+    setRenameDraft(sess.title);
+  };
+
+  const handleCommitRename = async (sessionId: string) => {
+    const trimmed = renameDraft.replace(/\s+/g, ' ').trim();
+    const existing = sessions.find((s) => s.id === sessionId);
+    if (!trimmed || (existing && existing.title === trimmed)) {
+      setRenamingSessionId(null);
+      return;
+    }
+    setSavingRename(true);
+    try {
+      const updated = await renamePiChatSession(userId, sessionId, trimmed);
+      setSessions((prev) => prev.map((s) => (s.id === sessionId ? updated : s)));
+      setRenamingSessionId(null);
+    } catch (err) {
+      onShowToast(err instanceof Error ? err.message : 'Chat konnte nicht umbenannt werden.');
+    } finally {
+      setSavingRename(false);
+    }
+  };
+
+  const handleSidebarTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    e.stopPropagation();
+    if (!sidebarOpen || e.touches.length !== 1) return;
+    const target = e.target as HTMLElement | null;
+    if (target && target.closest('input, textarea')) return;
+    const touch = e.touches[0];
+    sidebarTouchRef.current = {
+      x: touch.clientX,
+      y: touch.clientY,
+      time: Date.now(),
+      locked: null,
+    };
+  };
+
+  const handleSidebarTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    e.stopPropagation();
+    const start = sidebarTouchRef.current;
+    if (!start || !sidebarOpen || e.touches.length !== 1) return;
+    const touch = e.touches[0];
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+    if (!start.locked) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      start.locked = Math.abs(dx) > Math.abs(dy) * 1.15 ? 'x' : 'y';
+    }
+    if (start.locked !== 'x') return;
+    if (dx < 0) {
+      setIsDraggingSidebar(true);
+      setSidebarDragX(Math.max(-300, dx));
+    } else {
+      setSidebarDragX(0);
+    }
+  };
+
+  const handleSidebarTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
+    e.stopPropagation();
+    const start = sidebarTouchRef.current;
+    sidebarTouchRef.current = null;
+    setIsDraggingSidebar(false);
+    if (!start || start.locked !== 'x') {
+      setSidebarDragX(0);
+      return;
+    }
+    const end = e.changedTouches[0];
+    const dx = end.clientX - start.x;
+    const dt = Math.max(1, Date.now() - start.time);
+    const velocity = Math.abs(dx) / dt;
+    if (dx <= -56 || (dx <= -26 && velocity >= 0.35)) {
+      playTapSound();
+      setOpenSessionMenuId(null);
+      setRenamingSessionId(null);
+      setSidebarOpen(false);
+    }
+    setSidebarDragX(0);
+  };
+
+  const handleSidebarTouchCancel = (e: React.TouchEvent<HTMLDivElement>) => {
+    e.stopPropagation();
+    sidebarTouchRef.current = null;
+    setIsDraggingSidebar(false);
+    setSidebarDragX(0);
+  };
+
   const handleRegenerateLast = () => {
     if (sending) return;
     for (let i = messages.length - 1; i >= 0; i--) {
@@ -1051,6 +1148,7 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
   }, [sessions, sidebarQuery]);
 
   const allLabel = lang === 'en' ? 'All' : lang === 'ru' ? 'Все' : 'Alle';
+  const renameLabel = lang === 'en' ? 'Rename' : lang === 'ru' ? 'Переименовать' : 'Umbenennen';
   const searchPlaceholder =
     lang === 'en' ? 'Filter chats...' : lang === 'ru' ? 'Поиск чатов...' : 'Chats filtern...';
 
@@ -1115,10 +1213,12 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
         </button>
       </div>
 
-      {/* Google Gemini-style Slide-Over Chat History Sidebar */}
+      {/* Google Gemini-style Slide-Over Chat History Sidebar (with swipe-left to close) */}
       <div
-        onTouchStart={(e) => e.stopPropagation()}
-        onTouchMove={(e) => e.stopPropagation()}
+        onTouchStart={handleSidebarTouchStart}
+        onTouchMove={handleSidebarTouchMove}
+        onTouchEnd={handleSidebarTouchEnd}
+        onTouchCancel={handleSidebarTouchCancel}
         className={`absolute inset-0 z-40 transition-opacity duration-250 ${
           sidebarOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
         }`}
@@ -1126,14 +1226,30 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
         <div
           onClick={() => {
             setOpenSessionMenuId(null);
+            setRenamingSessionId(null);
             setSidebarOpen(false);
           }}
+          style={
+            isDraggingSidebar
+              ? { opacity: Math.max(0.15, 1 + sidebarDragX / 300), transition: 'none' }
+              : undefined
+          }
           className="absolute inset-0 bg-[#09090b]/65 backdrop-blur-[2px]"
         />
         <aside
           onClick={() => {
             if (openSessionMenuId) setOpenSessionMenuId(null);
           }}
+          style={
+            sidebarOpen && sidebarDragX !== 0
+              ? {
+                  transform: `translate3d(${sidebarDragX}px, 0, 0)`,
+                  transition: isDraggingSidebar
+                    ? 'none'
+                    : 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
+                }
+              : undefined
+          }
           className={`absolute inset-y-0 left-0 w-[82%] max-w-[300px] bg-[#141416] shadow-2xl flex flex-col transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
             sidebarOpen ? 'translate-x-0' : '-translate-x-full'
           } ${inModal ? 'pb-4' : 'pb-[96px]'}`}
@@ -1254,16 +1370,19 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
               filteredSessions.map((sess) => {
                 const isActive = sess.id === activeSessionId;
                 const isMenuOpen = openSessionMenuId === sess.id;
+                const isRenaming = renamingSessionId === sess.id;
                 return (
                   <div
                     key={sess.id}
                     onClick={() => {
+                      if (isRenaming) return;
                       setOpenSessionMenuId(null);
                       void handleSelectSession(sess);
                     }}
                     role="button"
                     tabIndex={0}
                     onKeyDown={(e) => {
+                      if (isRenaming) return;
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
                         setOpenSessionMenuId(null);
@@ -1271,63 +1390,109 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
                       }
                     }}
                     className={`group relative flex items-center gap-1 rounded-full pl-3 pr-1 py-1 transition-colors cursor-pointer ${
-                      isActive
+                      isActive || isRenaming
                         ? 'bg-[#27272a]/85 text-[#fafafa]'
                         : 'text-[#e4e4e7] hover:bg-[#1e1e22]'
                     }`}
                   >
-                    <span
-                      className={`flex-1 min-w-0 truncate text-[12.5px] leading-snug ${
-                        isActive ? 'font-medium text-[#fafafa]' : 'font-normal text-[#e4e4e7]'
-                      }`}
-                    >
-                      {sess.title}
-                    </span>
-
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        playTapSound();
-                        setOpenSessionMenuId((cur) => (cur === sess.id ? null : sess.id));
-                      }}
-                      aria-label="Optionen"
-                      className={`w-6 h-6 rounded-full flex items-center justify-center text-[#a1a1aa] hover:text-[#fafafa] hover:bg-[#27272a] transition-opacity shrink-0 cursor-pointer ${
-                        isActive || isMenuOpen
-                          ? 'opacity-100'
-                          : 'opacity-0 group-hover:opacity-100 focus:opacity-100'
-                      }`}
-                    >
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        width="13"
-                        height="13"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2.1"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
+                    {isRenaming ? (
+                      <div
+                        className="flex items-center gap-1 flex-1 min-w-0 pr-0.5"
+                        onClick={(e) => e.stopPropagation()}
                       >
-                        <circle cx="12" cy="5" r="1" />
-                        <circle cx="12" cy="12" r="1" />
-                        <circle cx="12" cy="19" r="1" />
-                      </svg>
-                    </button>
+                        <input
+                          type="text"
+                          value={renameDraft}
+                          disabled={savingRename}
+                          onChange={(e) => setRenameDraft(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              void handleCommitRename(sess.id);
+                            } else if (e.key === 'Escape') {
+                              setRenamingSessionId(null);
+                            }
+                          }}
+                          onBlur={() => void handleCommitRename(sess.id)}
+                          maxLength={64}
+                          autoFocus
+                          className="flex-1 min-w-0 bg-[#09090b] border border-[#3f3f46] rounded-full px-2.5 py-0.5 text-[12.5px] text-[#fafafa] outline-none"
+                        />
+                        <button
+                          type="button"
+                          disabled={savingRename}
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => void handleCommitRename(sess.id)}
+                          aria-label={t.setSave}
+                          className="w-6 h-6 rounded-full bg-[#fafafa] text-[#18181b] keep-dark-btn flex items-center justify-center shrink-0 cursor-pointer"
+                        >
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="12"
+                            height="12"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2.6"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          >
+                            <polyline points="20 6 9 17 4 12" />
+                          </svg>
+                        </button>
+                      </div>
+                    ) : (
+                      <>
+                        <span
+                          className={`flex-1 min-w-0 truncate text-[12.5px] leading-snug ${
+                            isActive ? 'font-medium text-[#fafafa]' : 'font-normal text-[#e4e4e7]'
+                          }`}
+                        >
+                          {sess.title}
+                        </span>
 
-                    {isMenuOpen && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            playTapSound();
+                            setOpenSessionMenuId((cur) => (cur === sess.id ? null : sess.id));
+                          }}
+                          aria-label="Optionen"
+                          className={`w-6 h-6 rounded-full flex items-center justify-center text-[#a1a1aa] hover:text-[#fafafa] hover:bg-[#27272a] transition-opacity shrink-0 cursor-pointer ${
+                            isActive || isMenuOpen
+                              ? 'opacity-100'
+                              : 'opacity-0 group-hover:opacity-100 focus:opacity-100'
+                          }`}
+                        >
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="13"
+                            height="13"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2.1"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          >
+                            <circle cx="12" cy="5" r="1" />
+                            <circle cx="12" cy="12" r="1" />
+                            <circle cx="12" cy="19" r="1" />
+                          </svg>
+                        </button>
+                      </>
+                    )}
+
+                    {isMenuOpen && !isRenaming && (
                       <div
                         onClick={(e) => e.stopPropagation()}
-                        className="animate-accordion-open absolute right-2 top-full mt-1 z-50 min-w-[140px] rounded-xl border border-[#27272a] bg-[#18181b] p-1 shadow-2xl"
+                        className="animate-accordion-open absolute right-2 top-full mt-1 z-50 min-w-[162px] rounded-2xl border border-[#27272a] bg-[#18181b]/95 backdrop-blur-xl p-1.5 shadow-2xl space-y-0.5"
                       >
                         <button
                           type="button"
-                          disabled={deletingSessionId === sess.id}
-                          onClick={(e) => {
-                            setOpenSessionMenuId(null);
-                            void handleDeleteSession(e, sess.id);
-                          }}
-                          className="w-full rounded-lg px-3 py-2 text-left text-[12.5px] font-medium text-[#dc2626] hover:bg-[#dc2626]/10 flex items-center gap-2 transition-colors cursor-pointer"
+                          onClick={(e) => handleStartRenameSession(e, sess)}
+                          className="w-full rounded-xl px-2.5 py-2 text-left text-[12.5px] font-medium text-[#e4e4e7] hover:text-[#fafafa] hover:bg-[#27272a]/80 flex items-center gap-2.5 transition-colors cursor-pointer"
                         >
                           <svg
                             xmlns="http://www.w3.org/2000/svg"
@@ -1339,12 +1504,44 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
                             strokeWidth="2"
                             strokeLinecap="round"
                             strokeLinejoin="round"
+                            className="text-[#a1a1aa] shrink-0"
+                          >
+                            <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+                            <path d="m15 5 4 4" />
+                          </svg>
+                          <span>{renameLabel}</span>
+                        </button>
+
+                        <div className="h-px bg-[#27272a]/80 mx-1.5 my-0.5" />
+
+                        <button
+                          type="button"
+                          disabled={deletingSessionId === sess.id}
+                          onClick={(e) => {
+                            setOpenSessionMenuId(null);
+                            void handleDeleteSession(e, sess.id);
+                          }}
+                          className="w-full rounded-xl px-2.5 py-2 text-left text-[12.5px] font-medium text-[#dc2626] hover:bg-[#dc2626]/12 flex items-center gap-2.5 transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="13"
+                            height="13"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            className="shrink-0"
                           >
                             <path d="M3 6h18" />
                             <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
                             <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+                            <line x1="10" x2="10" y1="11" y2="17" />
+                            <line x1="14" x2="14" y1="11" y2="17" />
                           </svg>
-                          {t.piDeleteChat}
+                          <span>{t.piDeleteChat}</span>
                         </button>
                       </div>
                     )}

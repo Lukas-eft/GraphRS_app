@@ -1439,6 +1439,29 @@ export async function createPiChatSession(
   return data as PiChatSession;
 }
 
+export async function renamePiChatSession(
+  userId: string,
+  sessionId: string,
+  newTitle: string
+): Promise<PiChatSession> {
+  const cleanTitle = newTitle.replace(/\s+/g, ' ').trim().slice(0, 64);
+  if (!cleanTitle) {
+    throw new Error('Bitte gib einen gültigen Namen ein.');
+  }
+  const { data, error } = await supabase
+    .from('pi_chat_sessions')
+    .update({ title: cleanTitle })
+    .eq('user_id', userId)
+    .eq('id', sessionId)
+    .select('id, user_id, title, created_at, updated_at')
+    .single();
+
+  if (error || !data) {
+    throw new Error(error?.message || 'Chat konnte nicht umbenannt werden.');
+  }
+  return data as PiChatSession;
+}
+
 export async function deletePiChatSession(userId: string, sessionId: string): Promise<void> {
   const { error } = await supabase
     .from('pi_chat_sessions')
