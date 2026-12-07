@@ -9,6 +9,7 @@ import type {
   OnboardingDraft,
   PiChatMessage,
   PiChatSession,
+  PiNotebook,
   PiRateLimitStatus,
   Profile,
   Tutorial,
@@ -1405,10 +1406,76 @@ export async function recordExerciseMistakeInDb(params: {
   return data as ExerciseMistake;
 }
 
+export async function fetchPiNotebooks(userId: string): Promise<PiNotebook[]> {
+  const { data, error } = await supabase
+    .from('pi_notebooks')
+    .select('id, user_id, title, notes, created_at, updated_at')
+    .eq('user_id', userId)
+    .order('updated_at', { ascending: false })
+    .limit(30);
+
+  if (error || !data) {
+    return [];
+  }
+  return data as PiNotebook[];
+}
+
+export async function createPiNotebook(userId: string, title: string): Promise<PiNotebook> {
+  const cleanTitle = title.replace(/\s+/g, ' ').trim().slice(0, 64) || 'Neues Notebook';
+  const { data, error } = await supabase
+    .from('pi_notebooks')
+    .insert({ user_id: userId, title: cleanTitle, notes: '' })
+    .select('id, user_id, title, notes, created_at, updated_at')
+    .single();
+
+  if (error || !data) {
+    throw new Error(error?.message || 'Notebook konnte nicht erstellt werden.');
+  }
+  return data as PiNotebook;
+}
+
+export async function updatePiNotebook(
+  userId: string,
+  notebookId: string,
+  patch: { title?: string; notes?: string }
+): Promise<PiNotebook> {
+  const payload: Record<string, unknown> = { updated_at: new Date().toISOString() };
+  if (typeof patch.title === 'string') {
+    const clean = patch.title.replace(/\s+/g, ' ').trim().slice(0, 64);
+    if (clean) payload.title = clean;
+  }
+  if (typeof patch.notes === 'string') {
+    payload.notes = patch.notes;
+  }
+  const { data, error } = await supabase
+    .from('pi_notebooks')
+    .update(payload)
+    .eq('user_id', userId)
+    .eq('id', notebookId)
+    .select('id, user_id, title, notes, created_at, updated_at')
+    .single();
+
+  if (error || !data) {
+    throw new Error(error?.message || 'Notebook konnte nicht aktualisiert werden.');
+  }
+  return data as PiNotebook;
+}
+
+export async function deletePiNotebook(userId: string, notebookId: string): Promise<void> {
+  const { error } = await supabase
+    .from('pi_notebooks')
+    .delete()
+    .eq('user_id', userId)
+    .eq('id', notebookId);
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
 export async function fetchPiChatSessions(userId: string): Promise<PiChatSession[]> {
   const { data, error } = await supabase
     .from('pi_chat_sessions')
-    .select('id, user_id, title, created_at, updated_at')
+    .select('id, user_id, notebook_id, title, created_at, updated_at')
     .eq('user_id', userId)
     .order('updated_at', { ascending: false })
     .limit(40);
@@ -1421,7 +1488,8 @@ export async function fetchPiChatSessions(userId: string): Promise<PiChatSession
 
 export async function createPiChatSession(
   userId: string,
-  title = 'Neuer Chat'
+  title = 'Neuer Chat',
+  notebookId: string | null = null
 ): Promise<PiChatSession> {
   const cleanTitle = title.replace(/\s+/g, ' ').trim().slice(0, 64) || 'Neuer Chat';
   const { data, error } = await supabase
@@ -1429,12 +1497,32 @@ export async function createPiChatSession(
     .insert({
       user_id: userId,
       title: cleanTitle,
+      notebook_id: notebookId,
     })
-    .select('id, user_id, title, created_at, updated_at')
+    .select('id, user_id, notebook_id, title, created_at, updated_at')
     .single();
 
   if (error || !data) {
     throw new Error(error?.message || 'Chat-Sitzung konnte nicht erstellt werden.');
+  }
+  return data as PiChatSession;
+}
+
+export async function assignPiSessionNotebook(
+  userId: string,
+  sessionId: string,
+  notebookId: string | null
+): Promise<PiChatSession> {
+  const { data, error } = await supabase
+    .from('pi_chat_sessions')
+    .update({ notebook_id: notebookId })
+    .eq('user_id', userId)
+    .eq('id', sessionId)
+    .select('id, user_id, notebook_id, title, created_at, updated_at')
+    .single();
+
+  if (error || !data) {
+    throw new Error(error?.message || 'Chat konnte nicht zugeordnet werden.');
   }
   return data as PiChatSession;
 }
@@ -1453,7 +1541,7 @@ export async function renamePiChatSession(
     .update({ title: cleanTitle })
     .eq('user_id', userId)
     .eq('id', sessionId)
-    .select('id, user_id, title, created_at, updated_at')
+    .select('id, user_id, notebook_id, title, created_at, updated_at')
     .single();
 
   if (error || !data) {

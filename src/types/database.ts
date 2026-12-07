@@ -157,9 +157,19 @@ export interface ExerciseMistake {
   created_at: string;
 }
 
+export interface PiNotebook {
+  id: string;
+  user_id: string;
+  title: string;
+  notes: string;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface PiChatSession {
   id: string;
   user_id: string;
+  notebook_id?: string | null;
   title: string;
   created_at: string;
   updated_at: string;

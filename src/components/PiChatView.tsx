@@ -6,14 +6,19 @@ import 'ldrs/react/Quantum.css';
 import {
   AccountRevokedError,
   PiRateLimitError,
+  assignPiSessionNotebook,
   attachPiMessagesToSession,
   createPiChatSession,
+  createPiNotebook,
   deletePiChatSession,
+  deletePiNotebook,
   fetchPiChatHistory,
   fetchPiChatSessions,
+  fetchPiNotebooks,
   fetchPiRateLimitStatus,
   renamePiChatSession,
   sendPiChatMessage,
+  updatePiNotebook,
 } from '../lib/api';
 import { useI18n } from '../lib/i18n';
 import { playTapSound } from '../lib/sounds';
@@ -24,6 +29,7 @@ import type {
   Lesson,
   PiChatMessage,
   PiChatSession,
+  PiNotebook,
   PiRateLimitStatus,
   Profile,
   UserLessonProgress,
@@ -548,6 +554,12 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
 }) => {
   const { lang, t } = useI18n();
   const [sessions, setSessions] = useState<PiChatSession[]>([]);
+  const [notebooks, setNotebooks] = useState<PiNotebook[]>([]);
+  const [selectedNotebookId, setSelectedNotebookId] = useState<string | null>(null);
+  const [creatingNotebook, setCreatingNotebook] = useState(false);
+  const [newNotebookTitle, setNewNotebookTitle] = useState('');
+  const [notebookNotesDraft, setNotebookNotesDraft] = useState('');
+  const [savingNotebookNotes, setSavingNotebookNotes] = useState(false);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarSearchOpen, setSidebarSearchOpen] = useState(false);
@@ -674,10 +686,15 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
     let cancelled = false;
     initialScrolledRef.current = false;
     setLoadingHistory(true);
-    Promise.all([fetchPiChatSessions(userId), fetchPiRateLimitStatus()])
-      .then(async ([sessList, rl]) => {
+    Promise.all([
+      fetchPiChatSessions(userId),
+      fetchPiNotebooks(userId),
+      fetchPiRateLimitStatus(),
+    ])
+      .then(async ([sessList, nbList, rl]) => {
         if (cancelled) return;
         setSessions(sessList);
+        setNotebooks(nbList);
         setRateLimit(rl);
 
         // If opened from LessonModal with an automatic explain prompt, start a fresh session
@@ -870,7 +887,7 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
     const sessionTitle = makeSessionTitle(text);
     if (!sessionId) {
       try {
-        const created = await createPiChatSession(userId, sessionTitle);
+        const created = await createPiChatSession(userId, sessionTitle, selectedNotebookId);
         sessionId = created.id;
         setActiveSessionId(created.id);
         setSessions((prev) => [created, ...prev.filter((s) => s.id !== created.id)]);
@@ -1056,6 +1073,76 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
     }
   };
 
+  const handleCreateNotebook = async () => {
+    const title = newNotebookTitle.replace(/\s+/g, ' ').trim();
+    if (!title) {
+      setCreatingNotebook(false);
+      return;
+    }
+    try {
+      const created = await createPiNotebook(userId, title);
+      setNotebooks((prev) => [created, ...prev]);
+      setSelectedNotebookId(created.id);
+      setNotebookNotesDraft(created.notes || '');
+      setNewNotebookTitle('');
+      setCreatingNotebook(false);
+      playTapSound();
+    } catch (err) {
+      onShowToast(err instanceof Error ? err.message : 'Notebook konnte nicht erstellt werden.');
+    }
+  };
+
+  const handleSaveNotebookNotes = async () => {
+    if (!selectedNotebookId) return;
+    const nb = notebooks.find((n) => n.id === selectedNotebookId);
+    if (!nb || nb.notes === notebookNotesDraft) return;
+    setSavingNotebookNotes(true);
+    try {
+      const updated = await updatePiNotebook(userId, selectedNotebookId, {
+        notes: notebookNotesDraft,
+      });
+      setNotebooks((prev) => prev.map((n) => (n.id === selectedNotebookId ? updated : n)));
+    } catch {
+      // non-fatal
+    } finally {
+      setSavingNotebookNotes(false);
+    }
+  };
+
+  const handleDeleteNotebook = async (e: React.MouseEvent, nbId: string) => {
+    e.stopPropagation();
+    playTapSound();
+    try {
+      await deletePiNotebook(userId, nbId);
+      setNotebooks((prev) => prev.filter((n) => n.id !== nbId));
+      setSessions((prev) =>
+        prev.map((s) => (s.notebook_id === nbId ? { ...s, notebook_id: null } : s))
+      );
+      if (selectedNotebookId === nbId) {
+        setSelectedNotebookId(null);
+        setNotebookNotesDraft('');
+      }
+    } catch (err) {
+      onShowToast(err instanceof Error ? err.message : 'Notebook konnte nicht gelöscht werden.');
+    }
+  };
+
+  const handleAssignNotebook = async (
+    e: React.MouseEvent,
+    sessionId: string,
+    notebookId: string | null
+  ) => {
+    e.stopPropagation();
+    playTapSound();
+    setOpenSessionMenuId(null);
+    try {
+      const updated = await assignPiSessionNotebook(userId, sessionId, notebookId);
+      setSessions((prev) => prev.map((s) => (s.id === sessionId ? updated : s)));
+    } catch (err) {
+      onShowToast(err instanceof Error ? err.message : 'Zuordnung fehlgeschlagen.');
+    }
+  };
+
   const handleSidebarTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
     e.stopPropagation();
     if (!sidebarOpen || e.touches.length !== 1) return;
@@ -1141,13 +1228,31 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
     () => sessions.find((s) => s.id === activeSessionId) || null,
     [sessions, activeSessionId]
   );
+  const selectedNotebook = useMemo(
+    () => notebooks.find((n) => n.id === selectedNotebookId) || null,
+    [notebooks, selectedNotebookId]
+  );
   const filteredSessions = useMemo(() => {
     const q = sidebarQuery.trim().toLowerCase();
-    if (!q) return sessions;
-    return sessions.filter((s) => s.title.toLowerCase().includes(q));
-  }, [sessions, sidebarQuery]);
+    return sessions.filter((s) => {
+      if (selectedNotebookId && s.notebook_id !== selectedNotebookId) return false;
+      if (q && !s.title.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [sessions, sidebarQuery, selectedNotebookId]);
 
   const allLabel = lang === 'en' ? 'All' : lang === 'ru' ? 'Все' : 'Alle';
+  const notebooksLabel = lang === 'en' ? 'Notebooks' : lang === 'ru' ? 'Тетради' : 'Notebooks';
+  const newNotebookLabel =
+    lang === 'en' ? 'New notebook' : lang === 'ru' ? 'Новая тетрадь' : 'Neues Notebook';
+  const notebookNamePlaceholder =
+    lang === 'en' ? 'Notebook name...' : lang === 'ru' ? 'Название тетради...' : 'Notebook-Name...';
+  const notebookNotesPlaceholder =
+    lang === 'en'
+      ? 'Save formulas, rules, or exam notes here...'
+      : lang === 'ru'
+      ? 'Записывай сюда формулы и заметки к экзамену...'
+      : 'Formeln, Merksätze oder Klausur-Notizen speichern...';
   const renameLabel = lang === 'en' ? 'Rename' : lang === 'ru' ? 'Переименовать' : 'Umbenennen';
   const searchPlaceholder =
     lang === 'en' ? 'Filter chats...' : lang === 'ru' ? 'Поиск чатов...' : 'Chats filtern...';
@@ -1213,7 +1318,7 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
         </button>
       </div>
 
-      {/* Google Gemini-style Slide-Over Chat History Sidebar (with swipe-left to close) */}
+      {/* Fullscreen Google Gemini-style Sidebar (reaches down to BottomNav, swipe-left to close) */}
       <div
         onTouchStart={handleSidebarTouchStart}
         onTouchMove={handleSidebarTouchMove}
@@ -1223,19 +1328,6 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
           sidebarOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
         }`}
       >
-        <div
-          onClick={() => {
-            setOpenSessionMenuId(null);
-            setRenamingSessionId(null);
-            setSidebarOpen(false);
-          }}
-          style={
-            isDraggingSidebar
-              ? { opacity: Math.max(0.15, 1 + sidebarDragX / 300), transition: 'none' }
-              : undefined
-          }
-          className="absolute inset-0 bg-[#09090b]/65 backdrop-blur-[2px]"
-        />
         <aside
           onClick={() => {
             if (openSessionMenuId) setOpenSessionMenuId(null);
@@ -1250,305 +1342,571 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
                 }
               : undefined
           }
-          className={`absolute inset-y-0 left-0 w-[82%] max-w-[300px] bg-[#141416] shadow-2xl flex flex-col transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          className={`absolute inset-0 w-full bg-[#09090b] flex flex-col transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
             sidebarOpen ? 'translate-x-0' : '-translate-x-full'
-          } ${inModal ? 'pb-4' : 'pb-[96px]'}`}
+          } ${inModal ? 'pb-4' : 'pb-[100px]'}`}
         >
-          {/* Top Hamburger Toggle */}
-          <div className="shrink-0 flex items-center justify-between px-3 pt-2.5 pb-1">
-            <button
-              type="button"
-              onClick={() => {
-                setOpenSessionMenuId(null);
-                setSidebarOpen(false);
-              }}
-              aria-label="Schließen"
-              className="w-9 h-9 rounded-full hover:bg-[#1e1e22] text-[#a1a1aa] hover:text-[#fafafa] flex items-center justify-center transition-colors cursor-pointer"
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
+          {/* Gemini Mobile Top Bar: Brand left, Search + Close circle buttons right */}
+          <div className="shrink-0 flex items-center justify-between px-4 pt-3.5 pb-2.5">
+            <span className="text-[20px] font-semibold tracking-tight text-[#fafafa]">
+              {t.piTitle}
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  playTapSound();
+                  setSidebarSearchOpen((v) => {
+                    if (v) setSidebarQuery('');
+                    return !v;
+                  });
+                }}
+                aria-label={searchPlaceholder}
+                className={`w-9 h-9 rounded-full border flex items-center justify-center transition-colors cursor-pointer ${
+                  sidebarSearchOpen
+                    ? 'border-[#3f3f46] bg-[#27272a] text-[#fafafa]'
+                    : 'border-[#27272a] bg-[#18181b] text-[#e4e4e7] hover:bg-[#27272a]'
+                }`}
               >
-                <line x1="4" x2="20" y1="6" y2="6" />
-                <line x1="4" x2="20" y1="12" y2="12" />
-                <line x1="4" x2="20" y1="18" y2="18" />
-              </svg>
-            </button>
-          </div>
-
-          {/* Gemini-style "Neuer Chat" row */}
-          <div className="shrink-0 px-2.5 pt-0.5 pb-1.5">
-            <button
-              type="button"
-              disabled={sending}
-              onClick={handleStartNewChat}
-              className="w-full rounded-full hover:bg-[#1e1e22] px-3 py-2 text-[12.5px] font-medium text-[#e4e4e7] hover:text-[#fafafa] flex items-center gap-2.5 transition-colors disabled:opacity-45 cursor-pointer"
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.9"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="text-[#a1a1aa] shrink-0"
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <circle cx="11" cy="11" r="8" />
+                  <path d="m21 21-4.3-4.3" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  playTapSound();
+                  setOpenSessionMenuId(null);
+                  setRenamingSessionId(null);
+                  setSidebarOpen(false);
+                }}
+                aria-label="Schließen"
+                className="w-9 h-9 rounded-full border border-[#27272a] bg-[#18181b] hover:bg-[#27272a] text-[#e4e4e7] hover:text-[#fafafa] flex items-center justify-center transition-colors cursor-pointer"
               >
-                <path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-                <path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z" />
-              </svg>
-              <span>{t.piNewChat}</span>
-            </button>
-          </div>
-
-          {/* "Alle" + Filter icon header (1:1 Google Gemini style) */}
-          <div className="shrink-0 flex items-center justify-between pl-5 pr-3 pt-1 pb-1.5">
-            <span className="text-[12.5px] font-medium text-[#a1a1aa]">{allLabel}</span>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                playTapSound();
-                setSidebarSearchOpen((v) => {
-                  if (v) setSidebarQuery('');
-                  return !v;
-                });
-              }}
-              aria-label={searchPlaceholder}
-              title={searchPlaceholder}
-              className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
-                sidebarSearchOpen
-                  ? 'bg-[#27272a] text-[#fafafa]'
-                  : 'text-[#a1a1aa] hover:bg-[#1e1e22] hover:text-[#fafafa]'
-              }`}
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="15"
-                height="15"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.9"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
-              </svg>
-            </button>
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M18 6 6 18" />
+                  <path d="m6 6 12 12" />
+                </svg>
+              </button>
+            </div>
           </div>
 
           {sidebarSearchOpen && (
-            <div className="shrink-0 px-3 pb-2" onClick={(e) => e.stopPropagation()}>
+            <div className="shrink-0 px-4 pb-2.5" onClick={(e) => e.stopPropagation()}>
               <input
                 type="text"
                 value={sidebarQuery}
                 onChange={(e) => setSidebarQuery(e.target.value)}
                 placeholder={searchPlaceholder}
                 autoFocus
-                className="w-full rounded-full border border-[#27272a] bg-[#09090b] px-3.5 py-1.5 text-[12.5px] text-[#fafafa] placeholder:text-[#71717a] outline-none focus:border-[#3f3f46]"
+                className="w-full rounded-full border border-[#27272a] bg-[#141416] px-4 py-2 text-[13px] text-[#fafafa] placeholder:text-[#71717a] outline-none focus:border-[#3f3f46]"
               />
             </div>
           )}
 
-          {/* Clean single-line Gemini pill list */}
-          <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-2 pb-3 space-y-0.5">
-            {filteredSessions.length === 0 ? (
-              <p className="px-4 py-6 text-center text-[12.5px] text-[#71717a]">
-                {t.piHistoryEmpty}
+          {/* Single scrollable body matching Gemini mobile fullscreen drawer */}
+          <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-3 pb-4">
+            {/* Full-width "New chat" pill */}
+            <button
+              type="button"
+              disabled={sending}
+              onClick={handleStartNewChat}
+              className="w-full rounded-full bg-[#18181b] hover:bg-[#1e1e22] px-4 py-2.5 text-[13.5px] font-medium text-[#fafafa] flex items-center gap-3 transition-colors disabled:opacity-45 cursor-pointer"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="17"
+                height="17"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.9"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="text-[#e4e4e7] shrink-0"
+              >
+                <path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                <path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z" />
+              </svg>
+              <span>{t.piNewChat}</span>
+            </button>
+
+            {/* Notebooks Section */}
+            <div className="pt-5 pb-1">
+              <p className="px-2.5 pb-1.5 text-[12px] font-medium text-[#71717a]">
+                {notebooksLabel}
               </p>
-            ) : (
-              filteredSessions.map((sess) => {
-                const isActive = sess.id === activeSessionId;
-                const isMenuOpen = openSessionMenuId === sess.id;
-                const isRenaming = renamingSessionId === sess.id;
-                return (
+
+              <div className="space-y-0.5">
+                {notebooks.map((nb) => {
+                  const isSel = selectedNotebookId === nb.id;
+                  const nbCount = sessions.filter((s) => s.notebook_id === nb.id).length;
+                  return (
+                    <div
+                      key={nb.id}
+                      onClick={() => {
+                        playTapSound();
+                        if (isSel) {
+                          setSelectedNotebookId(null);
+                          setNotebookNotesDraft('');
+                        } else {
+                          setSelectedNotebookId(nb.id);
+                          setNotebookNotesDraft(nb.notes || '');
+                        }
+                      }}
+                      role="button"
+                      tabIndex={0}
+                      className={`group flex items-center gap-2.5 rounded-full px-3 py-1.5 transition-colors cursor-pointer ${
+                        isSel
+                          ? 'bg-[#27272a]/85 text-[#fafafa]'
+                          : 'text-[#e4e4e7] hover:bg-[#18181b]'
+                      }`}
+                    >
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="15"
+                        height="15"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.9"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="text-[#a1a1aa] shrink-0"
+                      >
+                        <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20" />
+                      </svg>
+                      <span className="flex-1 min-w-0 truncate text-[13px] font-medium">
+                        {nb.title}
+                      </span>
+                      {nbCount > 0 && (
+                        <span className="text-[11px] text-[#71717a] shrink-0">{nbCount}</span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={(e) => void handleDeleteNotebook(e, nb.id)}
+                        aria-label={t.piDeleteChat}
+                        className="w-6 h-6 rounded-full flex items-center justify-center text-[#71717a] hover:text-[#dc2626] hover:bg-[#dc2626]/10 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity shrink-0 cursor-pointer"
+                      >
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          width="12"
+                          height="12"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <path d="M18 6 6 18" />
+                          <path d="m6 6 12 12" />
+                        </svg>
+                      </button>
+                    </div>
+                  );
+                })}
+
+                {creatingNotebook ? (
                   <div
-                    key={sess.id}
-                    onClick={() => {
-                      if (isRenaming) return;
-                      setOpenSessionMenuId(null);
-                      void handleSelectSession(sess);
-                    }}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (isRenaming) return;
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        setOpenSessionMenuId(null);
-                        void handleSelectSession(sess);
-                      }
-                    }}
-                    className={`group relative flex items-center gap-1 rounded-full pl-3 pr-1 py-1 transition-colors cursor-pointer ${
-                      isActive || isRenaming
-                        ? 'bg-[#27272a]/85 text-[#fafafa]'
-                        : 'text-[#e4e4e7] hover:bg-[#1e1e22]'
-                    }`}
+                    className="flex items-center gap-1.5 px-2 py-1"
+                    onClick={(e) => e.stopPropagation()}
                   >
-                    {isRenaming ? (
-                      <div
-                        className="flex items-center gap-1 flex-1 min-w-0 pr-0.5"
-                        onClick={(e) => e.stopPropagation()}
+                    <input
+                      type="text"
+                      value={newNotebookTitle}
+                      onChange={(e) => setNewNotebookTitle(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          void handleCreateNotebook();
+                        } else if (e.key === 'Escape') {
+                          setCreatingNotebook(false);
+                          setNewNotebookTitle('');
+                        }
+                      }}
+                      placeholder={notebookNamePlaceholder}
+                      maxLength={64}
+                      autoFocus
+                      className="flex-1 min-w-0 rounded-full border border-[#3f3f46] bg-[#141416] px-3 py-1.5 text-[12.5px] text-[#fafafa] placeholder:text-[#71717a] outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void handleCreateNotebook()}
+                      className="keep-dark-btn w-7 h-7 rounded-full bg-[#fafafa] text-[#18181b] flex items-center justify-center shrink-0 cursor-pointer"
+                    >
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="13"
+                        height="13"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
                       >
-                        <input
-                          type="text"
-                          value={renameDraft}
-                          disabled={savingRename}
-                          onChange={(e) => setRenameDraft(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              e.preventDefault();
-                              void handleCommitRename(sess.id);
-                            } else if (e.key === 'Escape') {
-                              setRenamingSessionId(null);
-                            }
-                          }}
-                          onBlur={() => void handleCommitRename(sess.id)}
-                          maxLength={64}
-                          autoFocus
-                          className="flex-1 min-w-0 bg-[#09090b] border border-[#3f3f46] rounded-full px-2.5 py-0.5 text-[12.5px] text-[#fafafa] outline-none"
-                        />
-                        <button
-                          type="button"
-                          disabled={savingRename}
-                          onMouseDown={(e) => e.preventDefault()}
-                          onClick={() => void handleCommitRename(sess.id)}
-                          aria-label={t.setSave}
-                          className="w-6 h-6 rounded-full bg-[#fafafa] text-[#18181b] keep-dark-btn flex items-center justify-center shrink-0 cursor-pointer"
-                        >
-                          <svg
-                            xmlns="http://www.w3.org/2000/svg"
-                            width="12"
-                            height="12"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2.6"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                          >
-                            <polyline points="20 6 9 17 4 12" />
-                          </svg>
-                        </button>
-                      </div>
-                    ) : (
-                      <>
-                        <span
-                          className={`flex-1 min-w-0 truncate text-[12.5px] leading-snug ${
-                            isActive ? 'font-medium text-[#fafafa]' : 'font-normal text-[#e4e4e7]'
-                          }`}
-                        >
-                          {sess.title}
-                        </span>
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playTapSound();
+                      setCreatingNotebook(true);
+                    }}
+                    className="w-full rounded-full hover:bg-[#18181b] px-3 py-2 text-[13px] font-medium text-[#e4e4e7] hover:text-[#fafafa] flex items-center gap-3 transition-colors cursor-pointer"
+                  >
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="text-[#a1a1aa] shrink-0"
+                    >
+                      <path d="M5 12h14" />
+                      <path d="M12 5v14" />
+                    </svg>
+                    <span>{newNotebookLabel}</span>
+                  </button>
+                )}
+              </div>
 
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            playTapSound();
-                            setOpenSessionMenuId((cur) => (cur === sess.id ? null : sess.id));
-                          }}
-                          aria-label="Optionen"
-                          className={`w-6 h-6 rounded-full flex items-center justify-center text-[#a1a1aa] hover:text-[#fafafa] hover:bg-[#27272a] transition-opacity shrink-0 cursor-pointer ${
-                            isActive || isMenuOpen
-                              ? 'opacity-100'
-                              : 'opacity-0 group-hover:opacity-100 focus:opacity-100'
-                          }`}
-                        >
-                          <svg
-                            xmlns="http://www.w3.org/2000/svg"
-                            width="13"
-                            height="13"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2.1"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                          >
-                            <circle cx="12" cy="5" r="1" />
-                            <circle cx="12" cy="12" r="1" />
-                            <circle cx="12" cy="19" r="1" />
-                          </svg>
-                        </button>
-                      </>
-                    )}
-
-                    {isMenuOpen && !isRenaming && (
-                      <div
-                        onClick={(e) => e.stopPropagation()}
-                        className="animate-accordion-open absolute right-2 top-full mt-1 z-50 min-w-[162px] rounded-2xl border border-[#27272a] bg-[#18181b]/95 backdrop-blur-xl p-1.5 shadow-2xl space-y-0.5"
-                      >
-                        <button
-                          type="button"
-                          onClick={(e) => handleStartRenameSession(e, sess)}
-                          className="w-full rounded-xl px-2.5 py-2 text-left text-[12.5px] font-medium text-[#e4e4e7] hover:text-[#fafafa] hover:bg-[#27272a]/80 flex items-center gap-2.5 transition-colors cursor-pointer"
-                        >
-                          <svg
-                            xmlns="http://www.w3.org/2000/svg"
-                            width="13"
-                            height="13"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            className="text-[#a1a1aa] shrink-0"
-                          >
-                            <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
-                            <path d="m15 5 4 4" />
-                          </svg>
-                          <span>{renameLabel}</span>
-                        </button>
-
-                        <div className="h-px bg-[#27272a]/80 mx-1.5 my-0.5" />
-
-                        <button
-                          type="button"
-                          disabled={deletingSessionId === sess.id}
-                          onClick={(e) => {
-                            setOpenSessionMenuId(null);
-                            void handleDeleteSession(e, sess.id);
-                          }}
-                          className="w-full rounded-xl px-2.5 py-2 text-left text-[12.5px] font-medium text-[#dc2626] hover:bg-[#dc2626]/12 flex items-center gap-2.5 transition-colors cursor-pointer disabled:opacity-50"
-                        >
-                          <svg
-                            xmlns="http://www.w3.org/2000/svg"
-                            width="13"
-                            height="13"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            className="shrink-0"
-                          >
-                            <path d="M3 6h18" />
-                            <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
-                            <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
-                            <line x1="10" x2="10" y1="11" y2="17" />
-                            <line x1="14" x2="14" y1="11" y2="17" />
-                          </svg>
-                          <span>{t.piDeleteChat}</span>
-                        </button>
-                      </div>
+              {/* Active Notebook Scratch Notes (auto-saved to Supabase) */}
+              {selectedNotebook && (
+                <div
+                  className="mt-2.5 mx-1 rounded-2xl border border-[#27272a] bg-[#141416] p-3 space-y-1.5"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-[#a1a1aa] truncate">
+                      {selectedNotebook.title}
+                    </span>
+                    {savingNotebookNotes && (
+                      <span className="text-[10px] text-[#71717a]">…</span>
                     )}
                   </div>
-                );
-              })
-            )}
+                  <textarea
+                    rows={3}
+                    value={notebookNotesDraft}
+                    onChange={(e) => setNotebookNotesDraft(e.target.value)}
+                    onBlur={() => void handleSaveNotebookNotes()}
+                    placeholder={notebookNotesPlaceholder}
+                    className="w-full bg-transparent text-[12.5px] text-[#e4e4e7] placeholder:text-[#71717a] resize-none outline-none leading-relaxed select-text"
+                  />
+                </div>
+              )}
+            </div>
+
+            {/* "All" / Active Notebook Header + Filter icon */}
+            <div className="flex items-center justify-between px-2.5 pt-4 pb-1.5">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="text-[12px] font-medium text-[#71717a] truncate">
+                  {selectedNotebook ? selectedNotebook.title : allLabel}
+                </span>
+                {selectedNotebook && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedNotebookId(null);
+                      setNotebookNotesDraft('');
+                    }}
+                    className="rounded-full bg-[#18181b] hover:bg-[#27272a] px-2 py-0.5 text-[10.5px] text-[#a1a1aa] hover:text-[#fafafa] cursor-pointer"
+                  >
+                    {allLabel}
+                  </button>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  playTapSound();
+                  setSidebarSearchOpen((v) => {
+                    if (v) setSidebarQuery('');
+                    return !v;
+                  });
+                }}
+                aria-label={searchPlaceholder}
+                title={searchPlaceholder}
+                className={`w-7 h-7 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+                  sidebarSearchOpen
+                    ? 'bg-[#27272a] text-[#fafafa]'
+                    : 'text-[#a1a1aa] hover:bg-[#18181b] hover:text-[#fafafa]'
+                }`}
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.9"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
+                </svg>
+              </button>
+            </div>
+
+            {/* Compact single-line Gemini chat pills */}
+            <div className="space-y-0.5">
+              {filteredSessions.length === 0 ? (
+                <p className="px-3 py-5 text-center text-[12px] text-[#71717a]">
+                  {t.piHistoryEmpty}
+                </p>
+              ) : (
+                filteredSessions.map((sess) => {
+                  const isActive = sess.id === activeSessionId;
+                  const isMenuOpen = openSessionMenuId === sess.id;
+                  const isRenaming = renamingSessionId === sess.id;
+                  return (
+                    <div
+                      key={sess.id}
+                      onClick={() => {
+                        if (isRenaming) return;
+                        setOpenSessionMenuId(null);
+                        void handleSelectSession(sess);
+                      }}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (isRenaming) return;
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setOpenSessionMenuId(null);
+                          void handleSelectSession(sess);
+                        }
+                      }}
+                      className={`group relative flex items-center gap-1 rounded-full pl-3 pr-1 py-1 transition-colors cursor-pointer ${
+                        isActive || isRenaming
+                          ? 'bg-[#27272a]/85 text-[#fafafa]'
+                          : 'text-[#e4e4e7] hover:bg-[#18181b]'
+                      }`}
+                    >
+                      {isRenaming ? (
+                        <div
+                          className="flex items-center gap-1 flex-1 min-w-0 pr-0.5"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <input
+                            type="text"
+                            value={renameDraft}
+                            disabled={savingRename}
+                            onChange={(e) => setRenameDraft(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                void handleCommitRename(sess.id);
+                              } else if (e.key === 'Escape') {
+                                setRenamingSessionId(null);
+                              }
+                            }}
+                            onBlur={() => void handleCommitRename(sess.id)}
+                            maxLength={64}
+                            autoFocus
+                            className="flex-1 min-w-0 bg-[#09090b] border border-[#3f3f46] rounded-full px-2.5 py-0.5 text-[12.5px] text-[#fafafa] outline-none"
+                          />
+                          <button
+                            type="button"
+                            disabled={savingRename}
+                            onMouseDown={(e) => e.preventDefault()}
+                            onClick={() => void handleCommitRename(sess.id)}
+                            aria-label={t.setSave}
+                            className="w-6 h-6 rounded-full bg-[#fafafa] text-[#18181b] keep-dark-btn flex items-center justify-center shrink-0 cursor-pointer"
+                          >
+                            <svg
+                              xmlns="http://www.w3.org/2000/svg"
+                              width="12"
+                              height="12"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2.6"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            >
+                              <polyline points="20 6 9 17 4 12" />
+                            </svg>
+                          </button>
+                        </div>
+                      ) : (
+                        <>
+                          <span
+                            className={`flex-1 min-w-0 truncate text-[12.5px] leading-snug ${
+                              isActive ? 'font-medium text-[#fafafa]' : 'font-normal text-[#e4e4e7]'
+                            }`}
+                          >
+                            {sess.title}
+                          </span>
+
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              playTapSound();
+                              setOpenSessionMenuId((cur) => (cur === sess.id ? null : sess.id));
+                            }}
+                            aria-label="Optionen"
+                            className={`w-6 h-6 rounded-full flex items-center justify-center text-[#a1a1aa] hover:text-[#fafafa] hover:bg-[#27272a] transition-opacity shrink-0 cursor-pointer ${
+                              isActive || isMenuOpen
+                                ? 'opacity-100'
+                                : 'opacity-0 group-hover:opacity-100 focus:opacity-100'
+                            }`}
+                          >
+                            <svg
+                              xmlns="http://www.w3.org/2000/svg"
+                              width="13"
+                              height="13"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2.1"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            >
+                              <circle cx="12" cy="5" r="1" />
+                              <circle cx="12" cy="12" r="1" />
+                              <circle cx="12" cy="19" r="1" />
+                            </svg>
+                          </button>
+                        </>
+                      )}
+
+                      {isMenuOpen && !isRenaming && (
+                        <div
+                          onClick={(e) => e.stopPropagation()}
+                          className="animate-accordion-open absolute right-2 top-full mt-1 z-50 min-w-[172px] rounded-2xl border border-[#27272a] bg-[#18181b]/95 backdrop-blur-xl p-1.5 shadow-2xl space-y-0.5"
+                        >
+                          <button
+                            type="button"
+                            onClick={(e) => handleStartRenameSession(e, sess)}
+                            className="w-full rounded-xl px-2.5 py-2 text-left text-[12.5px] font-medium text-[#e4e4e7] hover:text-[#fafafa] hover:bg-[#27272a]/80 flex items-center gap-2.5 transition-colors cursor-pointer"
+                          >
+                            <svg
+                              xmlns="http://www.w3.org/2000/svg"
+                              width="13"
+                              height="13"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              className="text-[#a1a1aa] shrink-0"
+                            >
+                              <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+                              <path d="m15 5 4 4" />
+                            </svg>
+                            <span>{renameLabel}</span>
+                          </button>
+
+                          {notebooks.length > 0 && (
+                            <>
+                              <div className="h-px bg-[#27272a]/80 mx-1.5 my-0.5" />
+                              {notebooks.slice(0, 4).map((nb) => {
+                                const assigned = sess.notebook_id === nb.id;
+                                return (
+                                  <button
+                                    key={nb.id}
+                                    type="button"
+                                    onClick={(e) =>
+                                      void handleAssignNotebook(e, sess.id, assigned ? null : nb.id)
+                                    }
+                                    className="w-full rounded-xl px-2.5 py-1.5 text-left text-[12px] text-[#a1a1aa] hover:text-[#fafafa] hover:bg-[#27272a]/80 flex items-center justify-between gap-2 transition-colors cursor-pointer"
+                                  >
+                                    <span className="truncate">{nb.title}</span>
+                                    {assigned && (
+                                      <svg
+                                        xmlns="http://www.w3.org/2000/svg"
+                                        width="12"
+                                        height="12"
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        strokeWidth="2.4"
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                        className="text-[#fafafa] shrink-0"
+                                      >
+                                        <polyline points="20 6 9 17 4 12" />
+                                      </svg>
+                                    )}
+                                  </button>
+                                );
+                              })}
+                            </>
+                          )}
+
+                          <div className="h-px bg-[#27272a]/80 mx-1.5 my-0.5" />
+
+                          <button
+                            type="button"
+                            disabled={deletingSessionId === sess.id}
+                            onClick={(e) => {
+                              setOpenSessionMenuId(null);
+                              void handleDeleteSession(e, sess.id);
+                            }}
+                            className="w-full rounded-xl px-2.5 py-2 text-left text-[12.5px] font-medium text-[#dc2626] hover:bg-[#dc2626]/12 flex items-center gap-2.5 transition-colors cursor-pointer disabled:opacity-50"
+                          >
+                            <svg
+                              xmlns="http://www.w3.org/2000/svg"
+                              width="13"
+                              height="13"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              className="shrink-0"
+                            >
+                              <path d="M3 6h18" />
+                              <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+                              <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+                              <line x1="10" x2="10" y1="11" y2="17" />
+                              <line x1="14" x2="14" y1="11" y2="17" />
+                            </svg>
+                            <span>{t.piDeleteChat}</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
           </div>
         </aside>
       </div>
