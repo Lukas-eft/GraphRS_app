@@ -219,6 +219,10 @@ const TRANSLATIONS = {
     lesExitSub: 'Dein aktueller Fortschritt in dieser Lektion geht verloren, wenn du jetzt abbrichst.',
     lesExitStay: 'Weiterlernen',
     lesExitConfirm: 'Lektion beenden',
+    lesCorrectTitle: 'Richtig gelöst!',
+    lesWrongTitle: 'Noch nicht ganz richtig',
+    lesAskPiExplain: 'Erklären',
+    lesBackToLesson: 'Zurück zur Lektion',
 
     // PiChatView
     piEyebrow: 'Dein Mathe-Tutor',
@@ -390,6 +394,10 @@ const TRANSLATIONS = {
     lesExitSub: 'Your current progress in this lesson will be lost if you exit now.',
     lesExitStay: 'Keep learning',
     lesExitConfirm: 'End lesson',
+    lesCorrectTitle: 'Correct!',
+    lesWrongTitle: 'Not quite right',
+    lesAskPiExplain: 'Explain',
+    lesBackToLesson: 'Back to lesson',
 
     piEyebrow: 'Your Math Tutor',
     piTitle: 'Ask Pi',
@@ -560,6 +568,10 @@ const TRANSLATIONS = {
     lesExitSub: 'Текущий прогресс в этом уроке будет потерян, если ты выйдешь сейчас.',
     lesExitStay: 'Продолжить',
     lesExitConfirm: 'Выйти из урока',
+    lesCorrectTitle: 'Верно!',
+    lesWrongTitle: 'Пока не совсем верно',
+    lesAskPiExplain: 'Объяснить',
+    lesBackToLesson: 'Назад к уроку',
 
     piEyebrow: 'Твой репетитор по математике',
     piTitle: 'Спроси Пи',

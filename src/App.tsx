@@ -66,6 +66,7 @@ export function App() {
   const [activeLessonModal, setActiveLessonModal] = useState<Lesson | null>(null);
   const [previewLessonModal, setPreviewLessonModal] = useState<Lesson | null>(null);
   const [activeVideoModal, setActiveVideoModal] = useState<Tutorial | null>(null);
+  const [piExplainPrompt, setPiExplainPrompt] = useState<string | null>(null);
   const [settingsFocusGoal, setSettingsFocusGoal] = useState(false);
   const [homeScrollTrigger, setHomeScrollTrigger] = useState(0);
   const [lessonExitSignal, setLessonExitSignal] = useState(0);
@@ -1239,6 +1240,7 @@ export function App() {
                 onCompleteLesson={handleCompleteLesson}
                 onRecordMistake={handleRecordMistake}
                 onOpenRelatedTutorial={handleOpenRelatedTutorial}
+                onAskPiExplain={(prompt) => setPiExplainPrompt(prompt)}
               />
             )}
 
@@ -1251,7 +1253,55 @@ export function App() {
                 onClose={() => setPreviewLessonModal(null)}
                 onCompleteLesson={async () => {}}
                 onOpenRelatedTutorial={handleOpenRelatedTutorial}
+                onAskPiExplain={(prompt) => setPiExplainPrompt(prompt)}
               />
+            )}
+
+            {piExplainPrompt && workspace && userId && (
+              <div className="safe-area-modal animate-modal-enter absolute inset-0 z-[70] bg-[#09090b] flex flex-col">
+                <div className="shrink-0 flex items-center justify-between px-4 pt-3.5 pb-2.5 border-b border-[#27272a] bg-[#09090b]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playTapSound();
+                      setPiExplainPrompt(null);
+                    }}
+                    className="inline-flex items-center gap-1.5 py-1 pr-2 -ml-1 text-xs font-medium text-[#a1a1aa] hover:text-[#fafafa] cursor-pointer"
+                  >
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="m15 18-6-6 6-6" />
+                    </svg>
+                    {t.lesBackToLesson}
+                  </button>
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
+                    {t.piTitle}
+                  </span>
+                  <span className="w-12" />
+                </div>
+                <PiChatView
+                  userId={userId}
+                  profile={workspace.profile}
+                  activeCourse={activeCourse}
+                  lessons={activeCourseLessons}
+                  lessonProgress={workspace.lessonProgress}
+                  recentMistakes={workspace.recentMistakes}
+                  theme={theme}
+                  inModal
+                  initialPrompt={piExplainPrompt}
+                  onShowToast={showToast}
+                  onSessionRevoked={handleRevokedSession}
+                />
+              </div>
             )}
 
             <VideoPlayerModal

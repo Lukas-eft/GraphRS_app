@@ -28,6 +28,7 @@ interface LessonModalProps {
   onCompleteLesson: (lesson: Lesson, score: number) => Promise<void>;
   onRecordMistake?: (payload: LessonMistakePayload) => void;
   onOpenRelatedTutorial: (tutorialId: string | null) => void;
+  onAskPiExplain?: (prompt: string) => void;
 }
 
 function deduplicateOptions(options: string[], correctAnswer: string): string[] {
@@ -54,6 +55,7 @@ export const LessonModal: React.FC<LessonModalProps> = ({
   onCompleteLesson,
   onRecordMistake,
   onOpenRelatedTutorial,
+  onAskPiExplain,
 }) => {
   const baseQuestions = useMemo(
     () => (lesson && lesson.questions.length > 0 ? lesson.questions : []),
@@ -64,7 +66,7 @@ export const LessonModal: React.FC<LessonModalProps> = ({
     baseQuestions.map((_, i) => ({ origIdx: i, isReview: false }))
   );
   const [stepIdx, setStepIdx] = useState(0);
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
   const [completedCount, setCompletedCount] = useState(0);
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
   const [isCorrect, setIsCorrect] = useState<boolean | null>(null);
@@ -196,6 +198,21 @@ export const LessonModal: React.FC<LessonModalProps> = ({
     ? 100
     : Math.round((completedCount / Math.max(1, baseQuestions.length)) * 100);
 
+  const handleAskPiExplain = () => {
+    if (!currentQ || !selectedOption || !onAskPiExplain) return;
+    playTapSound();
+    const formulaLine = currentQ.formula ? `\nFormel: $$${currentQ.formula}$$` : '';
+    const formulaLineEn = currentQ.formula ? `\nFormula: $$${currentQ.formula}$$` : '';
+    const formulaLineRu = currentQ.formula ? `\nФормула: $$${currentQ.formula}$$` : '';
+    const prompt =
+      lang === 'en'
+        ? `I got this question wrong in "${lesson.title}". Please explain step by step why my answer is wrong and how to reach the right solution:\n\nQuestion: ${currentQ.prompt}${formulaLineEn}\nMy answer: ${selectedOption}\nCorrect answer: ${currentQ.correctAnswer}`
+        : lang === 'ru'
+        ? `Я ошибся в этом задании из урока «${lesson.title}». Объясни, пожалуйста, шаг за шагом, почему мой ответ неверный и как получить правильное решение:\n\nЗадание: ${currentQ.prompt}${formulaLineRu}\nМой ответ: ${selectedOption}\nПравильный ответ: ${currentQ.correctAnswer}`
+        : `Ich habe diese Aufgabe in „${lesson.title}“ falsch beantwortet. Bitte erkläre mir Schritt für Schritt, warum meine Antwort falsch ist und wie man auf die richtige Lösung kommt:\n\nAufgabe: ${currentQ.prompt}${formulaLine}\nMeine Antwort: ${selectedOption}\nRichtige Antwort: ${currentQ.correctAnswer}`;
+    onAskPiExplain(prompt);
+  };
+
   return (
     <div className="safe-area-modal animate-modal-enter absolute inset-0 z-50 bg-[#09090b] flex flex-col">
       {/* Top bar */}
@@ -305,19 +322,31 @@ export const LessonModal: React.FC<LessonModalProps> = ({
             {/* Top Explanation Banner (compact, never causes page scroll) */}
             {selectedOption !== null && currentQ && (
               <div
-                className={`animate-accordion-open rounded-2xl border px-3 py-2.5 space-y-0.5 ${
+                className={`animate-accordion-open rounded-2xl border px-3 py-2.5 space-y-1 ${
                   isCorrect
                     ? 'border-[#27272a] bg-[#141416]'
                     : 'border-[#dc2626]/40 bg-[#dc2626]/10'
                 }`}
               >
-                <p
-                  className={`text-[12px] font-semibold ${
-                    isCorrect ? 'text-[#fafafa]' : 'text-[#dc2626]'
-                  }`}
-                >
-                  {isCorrect ? 'Richtig gelöst!' : 'Noch nicht ganz richtig'}
-                </p>
+                <div className="flex items-center justify-between gap-2">
+                  <p
+                    className={`text-[12px] font-semibold ${
+                      isCorrect ? 'text-[#fafafa]' : 'text-[#dc2626]'
+                    }`}
+                  >
+                    {isCorrect ? t.lesCorrectTitle : t.lesWrongTitle}
+                  </p>
+                  {!isCorrect && onAskPiExplain && (
+                    <button
+                      type="button"
+                      onClick={handleAskPiExplain}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[#27272a] bg-[#141416] hover:bg-[#18181b] hover:border-[#3f3f46] px-2.5 py-1 text-[11px] font-semibold text-[#fafafa] shrink-0 transition-all active:scale-95 cursor-pointer"
+                    >
+                      <span className="font-serif text-[13px] leading-none">π</span>
+                      {t.lesAskPiExplain}
+                    </button>
+                  )}
+                </div>
                 <p className="text-[11.5px] text-[#e4e4e7] leading-snug line-clamp-2">
                   <SmartMath text={currentQ.explanation} />
                 </p>

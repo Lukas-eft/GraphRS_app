@@ -32,6 +32,8 @@ interface PiChatViewProps {
   lessonProgress: Record<string, UserLessonProgress>;
   recentMistakes: ExerciseMistake[];
   theme: 'dark' | 'light';
+  initialPrompt?: string | null;
+  inModal?: boolean;
   onShowToast: (msg: string) => void;
   onSessionRevoked: (msg?: string) => void;
 }
@@ -534,6 +536,8 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
   lessonProgress,
   recentMistakes,
   theme,
+  initialPrompt = null,
+  inModal = false,
   onShowToast,
   onSessionRevoked,
 }) => {
@@ -558,6 +562,7 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
   const lastUserMsgRef = useRef<HTMLDivElement>(null);
   const initialScrolledRef = useRef(false);
   const pendingScrollToQuestionRef = useRef(false);
+  const consumedInitialPromptRef = useRef<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const moodTimerRef = useRef<number | null>(null);
   const copyTimerRef = useRef<number | null>(null);
@@ -792,6 +797,15 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
     }
   };
 
+  // Automatically send an initial prompt (e.g. from LessonModal "Explain with Pi")
+  useEffect(() => {
+    if (loadingHistory || !initialPrompt) return;
+    if (consumedInitialPromptRef.current === initialPrompt) return;
+    consumedInitialPromptRef.current = initialPrompt;
+    void handleSend(initialPrompt);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loadingHistory, initialPrompt]);
+
   const handleClearOrFocus = async () => {
     playTapSound();
     if (messages.length === 0) {
@@ -1015,7 +1029,11 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
       </div>
 
       {/* Two-row Rounded Composer Card anchored above the floating BottomNav */}
-      <div className="shrink-0 px-4 pt-2 pb-[108px] bg-[#09090b] relative z-[25]">
+      <div
+        className={`shrink-0 px-4 pt-2 ${
+          inModal ? 'pb-4' : 'pb-[108px]'
+        } bg-[#09090b] relative z-[25]`}
+      >
         {errorMsg && (
           <div className="mb-2 rounded-xl border border-[#dc2626]/40 bg-[#dc2626]/10 px-3 py-2 text-[11.5px] text-[#dc2626]">
             {errorMsg}
