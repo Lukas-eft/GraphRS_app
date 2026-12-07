@@ -309,7 +309,7 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
         opacity: swipeDownY > 0 ? Math.max(0.45, 1 - swipeDownY / 320) : undefined,
         transition: isSwipingDown ? 'none' : 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease',
       }}
-      className="safe-area-modal animate-modal-enter absolute inset-0 z-50 bg-[#09090b] flex flex-col"
+      className="safe-area-modal animate-modal-enter absolute inset-0 z-[80] bg-[#09090b] flex flex-col"
     >
       {/* Top-Bar: Nur < Zurück */}
       <div className="flex items-center justify-between px-5 pt-5 pb-3 border-b border-[#27272a]">

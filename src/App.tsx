@@ -1235,8 +1235,10 @@ export function App() {
                 activeCourse={activeCourse}
                 lessons={activeCourseLessons}
                 lessonProgress={workspace.lessonProgress}
+                tutorials={workspace.tutorials}
                 recentMistakes={workspace.recentMistakes}
                 theme={theme}
+                onOpenVideo={(tut) => setActiveVideoModal(tut)}
                 onShowToast={showToast}
                 onSessionRevoked={handleRevokedSession}
               />
@@ -1409,10 +1411,12 @@ export function App() {
                   activeCourse={activeCourse}
                   lessons={activeCourseLessons}
                   lessonProgress={workspace.lessonProgress}
+                  tutorials={workspace.tutorials}
                   recentMistakes={workspace.recentMistakes}
                   theme={theme}
                   inModal
                   initialPrompt={piExplainPrompt}
+                  onOpenVideo={(tut) => setActiveVideoModal(tut)}
                   onShowToast={showToast}
                   onSessionRevoked={handleRevokedSession}
                 />

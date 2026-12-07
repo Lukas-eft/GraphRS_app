@@ -32,6 +32,7 @@ import type {
   PiNotebook,
   PiRateLimitStatus,
   Profile,
+  Tutorial,
   UserLessonProgress,
 } from '../types/database';
 
@@ -41,12 +42,114 @@ interface PiChatViewProps {
   activeCourse: Course | null;
   lessons: Lesson[];
   lessonProgress: Record<string, UserLessonProgress>;
+  tutorials?: Tutorial[];
   recentMistakes: ExerciseMistake[];
   theme: 'dark' | 'light';
   initialPrompt?: string | null;
   inModal?: boolean;
+  onOpenVideo?: (tutorial: Tutorial) => void;
   onShowToast: (msg: string) => void;
   onSessionRevoked: (msg?: string) => void;
+}
+
+const MATCH_STOPWORDS = new Set([
+  'aber', 'alle', 'alles', 'also', 'auch', 'auf', 'aus', 'bei', 'beim', 'bin', 'bis', 'bist',
+  'bitte', 'dann', 'das', 'dass', 'dein', 'deine', 'dem', 'den', 'der', 'des', 'dich', 'die',
+  'dies', 'diese', 'diesem', 'diesen', 'dieser', 'dir', 'doch', 'dort', 'durch', 'ein', 'eine',
+  'einem', 'einen', 'einer', 'eines', 'einfach', 'erkläre', 'erklären', 'etwas', 'euch', 'für',
+  'ganz', 'gibt', 'gut', 'habe', 'haben', 'hat', 'hier', 'ich', 'ihm', 'ihn', 'ihr', 'ist',
+  'jetzt', 'kann', 'kannst', 'kein', 'keine', 'klappt', 'kurz', 'mal', 'man', 'mehr', 'mein',
+  'meine', 'mich', 'mir', 'mit', 'muss', 'nach', 'nicht', 'noch', 'nun', 'nur', 'oder', 'ohne',
+  'schritt', 'sehr', 'sein', 'seine', 'sich', 'sie', 'sind', 'soll', 'über', 'und', 'uns',
+  'unter', 'vom', 'von', 'vor', 'war', 'warum', 'was', 'weil', 'weiter', 'welche', 'wenn',
+  'wer', 'werde', 'werden', 'wie', 'wieder', 'will', 'wir', 'wird', 'wo', 'zum', 'zur', 'zwei',
+  'mathe', 'mathematik', 'aufgabe', 'beispiel', 'antwort', 'lösung', 'falsch', 'richtig',
+  'the', 'and', 'for', 'with', 'that', 'this', 'from', 'your', 'have', 'what', 'how', 'why',
+  'explain', 'step', 'math', 'question', 'answer', 'wrong', 'correct', 'please', 'video',
+  'как', 'что', 'это', 'для', 'или', 'мне', 'мой', 'моя', 'шаг', 'ответ', 'задача', 'объясни',
+]);
+
+function tokenizeForMatch(text: string): string[] {
+  return text
+    .toLowerCase()
+    .replace(/ä/g, 'ae')
+    .replace(/ö/g, 'oe')
+    .replace(/ü/g, 'ue')
+    .replace(/ß/g, 'ss')
+    .replace(/[^a-z0-9а-яё]+/gi, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length >= 4 && !MATCH_STOPWORDS.has(w));
+}
+
+function findMatchingTutorials(
+  userText: string,
+  assistantText: string,
+  tutorials: Tutorial[],
+  lessons: Lesson[]
+): Tutorial[] {
+  if (!tutorials.length) return [];
+
+  // 1. Explicit [[VIDEO:<id>]] tags if emitted by the model
+  const explicitIds = new Set<string>();
+  const tagRegex = /\[\[VIDEO:([^\]]+)\]\]/g;
+  let m: RegExpExecArray | null;
+  while ((m = tagRegex.exec(assistantText)) !== null) {
+    explicitIds.add(m[1].trim());
+  }
+
+  const combinedText = `${userText} ${assistantText}`.toLowerCase();
+  const queryTokens = Array.from(new Set(tokenizeForMatch(`${userText} ${userText} ${assistantText}`)));
+
+  const scored = tutorials.map((tut) => {
+    let score = 0;
+    if (explicitIds.has(tut.id)) score += 100;
+
+    const cleanTitle = (tut.title || '').trim().toLowerCase();
+    if (cleanTitle.length >= 5 && combinedText.includes(cleanTitle)) {
+      score += 18;
+    }
+
+    const relatedLessons = lessons.filter((l) => l.related_tutorial_id === tut.id);
+    const titleTokens = tokenizeForMatch(tut.title || '');
+    const metaTokens = tokenizeForMatch(
+      [
+        tut.subtitle || '',
+        tut.description || '',
+        tut.category || '',
+        ...(tut.chapters || []).map((c) => c.label || ''),
+        ...relatedLessons.map((l) => `${l.title} ${l.section_title}`),
+      ].join(' ')
+    );
+
+    const matchedTitle = new Set<string>();
+    const matchedMeta = new Set<string>();
+
+    for (const q of queryTokens) {
+      for (const tt of titleTokens) {
+        if (q === tt || (q.length >= 5 && tt.length >= 5 && (q.startsWith(tt.slice(0, 5)) || tt.startsWith(q.slice(0, 5))))) {
+          matchedTitle.add(tt);
+        }
+      }
+      for (const mt of metaTokens) {
+        if (q === mt || (q.length >= 6 && mt.length >= 6 && (q.startsWith(mt.slice(0, 6)) || mt.startsWith(q.slice(0, 6))))) {
+          matchedMeta.add(mt);
+        }
+      }
+    }
+
+    score += matchedTitle.size * 7 + matchedMeta.size * 3;
+    // Slight preference for real uploaded videos when equally relevant
+    if (score > 0 && tut.video_url) score += 1.5;
+
+    return { tut, score };
+  });
+
+  // Require a meaningful match threshold so greetings/unrelated replies don't show random videos
+  return scored
+    .filter((s) => s.score >= 8)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 2)
+    .map((s) => s.tut);
 }
 
 function renderInlineMarkdownAndMath(text: string, keyPrefix = 'in'): React.ReactNode[] {
@@ -545,10 +648,12 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
   activeCourse,
   lessons,
   lessonProgress,
+  tutorials = [],
   recentMistakes,
   theme,
   initialPrompt = null,
   inModal = false,
+  onOpenVideo,
   onShowToast,
   onSessionRevoked,
 }) => {
@@ -1998,12 +2103,92 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
               }
 
               const isLatestAssistant = idx === messages.length - 1;
+              const prevUserContent =
+                idx > 0 && messages[idx - 1]?.role === 'user' ? messages[idx - 1].content : '';
+              const cleanedContent = msg.content.replace(/\[\[VIDEO:[^\]]+\]\]/g, '').trim();
+              const suggestedVideos =
+                !msg.off_topic && onOpenVideo && tutorials.length > 0
+                  ? findMatchingTutorials(prevUserContent, msg.content, tutorials, lessons)
+                  : [];
+              const videoSuggestionLabel =
+                lang === 'en'
+                  ? 'Recommended video'
+                  : lang === 'ru'
+                  ? 'Подходящее видео'
+                  : 'Passendes Lernvideo';
 
               return (
                 <div key={msg.id} className="flex flex-col items-start">
                   <div className="w-full text-[13.5px] text-[#e4e4e7] select-text">
-                    <ChatMarkdownMath content={msg.content} />
+                    <ChatMarkdownMath content={cleanedContent} />
                   </div>
+
+                  {suggestedVideos.length > 0 && onOpenVideo && (
+                    <div className="mt-3 w-full space-y-2">
+                      {suggestedVideos.map((vid) => (
+                        <button
+                          key={vid.id}
+                          type="button"
+                          onClick={() => {
+                            playTapSound();
+                            onOpenVideo(vid);
+                          }}
+                          className="w-full rounded-2xl border border-[#27272a] bg-[#141416] hover:bg-[#18181b] hover:border-[#3f3f46] p-2.5 flex items-center gap-3 text-left transition-all active:scale-[0.99] cursor-pointer group"
+                        >
+                          <div className="relative w-[84px] aspect-video rounded-xl overflow-hidden border border-[#27272a] bg-[#0e0e10] math-grid shrink-0 flex items-center justify-center">
+                            {vid.thumbnail_url ? (
+                              <img
+                                src={vid.thumbnail_url}
+                                alt={vid.title}
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <span className="font-mono text-[10px] text-[#71717a] px-1 truncate">
+                                {vid.category}
+                              </span>
+                            )}
+                            <span className="keep-dark-btn absolute inset-0 m-auto w-7 h-7 rounded-full bg-[#fafafa]/90 text-[#18181b] flex items-center justify-center shadow-md group-hover:scale-105 transition-transform">
+                              <svg
+                                xmlns="http://www.w3.org/2000/svg"
+                                width="11"
+                                height="11"
+                                viewBox="0 0 24 24"
+                                fill="currentColor"
+                                className="translate-x-[1px]"
+                              >
+                                <polygon points="6 3 20 12 6 21 6 3" />
+                              </svg>
+                            </span>
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
+                              {videoSuggestionLabel}
+                            </p>
+                            <p className="text-[13px] font-semibold text-[#fafafa] truncate mt-0.5">
+                              {vid.title}
+                            </p>
+                            <p className="text-[11px] text-[#71717a] truncate mt-0.5">
+                              {vid.category} · {vid.duration}
+                            </p>
+                          </div>
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="15"
+                            height="15"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            className="text-[#71717a] group-hover:text-[#fafafa] shrink-0 mr-1 transition-colors"
+                          >
+                            <path d="m9 18 6-6-6-6" />
+                          </svg>
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   <div className="mt-2 flex items-center gap-1.5 text-[#71717a]">
                     <button
                       type="button"
