@@ -1,10 +1,14 @@
-import { supabase } from './supabase';
+import { supabase, supabaseKey, supabaseUrl } from './supabase';
 import type {
   Course,
   DailyActivity,
+  ExerciseMistake,
   LeaderboardEntry,
   Lesson,
+  LessonQuestion,
   OnboardingDraft,
+  PiChatMessage,
+  PiRateLimitStatus,
   Profile,
   Tutorial,
   UserLessonProgress,
@@ -83,6 +87,7 @@ export interface WorkspaceData {
   tutorialProgress: Record<string, UserTutorialProgress>;
   dailyActivity: DailyActivity[];
   leaderboard: LeaderboardEntry[];
+  recentMistakes: ExerciseMistake[];
 }
 
 export function computeInitials(name: string): string {
@@ -407,6 +412,7 @@ export async function loadUserWorkspace(userId: string): Promise<WorkspaceData> 
     tutProgRes,
     activityRes,
     leaderboardRes,
+    mistakesRes,
   ] = await Promise.all([
     supabase
       .from('lessons')
@@ -428,6 +434,12 @@ export async function loadUserWorkspace(userId: string): Promise<WorkspaceData> 
       .not('user_id', 'is', null)
       .order('weekly_xp', { ascending: false })
       .limit(50),
+    supabase
+      .from('user_exercise_mistakes')
+      .select('*')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(20),
   ]);
 
   const lessonProgress: Record<string, UserLessonProgress> = {};
@@ -458,6 +470,7 @@ export async function loadUserWorkspace(userId: string): Promise<WorkspaceData> 
     tutorialProgress,
     dailyActivity,
     leaderboard: (leaderboardRes.data || []) as LeaderboardEntry[],
+    recentMistakes: mistakesRes.error ? [] : ((mistakesRes.data || []) as ExerciseMistake[]),
   };
 }
 
@@ -1178,4 +1191,172 @@ export async function createCourseAsAdmin(payload: {
   }
 
   return data as Course;
+}
+
+// ============================================================================
+// EXERCISE MISTAKE TRACKING & FRAG PI AI TUTOR APIs
+// ============================================================================
+
+export class PiRateLimitError extends Error {
+  rateLimit: PiRateLimitStatus;
+
+  constructor(message: string, rateLimit: PiRateLimitStatus) {
+    super(message);
+    this.name = 'PiRateLimitError';
+    this.rateLimit = rateLimit;
+  }
+}
+
+export async function recordExerciseMistakeInDb(params: {
+  userId: string;
+  lesson: Lesson;
+  questionIndex: number;
+  question: LessonQuestion;
+  selectedAnswer: string;
+  isReview: boolean;
+}): Promise<ExerciseMistake | null> {
+  const { userId, lesson, questionIndex, question, selectedAnswer, isReview } = params;
+  const { data, error } = await supabase
+    .from('user_exercise_mistakes')
+    .insert({
+      user_id: userId,
+      course_id: lesson.course_id || null,
+      lesson_id: lesson.id,
+      lesson_title: lesson.title || '',
+      section_title: lesson.section_title || '',
+      question_index: questionIndex,
+      question_prompt: question.prompt || '',
+      question_formula: question.formula || '',
+      selected_answer: selectedAnswer,
+      correct_answer: question.correctAnswer || '',
+      explanation: question.explanation || '',
+      is_review: isReview,
+    })
+    .select('*')
+    .maybeSingle();
+
+  if (error || !data) {
+    return null;
+  }
+  return data as ExerciseMistake;
+}
+
+export async function fetchPiChatHistory(userId: string): Promise<PiChatMessage[]> {
+  const { data, error } = await supabase
+    .from('pi_chat_messages')
+    .select('id, role, content, off_topic, created_at')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false })
+    .limit(60);
+
+  if (error || !data) {
+    return [];
+  }
+  return (data as PiChatMessage[]).reverse();
+}
+
+export async function clearPiChatHistory(userId: string): Promise<void> {
+  const { error } = await supabase.from('pi_chat_messages').delete().eq('user_id', userId);
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
+export async function fetchPiRateLimitStatus(): Promise<PiRateLimitStatus> {
+  const { data, error } = await supabase.rpc('get_pi_rate_limit_status');
+  if (error || !data) {
+    return { used: 0, remaining: 30, limit: 30, resetAt: null };
+  }
+  const obj = data as {
+    used?: number;
+    remaining?: number;
+    limit?: number;
+    reset_at?: string | null;
+  };
+  return {
+    used: obj.used ?? 0,
+    remaining: obj.remaining ?? 30,
+    limit: obj.limit ?? 30,
+    resetAt: obj.reset_at ?? null,
+  };
+}
+
+export async function sendPiChatMessage(params: {
+  message: string;
+  language: 'de' | 'en' | 'ru';
+}): Promise<{
+  reply: string;
+  offTopic: boolean;
+  userMessage: PiChatMessage;
+  assistantMessage: PiChatMessage;
+  rateLimit: PiRateLimitStatus;
+}> {
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+
+  const accessToken = session?.access_token;
+  if (!accessToken) {
+    throw new AccountRevokedError();
+  }
+
+  const res = await fetch(`${supabaseUrl}/functions/v1/pi-chat`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      apikey: supabaseKey,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      message: params.message,
+      language: params.language,
+    }),
+  });
+
+  const payload = (await res.json().catch(() => ({}))) as {
+    error?: string;
+    message?: string;
+    reply?: string;
+    offTopic?: boolean;
+    userMessage?: PiChatMessage;
+    assistantMessage?: PiChatMessage;
+    rateLimit?: PiRateLimitStatus;
+  };
+
+  if (res.status === 401 || payload.error === 'ACCOUNT_REVOKED') {
+    await forceLocalSignOut();
+    throw new AccountRevokedError(payload.message);
+  }
+
+  if (res.status === 429 || payload.error === 'RATE_LIMIT_EXCEEDED') {
+    throw new PiRateLimitError(
+      payload.message || 'Stundenlimit von 30 Anfragen erreicht.',
+      payload.rateLimit || { used: 30, remaining: 0, limit: 30, resetAt: null }
+    );
+  }
+
+  if (!res.ok || !payload.reply) {
+    throw new Error(
+      payload.message || 'Pi konnte gerade nicht antworten. Bitte versuche es erneut.'
+    );
+  }
+
+  return {
+    reply: payload.reply,
+    offTopic: Boolean(payload.offTopic),
+    userMessage: payload.userMessage || {
+      id: `user-${Date.now()}`,
+      role: 'user',
+      content: params.message,
+      created_at: new Date().toISOString(),
+    },
+    assistantMessage: payload.assistantMessage || {
+      id: `pi-${Date.now()}`,
+      role: 'assistant',
+      content: payload.reply,
+      off_topic: Boolean(payload.offTopic),
+      created_at: new Date().toISOString(),
+    },
+    rateLimit: payload.rateLimit || { used: 1, remaining: 29, limit: 30, resetAt: null },
+  };
 }

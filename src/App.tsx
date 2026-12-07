@@ -2,11 +2,12 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AddCourseModal } from './components/AddCourseModal';
 import { AdminPanelView } from './components/admin/AdminPanelView';
 import { AuthModal } from './components/AuthModal';
-import { BottomNav } from './components/BottomNav';
+import { BottomNav, type MainNavTab } from './components/BottomNav';
 import { HomeView } from './components/HomeView';
-import { LessonModal } from './components/LessonModal';
+import { LessonModal, type LessonMistakePayload } from './components/LessonModal';
 import { LigaView } from './components/LigaView';
 import { OnboardingFlow } from './components/OnboardingFlow';
+import { PiChatView } from './components/PiChatView';
 import { ProfilView } from './components/ProfilView';
 import { SettingsView } from './components/SettingsView';
 import { TopAppBar } from './components/TopAppBar';
@@ -20,6 +21,7 @@ import {
   fetchTutorialsAndProgress,
   joinCourseByCode,
   loadUserWorkspace,
+  recordExerciseMistakeInDb,
   removeUserAvatar,
   saveTutorialProgressInDb,
   signOutUser,
@@ -446,6 +448,35 @@ export function App() {
     });
   };
 
+  const handleRecordMistake = useCallback(
+    (payload: LessonMistakePayload) => {
+      if (!userId) return;
+      void recordExerciseMistakeInDb({
+        userId,
+        lesson: payload.lesson,
+        questionIndex: payload.questionIndex,
+        question: payload.question,
+        selectedAnswer: payload.selectedAnswer,
+        isReview: payload.isReview,
+      })
+        .then((saved) => {
+          if (!saved) return;
+          setWorkspace((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  recentMistakes: [saved, ...prev.recentMistakes].slice(0, 20),
+                }
+              : prev
+          );
+        })
+        .catch(() => {
+          // non-fatal background sync
+        });
+    },
+    [userId]
+  );
+
   const handleUpdateCurriculum = async (
     schoolType: string,
     branch: string,
@@ -605,9 +636,10 @@ export function App() {
   const [isSwiping, setIsSwiping] = useState(false);
   const [swipeAnimDir, setSwipeAnimDir] = useState<'from-right' | 'from-left' | null>(null);
 
-  const MAIN_TABS: Array<'home' | 'tutorials' | 'liga' | 'profil'> = [
+  const MAIN_TABS: MainNavTab[] = [
     'home',
     'tutorials',
+    'pi',
     'liga',
     'profil',
   ];
@@ -681,7 +713,7 @@ export function App() {
 
     if (activeVideoModal) return;
 
-    const currentIdx = MAIN_TABS.indexOf(effectiveView as 'home' | 'tutorials' | 'liga' | 'profil');
+    const currentIdx = MAIN_TABS.indexOf(effectiveView as MainNavTab);
     if (currentIdx === -1) return;
 
     const atLeftEdge = currentIdx === 0 && dx > 0;
@@ -745,7 +777,7 @@ export function App() {
     }
 
     // Horizontal swipe between main tabs
-    const currentIdx = MAIN_TABS.indexOf(effectiveView as 'home' | 'tutorials' | 'liga' | 'profil');
+    const currentIdx = MAIN_TABS.indexOf(effectiveView as MainNavTab);
     if (currentIdx === -1) {
       setSwipeDragX(0);
       return;
@@ -988,6 +1020,20 @@ export function App() {
               />
             )}
 
+            {view === 'pi' && workspace && userId && (
+              <PiChatView
+                userId={userId}
+                profile={workspace.profile}
+                activeCourse={activeCourse}
+                lessons={activeCourseLessons}
+                lessonProgress={workspace.lessonProgress}
+                recentMistakes={workspace.recentMistakes}
+                theme={theme}
+                onShowToast={showToast}
+                onSessionRevoked={handleRevokedSession}
+              />
+            )}
+
             {view === 'liga' && workspace && userId && (
               <LigaView
                 entries={workspace.leaderboard}
@@ -1048,6 +1094,7 @@ export function App() {
             {!hideNav && (
               <BottomNav
                 activeView={view}
+                theme={theme}
                 onSelectTab={(tab) => {
                   if (tab !== view) playTapSound();
                   setSwipeAnimDir(null);
@@ -1086,6 +1133,7 @@ export function App() {
                 theme={theme}
                 onClose={() => setActiveLessonModal(null)}
                 onCompleteLesson={handleCompleteLesson}
+                onRecordMistake={handleRecordMistake}
                 onOpenRelatedTutorial={handleOpenRelatedTutorial}
               />
             )}

@@ -140,11 +140,44 @@ export interface OnboardingDraft {
   dailyReminder: boolean;
 }
 
+export interface ExerciseMistake {
+  id: string;
+  user_id: string;
+  course_id: string | null;
+  lesson_id: string;
+  lesson_title: string;
+  section_title: string;
+  question_index: number;
+  question_prompt: string;
+  question_formula: string;
+  selected_answer: string;
+  correct_answer: string;
+  explanation: string;
+  is_review: boolean;
+  created_at: string;
+}
+
+export interface PiChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  off_topic?: boolean;
+  created_at: string;
+}
+
+export interface PiRateLimitStatus {
+  used: number;
+  remaining: number;
+  limit: number;
+  resetAt: string | null;
+}
+
 export type AppView =
   | 'welcome'
   | 'onboarding'
   | 'home'
   | 'tutorials'
+  | 'pi'
   | 'liga'
   | 'profil'
   | 'settings'
