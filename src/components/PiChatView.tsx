@@ -6,8 +6,11 @@ import 'ldrs/react/Quantum.css';
 import {
   AccountRevokedError,
   PiRateLimitError,
-  clearPiChatHistory,
+  attachPiMessagesToSession,
+  createPiChatSession,
+  deletePiChatSession,
   fetchPiChatHistory,
+  fetchPiChatSessions,
   fetchPiRateLimitStatus,
   sendPiChatMessage,
 } from '../lib/api';
@@ -19,6 +22,7 @@ import type {
   ExerciseMistake,
   Lesson,
   PiChatMessage,
+  PiChatSession,
   PiRateLimitStatus,
   Profile,
   UserLessonProgress,
@@ -542,12 +546,15 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
   onSessionRevoked,
 }) => {
   const { lang, t } = useI18n();
+  const [sessions, setSessions] = useState<PiChatSession[]>([]);
+  const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [deletingSessionId, setDeletingSessionId] = useState<string | null>(null);
   const [messages, setMessages] = useState<PiChatMessage[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(true);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [streamingContent, setStreamingContent] = useState('');
-  const [clearing, setClearing] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [piMood, setPiMood] = useState<PiState>('default');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -567,7 +574,89 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
   const moodTimerRef = useRef<number | null>(null);
   const copyTimerRef = useRef<number | null>(null);
 
+  // Smooth Gemini-style word/character reveal buffer refs
+  const streamTargetRef = useRef('');
+  const streamShownLenRef = useRef(0);
+  const streamFinishedRef = useRef(false);
+  const streamRafRef = useRef<number | null>(null);
+  const streamDoneResolverRef = useRef<(() => void) | null>(null);
+
   const loaderColor = theme === 'light' ? '#18181b' : '#fafafa';
+
+  const makeSessionTitle = (raw: string) => {
+    const cleaned = raw.replace(/\s+/g, ' ').trim();
+    if (!cleaned) return t.piNewChat;
+    return cleaned.length > 52 ? `${cleaned.slice(0, 52).trimEnd()}…` : cleaned;
+  };
+
+  const formatSessionDate = (iso: string) => {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    const now = new Date();
+    const sameDay =
+      d.getFullYear() === now.getFullYear() &&
+      d.getMonth() === now.getMonth() &&
+      d.getDate() === now.getDate();
+    if (sameDay) {
+      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    }
+    return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.`;
+  };
+
+  const stopSmoothReveal = () => {
+    if (streamRafRef.current !== null) {
+      cancelAnimationFrame(streamRafRef.current);
+      streamRafRef.current = null;
+    }
+    if (streamDoneResolverRef.current) {
+      const resolve = streamDoneResolverRef.current;
+      streamDoneResolverRef.current = null;
+      resolve();
+    }
+  };
+
+  const startSmoothRevealLoop = () => {
+    if (streamRafRef.current !== null) return;
+
+    const tick = () => {
+      const target = streamTargetRef.current;
+      const shown = streamShownLenRef.current;
+
+      if (shown < target.length) {
+        const backlog = target.length - shown;
+        // Adaptive Gemini-like cadence: fluid word-by-word pacing that speeds up gently on long responses
+        let step = 2;
+        if (backlog > 360) step = Math.min(18, Math.ceil(backlog / 24));
+        else if (backlog > 180) step = 8;
+        else if (backlog > 80) step = 5;
+        else if (backlog > 30) step = 3;
+
+        let nextLen = Math.min(target.length, shown + step);
+        // Snap lightly to word boundary if a space is right ahead (1-2 chars) for crisp Gemini word-flow
+        if (nextLen < target.length) {
+          const lookAhead = target.slice(nextLen, nextLen + 3);
+          const spaceOffset = lookAhead.indexOf(' ');
+          if (spaceOffset >= 0 && spaceOffset <= 2) {
+            nextLen = Math.min(target.length, nextLen + spaceOffset + 1);
+          }
+        }
+
+        streamShownLenRef.current = nextLen;
+        setStreamingContent(target.slice(0, nextLen));
+        streamRafRef.current = requestAnimationFrame(tick);
+        return;
+      }
+
+      streamRafRef.current = null;
+      if (streamFinishedRef.current && streamDoneResolverRef.current) {
+        const resolve = streamDoneResolverRef.current;
+        streamDoneResolverRef.current = null;
+        resolve();
+      }
+    };
+
+    streamRafRef.current = requestAnimationFrame(tick);
+  };
 
   const scheduleMoodReset = (nextMood: PiState, durationMs = 2600) => {
     setPiMood(nextMood);
@@ -579,6 +668,7 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
 
   useEffect(() => {
     return () => {
+      stopSmoothReveal();
       if (moodTimerRef.current) window.clearTimeout(moodTimerRef.current);
       if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
     };
@@ -588,11 +678,29 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
     let cancelled = false;
     initialScrolledRef.current = false;
     setLoadingHistory(true);
-    Promise.all([fetchPiChatHistory(userId), fetchPiRateLimitStatus()])
-      .then(([hist, rl]) => {
+    Promise.all([fetchPiChatSessions(userId), fetchPiRateLimitStatus()])
+      .then(async ([sessList, rl]) => {
         if (cancelled) return;
-        setMessages(hist);
+        setSessions(sessList);
         setRateLimit(rl);
+
+        // If opened from LessonModal with an automatic explain prompt, start a fresh session
+        if (initialPrompt) {
+          setActiveSessionId(null);
+          setMessages([]);
+          return;
+        }
+
+        if (sessList.length > 0) {
+          const latest = sessList[0];
+          setActiveSessionId(latest.id);
+          const hist = await fetchPiChatHistory(userId, latest.id);
+          if (!cancelled) setMessages(hist);
+        } else {
+          setActiveSessionId(null);
+          const hist = await fetchPiChatHistory(userId);
+          if (!cancelled) setMessages(hist);
+        }
       })
       .catch(() => {
         // non-fatal on initial load
@@ -604,7 +712,7 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [userId]);
+  }, [userId, initialPrompt]);
 
   // Scroll to bottom once after initial history load
   useEffect(() => {
@@ -738,6 +846,12 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
     setStreamingContent('');
     setPiMood('thinking');
 
+    // Reset smooth Gemini-style reveal buffer
+    stopSmoothReveal();
+    streamTargetRef.current = '';
+    streamShownLenRef.current = 0;
+    streamFinishedRef.current = false;
+
     const optimisticId = `temp-user-${Date.now()}`;
     const optimisticMsg: PiChatMessage = {
       id: optimisticId,
@@ -755,6 +869,20 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
       }
     }
 
+    // Ensure a Supabase chat session exists for this conversation
+    let sessionId = activeSessionId;
+    const sessionTitle = makeSessionTitle(text);
+    if (!sessionId) {
+      try {
+        const created = await createPiChatSession(userId, sessionTitle);
+        sessionId = created.id;
+        setActiveSessionId(created.id);
+        setSessions((prev) => [created, ...prev.filter((s) => s.id !== created.id)]);
+      } catch {
+        // Non-fatal: continue sending even if session table isn't ready yet
+      }
+    }
+
     try {
       const res = await sendPiChatMessage({
         message: text,
@@ -763,17 +891,58 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
           if (meta.offTopic) setPiMood('mad');
         },
         onDelta: (chunk) => {
-          setStreamingContent((prev) => prev + chunk);
+          streamTargetRef.current += chunk;
+          startSmoothRevealLoop();
         },
       });
+
+      // Ensure full reply is in buffer (also handles non-stream JSON fallbacks smoothly!)
+      const finalReply = res.assistantMessage?.content || res.reply || streamTargetRef.current;
+      if (finalReply.length > streamTargetRef.current.length) {
+        streamTargetRef.current = finalReply;
+      }
+      streamFinishedRef.current = true;
+
+      // Wait until the smooth Gemini-style reveal catches up to the end of the response
+      if (streamShownLenRef.current < streamTargetRef.current.length) {
+        await new Promise<void>((resolve) => {
+          streamDoneResolverRef.current = resolve;
+          startSmoothRevealLoop();
+        });
+      }
+
+      // Attach both persisted messages to the active Supabase session & bump timestamp
+      if (sessionId) {
+        void attachPiMessagesToSession(
+          sessionId,
+          [res.userMessage.id, res.assistantMessage.id],
+          sessionTitle
+        );
+        const nowIso = new Date().toISOString();
+        setSessions((prev) => {
+          const existing = prev.find((s) => s.id === sessionId);
+          const updated: PiChatSession = existing
+            ? { ...existing, updated_at: nowIso }
+            : {
+                id: sessionId!,
+                user_id: userId,
+                title: sessionTitle,
+                created_at: nowIso,
+                updated_at: nowIso,
+              };
+          return [updated, ...prev.filter((s) => s.id !== sessionId)];
+        });
+      }
+
       setMessages((prev) => [
         ...prev.filter((m) => m.id !== optimisticId),
-        res.userMessage,
-        res.assistantMessage,
+        { ...res.userMessage, session_id: sessionId },
+        { ...res.assistantMessage, session_id: sessionId },
       ]);
       setRateLimit(res.rateLimit);
       scheduleMoodReset(res.offTopic ? 'mad' : 'happy', 2600);
     } catch (err) {
+      stopSmoothReveal();
       setMessages((prev) => prev.filter((m) => m.id !== optimisticId));
       if (!customText) setInput(text);
 
@@ -792,6 +961,7 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
       setErrorMsg(msg);
       scheduleMoodReset('sad', 2400);
     } finally {
+      stopSmoothReveal();
       setSending(false);
       setStreamingContent('');
     }
@@ -806,24 +976,60 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadingHistory, initialPrompt]);
 
-  const handleClearOrFocus = async () => {
+  const handleStartNewChat = () => {
+    if (sending) return;
     playTapSound();
-    if (messages.length === 0) {
-      textareaRef.current?.focus();
-      return;
-    }
-    if (clearing || sending) return;
-    setClearing(true);
+    setSidebarOpen(false);
+    setActiveSessionId(null);
+    setMessages([]);
     setErrorMsg(null);
+    scheduleMoodReset('default', 400);
+    textareaRef.current?.focus();
+  };
+
+  const handleSelectSession = async (session: PiChatSession) => {
+    if (sending) return;
+    playTapSound();
+    setSidebarOpen(false);
+    if (session.id === activeSessionId) return;
+    setActiveSessionId(session.id);
+    setErrorMsg(null);
+    setLoadingHistory(true);
+    initialScrolledRef.current = false;
     try {
-      await clearPiChatHistory(userId);
-      setMessages([]);
-      scheduleMoodReset('default', 400);
-      onShowToast(t.piClearedToast);
-    } catch (err) {
-      onShowToast(err instanceof Error ? err.message : 'Chat konnte nicht geleert werden.');
+      const hist = await fetchPiChatHistory(userId, session.id);
+      setMessages(hist);
+    } catch {
+      onShowToast('Chat konnte nicht geladen werden.');
     } finally {
-      setClearing(false);
+      setLoadingHistory(false);
+    }
+  };
+
+  const handleDeleteSession = async (e: React.MouseEvent, sessionId: string) => {
+    e.stopPropagation();
+    if (sending || deletingSessionId) return;
+    playTapSound();
+    setDeletingSessionId(sessionId);
+    try {
+      await deletePiChatSession(userId, sessionId);
+      const remaining = sessions.filter((s) => s.id !== sessionId);
+      setSessions(remaining);
+      if (activeSessionId === sessionId) {
+        if (remaining.length > 0) {
+          setActiveSessionId(remaining[0].id);
+          const hist = await fetchPiChatHistory(userId, remaining[0].id);
+          setMessages(hist);
+        } else {
+          setActiveSessionId(null);
+          setMessages([]);
+        }
+      }
+      onShowToast(t.piChatDeletedToast);
+    } catch (err) {
+      onShowToast(err instanceof Error ? err.message : 'Chat konnte nicht gelöscht werden.');
+    } finally {
+      setDeletingSessionId(null);
     }
   };
 
@@ -845,13 +1051,209 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
   };
 
   const isLimitReached = rateLimit.remaining <= 0;
+  const activeSession = useMemo(
+    () => sessions.find((s) => s.id === activeSessionId) || null,
+    [sessions, activeSessionId]
+  );
 
   return (
     <div className="animate-view-enter relative flex-1 flex flex-col min-h-0 overflow-hidden max-w-[680px] mx-auto w-full">
+      {/* Compact Top Bar with Sidebar History Toggle & New Chat */}
+      <div className="shrink-0 flex items-center justify-between gap-2 px-4 pt-3 pb-2 border-b border-[#27272a]/70 bg-[#09090b] relative z-20">
+        <button
+          type="button"
+          onClick={() => {
+            playTapSound();
+            setSidebarOpen((v) => !v);
+          }}
+          aria-label={t.piHistoryTitle}
+          title={t.piHistoryTitle}
+          className="w-8 h-8 rounded-xl border border-[#27272a] bg-[#141416] hover:bg-[#18181b] text-[#a1a1aa] hover:text-[#fafafa] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="15"
+            height="15"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <rect width="18" height="18" x="3" y="3" rx="2" />
+            <path d="M9 3v18" />
+          </svg>
+        </button>
+
+        <span className="text-[12.5px] font-semibold text-[#fafafa] truncate flex-1 text-center">
+          {activeSession?.title || t.piTitle}
+        </span>
+
+        <button
+          type="button"
+          disabled={sending}
+          onClick={handleStartNewChat}
+          aria-label={t.piNewChat}
+          title={t.piNewChat}
+          className="w-8 h-8 rounded-xl border border-[#27272a] bg-[#141416] hover:bg-[#18181b] text-[#a1a1aa] hover:text-[#fafafa] disabled:opacity-40 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="15"
+            height="15"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+            <path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z" />
+          </svg>
+        </button>
+      </div>
+
+      {/* Toggleable Slide-Over Chat History Sidebar */}
+      <div
+        onTouchStart={(e) => e.stopPropagation()}
+        onTouchMove={(e) => e.stopPropagation()}
+        className={`absolute inset-0 z-40 transition-opacity duration-250 ${
+          sidebarOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+        }`}
+      >
+        <div
+          onClick={() => setSidebarOpen(false)}
+          className="absolute inset-0 bg-[#09090b]/70 backdrop-blur-[2px]"
+        />
+        <aside
+          className={`absolute inset-y-0 left-0 w-[78%] max-w-[288px] bg-[#141416] border-r border-[#27272a] shadow-2xl flex flex-col transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+          } ${inModal ? 'pb-4' : 'pb-[96px]'}`}
+        >
+          <div className="shrink-0 flex items-center justify-between px-4 pt-3.5 pb-3 border-b border-[#27272a]">
+            <span className="text-[12px] font-bold uppercase tracking-[0.12em] text-[#a1a1aa]">
+              {t.piHistoryTitle}
+            </span>
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(false)}
+              aria-label="Schließen"
+              className="w-7 h-7 rounded-lg hover:bg-[#18181b] text-[#a1a1aa] hover:text-[#fafafa] flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M18 6 6 18" />
+                <path d="m6 6 12 12" />
+              </svg>
+            </button>
+          </div>
+
+          <div className="shrink-0 p-3">
+            <button
+              type="button"
+              disabled={sending}
+              onClick={handleStartNewChat}
+              className="keep-dark-btn w-full rounded-xl bg-[#fafafa] hover:bg-[#e4e4e7] text-[#18181b] py-2 px-3 text-[12.5px] font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-45 cursor-pointer"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.3"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M5 12h14" />
+                <path d="M12 5v14" />
+              </svg>
+              {t.piNewChat}
+            </button>
+          </div>
+
+          <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-2.5 pb-3 space-y-1">
+            {sessions.length === 0 ? (
+              <p className="px-3 py-6 text-center text-[12px] text-[#71717a]">
+                {t.piHistoryEmpty}
+              </p>
+            ) : (
+              sessions.map((sess) => {
+                const isActive = sess.id === activeSessionId;
+                return (
+                  <div
+                    key={sess.id}
+                    onClick={() => void handleSelectSession(sess)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        void handleSelectSession(sess);
+                      }
+                    }}
+                    className={`group flex items-center gap-2 rounded-xl border px-3 py-2.5 transition-colors cursor-pointer ${
+                      isActive
+                        ? 'border-[#3f3f46] bg-[#1e1e22] text-[#fafafa]'
+                        : 'border-transparent hover:bg-[#18181b] text-[#a1a1aa] hover:text-[#fafafa]'
+                    }`}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[12.5px] font-medium truncate text-[#fafafa]">
+                        {sess.title}
+                      </p>
+                      <p className="text-[10.5px] text-[#71717a] mt-0.5">
+                        {formatSessionDate(sess.updated_at)}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={deletingSessionId === sess.id}
+                      onClick={(e) => void handleDeleteSession(e, sess.id)}
+                      aria-label={t.piDeleteChat}
+                      title={t.piDeleteChat}
+                      className="p-1.5 rounded-lg text-[#71717a] hover:text-[#dc2626] hover:bg-[#dc2626]/10 transition-colors cursor-pointer shrink-0"
+                    >
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="13"
+                        height="13"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <path d="M3 6h18" />
+                        <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+                        <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+                      </svg>
+                    </button>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </aside>
+      </div>
+
       {/* Scrollable Editorial Chat Transcript */}
       <div
         ref={scrollRef}
-        className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-5 pt-5 pb-4 space-y-5"
+        className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-5 pt-4 pb-4 space-y-5"
       >
         {loadingHistory ? (
           <div className="h-full flex flex-col items-center justify-center gap-4 py-10">
@@ -1015,6 +1417,10 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
                 {streamingContent ? (
                   <div className="w-full text-[13.5px] text-[#e4e4e7] select-text">
                     <ChatMarkdownMath content={streamingContent} />
+                    <span
+                      aria-hidden="true"
+                      className="inline-block w-1.5 h-3.5 mt-1 rounded-full bg-[#fafafa]/75 animate-pulse align-middle"
+                    />
                   </div>
                 ) : (
                   <div className="py-1 flex items-center gap-2.5">
@@ -1083,8 +1489,8 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
           <div className="mt-2.5 flex items-center justify-between">
             <button
               type="button"
-              disabled={clearing || sending}
-              onClick={() => void handleClearOrFocus()}
+              disabled={sending}
+              onClick={handleStartNewChat}
               title={t.piNewChat}
               aria-label={t.piNewChat}
               className="w-8 h-8 rounded-full border border-[#27272a] bg-[#18181b] hover:bg-[#27272a] text-[#a1a1aa] hover:text-[#fafafa] disabled:opacity-40 flex items-center justify-center transition-colors cursor-pointer"

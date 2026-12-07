@@ -8,6 +8,7 @@ import type {
   LessonQuestion,
   OnboardingDraft,
   PiChatMessage,
+  PiChatSession,
   PiRateLimitStatus,
   Profile,
   Tutorial,
@@ -1404,13 +1405,86 @@ export async function recordExerciseMistakeInDb(params: {
   return data as ExerciseMistake;
 }
 
-export async function fetchPiChatHistory(userId: string): Promise<PiChatMessage[]> {
+export async function fetchPiChatSessions(userId: string): Promise<PiChatSession[]> {
   const { data, error } = await supabase
+    .from('pi_chat_sessions')
+    .select('id, user_id, title, created_at, updated_at')
+    .eq('user_id', userId)
+    .order('updated_at', { ascending: false })
+    .limit(40);
+
+  if (error || !data) {
+    return [];
+  }
+  return data as PiChatSession[];
+}
+
+export async function createPiChatSession(
+  userId: string,
+  title = 'Neuer Chat'
+): Promise<PiChatSession> {
+  const cleanTitle = title.replace(/\s+/g, ' ').trim().slice(0, 64) || 'Neuer Chat';
+  const { data, error } = await supabase
+    .from('pi_chat_sessions')
+    .insert({
+      user_id: userId,
+      title: cleanTitle,
+    })
+    .select('id, user_id, title, created_at, updated_at')
+    .single();
+
+  if (error || !data) {
+    throw new Error(error?.message || 'Chat-Sitzung konnte nicht erstellt werden.');
+  }
+  return data as PiChatSession;
+}
+
+export async function deletePiChatSession(userId: string, sessionId: string): Promise<void> {
+  const { error } = await supabase
+    .from('pi_chat_sessions')
+    .delete()
+    .eq('user_id', userId)
+    .eq('id', sessionId);
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
+export async function attachPiMessagesToSession(
+  sessionId: string,
+  messageIds: string[],
+  title?: string
+): Promise<void> {
+  const uuidRegex =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const validIds = messageIds.filter((id) => uuidRegex.test(id));
+  try {
+    await supabase.rpc('attach_pi_messages_to_session', {
+      p_session_id: sessionId,
+      p_message_ids: validIds,
+      p_title: title ? title.replace(/\s+/g, ' ').trim().slice(0, 64) : null,
+    });
+  } catch {
+    // non-fatal best-effort session attachment
+  }
+}
+
+export async function fetchPiChatHistory(
+  userId: string,
+  sessionId?: string | null
+): Promise<PiChatMessage[]> {
+  let query = supabase
     .from('pi_chat_messages')
-    .select('id, role, content, off_topic, created_at')
+    .select('id, session_id, role, content, off_topic, created_at')
     .eq('user_id', userId)
     .order('created_at', { ascending: false })
     .limit(60);
+
+  if (sessionId) {
+    query = query.eq('session_id', sessionId);
+  }
+
+  const { data, error } = await query;
 
   if (error || !data) {
     return [];

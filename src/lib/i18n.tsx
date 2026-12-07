@@ -222,6 +222,8 @@ const TRANSLATIONS = {
     lesCorrectTitle: 'Richtig gelöst!',
     lesWrongTitle: 'Noch nicht ganz richtig',
     lesAskPiExplain: 'Erklären',
+    lesAskPiExplainCta: 'Von Pi Schritt für Schritt erklären lassen',
+    lesAskPiExplainSub: 'Öffnet Pi direkt zu dieser Aufgabe',
     lesBackToLesson: 'Zurück zur Lektion',
 
     // PiChatView
@@ -242,6 +244,10 @@ const TRANSLATIONS = {
     piMistakeBadgeSingle: 'Fehler bekannt',
     piMistakeBadgePlural: 'Fehler bekannt',
     piSendAria: 'Nachricht senden',
+    piHistoryTitle: 'Chat-Verlauf',
+    piHistoryEmpty: 'Noch keine gespeicherten Chats.',
+    piDeleteChat: 'Chat löschen',
+    piChatDeletedToast: 'Chat gelöscht',
   },
   en: {
     devicePhone: 'Phone',
@@ -397,6 +403,8 @@ const TRANSLATIONS = {
     lesCorrectTitle: 'Correct!',
     lesWrongTitle: 'Not quite right',
     lesAskPiExplain: 'Explain',
+    lesAskPiExplainCta: 'Ask Pi to explain step by step',
+    lesAskPiExplainSub: 'Opens Pi with this exact question',
     lesBackToLesson: 'Back to lesson',
 
     piEyebrow: 'Your Math Tutor',
@@ -416,6 +424,10 @@ const TRANSLATIONS = {
     piMistakeBadgeSingle: 'mistake tracked',
     piMistakeBadgePlural: 'mistakes tracked',
     piSendAria: 'Send message',
+    piHistoryTitle: 'Chat history',
+    piHistoryEmpty: 'No saved chats yet.',
+    piDeleteChat: 'Delete chat',
+    piChatDeletedToast: 'Chat deleted',
   },
   ru: {
     devicePhone: 'Телефон',
@@ -571,6 +583,8 @@ const TRANSLATIONS = {
     lesCorrectTitle: 'Верно!',
     lesWrongTitle: 'Пока не совсем верно',
     lesAskPiExplain: 'Объяснить',
+    lesAskPiExplainCta: 'Попросить Пи объяснить шаг за шагом',
+    lesAskPiExplainSub: 'Откроет Пи сразу с этим заданием',
     lesBackToLesson: 'Назад к уроку',
 
     piEyebrow: 'Твой репетитор по математике',
@@ -590,6 +604,10 @@ const TRANSLATIONS = {
     piMistakeBadgeSingle: 'ошибка учтена',
     piMistakeBadgePlural: 'ошибок учтено',
     piSendAria: 'Отправить сообщение',
+    piHistoryTitle: 'История чатов',
+    piHistoryEmpty: 'Сохранённых чатов пока нет.',
+    piDeleteChat: 'Удалить чат',
+    piChatDeletedToast: 'Чат удалён',
   },
 } as const;
 
