@@ -9,7 +9,15 @@ import {
 import { PiMascot, type PiState } from './mascot/PiMascot';
 import { LessonScratchpad } from './LessonScratchpad';
 import { MathFormula, SmartMath } from './MathText';
-import type { Lesson } from '../types/database';
+import type { Lesson, LessonQuestion } from '../types/database';
+
+export interface LessonMistakePayload {
+  lesson: Lesson;
+  questionIndex: number;
+  question: LessonQuestion;
+  selectedAnswer: string;
+  isReview: boolean;
+}
 
 interface LessonModalProps {
   lesson: Lesson | null;
@@ -17,6 +25,7 @@ interface LessonModalProps {
   previewMode?: boolean;
   onClose: () => void;
   onCompleteLesson: (lesson: Lesson, score: number) => Promise<void>;
+  onRecordMistake?: (payload: LessonMistakePayload) => void;
   onOpenRelatedTutorial: (tutorialId: string | null) => void;
 }
 
@@ -41,6 +50,7 @@ export const LessonModal: React.FC<LessonModalProps> = ({
   previewMode = false,
   onClose,
   onCompleteLesson,
+  onRecordMistake,
   onOpenRelatedTutorial,
 }) => {
   const baseQuestions = useMemo(
@@ -109,6 +119,15 @@ export const LessonModal: React.FC<LessonModalProps> = ({
       setQueue((prev) => [...prev, { origIdx: currentItem.origIdx, isReview: true }]);
       setMascotMood('sad');
       playWrongSound();
+      if (!previewMode && onRecordMistake) {
+        onRecordMistake({
+          lesson,
+          questionIndex: currentItem.origIdx,
+          question: currentQ,
+          selectedAnswer: opt,
+          isReview: currentItem.isReview,
+        });
+      }
     }
   };
 

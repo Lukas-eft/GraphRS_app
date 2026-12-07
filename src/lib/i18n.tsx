@@ -69,6 +69,7 @@ const TRANSLATIONS = {
     // BottomNav
     navLearn: 'Lernen',
     navTutorials: 'Tutorials',
+    navAskPi: 'Frag Pi',
     navLiga: 'Liga',
     navProfil: 'Profil',
 
@@ -214,6 +215,25 @@ const TRANSLATIONS = {
     lesFinishBtn: 'Lektion abschließen',
     lesHelpVideo: 'Hilfe? Video-Tutorial ansehen →',
     lesHits: 'Treffer',
+
+    // PiChatView
+    piEyebrow: 'Dein Mathe-Tutor',
+    piTitle: 'Frag Pi',
+    piNewChat: 'Neuer Chat',
+    piClearedToast: 'Chat zurückgesetzt',
+    piWelcomeTitle: 'Hi, ich bin Pi!',
+    piWelcomeSub: 'Ich helfe dir Schritt für Schritt bei Mathe-Aufgaben, Formeln und deinen Übungsfehlern.',
+    piInputPlaceholder: 'Stell mir eine Mathe-Frage...',
+    piThinking: 'Pi denkt nach...',
+    piMathOnlyHint: 'Nur Mathematik · personalisiert auf deinen Lernstand',
+    piRemainingUnit: 'Anfragen / Std.',
+    piRateLimitBanner: 'Stundenlimit erreicht (30/30).',
+    piPromptLastMistake: 'Erkläre meinen letzten Fehler',
+    piPromptCurrentTopic: 'Erkläre mir mein aktuelles Thema',
+    piPromptPracticeTip: 'Was sollte ich als Nächstes üben?',
+    piMistakeBadgeSingle: 'Fehler bekannt',
+    piMistakeBadgePlural: 'Fehler bekannt',
+    piSendAria: 'Nachricht senden',
   },
   en: {
     devicePhone: 'Phone',
@@ -223,6 +243,7 @@ const TRANSLATIONS = {
 
     navLearn: 'Learn',
     navTutorials: 'Tutorials',
+    navAskPi: 'Ask Pi',
     navLiga: 'League',
     navProfil: 'Profile',
 
@@ -361,6 +382,24 @@ const TRANSLATIONS = {
     lesFinishBtn: 'Complete lesson',
     lesHelpVideo: 'Need help? Watch video tutorial →',
     lesHits: 'Score',
+
+    piEyebrow: 'Your Math Tutor',
+    piTitle: 'Ask Pi',
+    piNewChat: 'New chat',
+    piClearedToast: 'Chat cleared',
+    piWelcomeTitle: "Hi, I'm Pi!",
+    piWelcomeSub: 'I help you step by step with math problems, formulas, and your exercise mistakes.',
+    piInputPlaceholder: 'Ask me a math question...',
+    piThinking: 'Pi is thinking...',
+    piMathOnlyHint: 'Math only · personalized to your progress',
+    piRemainingUnit: 'requests / hr',
+    piRateLimitBanner: 'Hourly limit reached (30/30).',
+    piPromptLastMistake: 'Explain my latest mistake',
+    piPromptCurrentTopic: 'Explain my current topic',
+    piPromptPracticeTip: 'What should I practice next?',
+    piMistakeBadgeSingle: 'mistake tracked',
+    piMistakeBadgePlural: 'mistakes tracked',
+    piSendAria: 'Send message',
   },
   ru: {
     devicePhone: 'Телефон',
@@ -370,6 +409,7 @@ const TRANSLATIONS = {
 
     navLearn: 'Учёба',
     navTutorials: 'Видео',
+    navAskPi: 'Спроси Пи',
     navLiga: 'Лига',
     navProfil: 'Профиль',
 
@@ -508,6 +548,24 @@ const TRANSLATIONS = {
     lesFinishBtn: 'Завершить урок',
     lesHelpVideo: 'Нужна помощь? Смотреть видеоурок →',
     lesHits: 'Верно',
+
+    piEyebrow: 'Твой репетитор по математике',
+    piTitle: 'Спроси Пи',
+    piNewChat: 'Новый чат',
+    piClearedToast: 'Чат очищен',
+    piWelcomeTitle: 'Привет, я Пи!',
+    piWelcomeSub: 'Помогу шаг за шагом с задачами, формулами и разбором твоих ошибок.',
+    piInputPlaceholder: 'Задай вопрос по математике...',
+    piThinking: 'Пи думает...',
+    piMathOnlyHint: 'Только математика · с учётом твоего прогресса',
+    piRemainingUnit: 'запр. / час',
+    piRateLimitBanner: 'Часовой лимит исчерпан (30/30).',
+    piPromptLastMistake: 'Разбери мою последнюю ошибку',
+    piPromptCurrentTopic: 'Объясни мою текущую тему',
+    piPromptPracticeTip: 'Что мне лучше повторить?',
+    piMistakeBadgeSingle: 'ошибка учтена',
+    piMistakeBadgePlural: 'ошибок учтено',
+    piSendAria: 'Отправить сообщение',
   },
 } as const;
 

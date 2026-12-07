@@ -1,43 +1,72 @@
 import React from 'react';
 import { useI18n } from '../lib/i18n';
+import { PiMascot } from './mascot/PiMascot';
 import type { AppView } from '../types/database';
+
+export type MainNavTab = 'home' | 'tutorials' | 'pi' | 'liga' | 'profil';
 
 interface BottomNavProps {
   activeView: AppView;
-  onSelectTab: (tab: 'home' | 'tutorials' | 'liga' | 'profil') => void;
+  theme: 'dark' | 'light';
+  onSelectTab: (tab: MainNavTab) => void;
 }
 
-export const BottomNav: React.FC<BottomNavProps> = ({ activeView, onSelectTab }) => {
+export const BottomNav: React.FC<BottomNavProps> = ({ activeView, theme, onSelectTab }) => {
   const { t } = useI18n();
   const activeIdx =
     activeView === 'home'
       ? 0
       : activeView === 'tutorials'
       ? 1
-      : activeView === 'liga'
+      : activeView === 'pi'
       ? 2
-      : 3;
+      : activeView === 'liga'
+      ? 3
+      : 4;
 
+  const isPiActive = activeView === 'pi';
   const isProfilActive = activeView === 'profil' || activeView === 'settings';
 
   const tabClass = (isActive: boolean) =>
-    `relative z-10 flex flex-col items-center justify-center gap-1 py-2 rounded-full transition-colors duration-200 cursor-pointer ${
+    `relative z-10 flex flex-col items-center justify-end gap-1.5 pb-[13px] h-full rounded-full transition-colors duration-200 cursor-pointer ${
       isActive ? 'text-[#fafafa]' : 'text-[#a1a1aa] hover:text-[#fafafa]'
     }`;
 
   return (
     <>
-      <div className="bottom-fade-mask pointer-events-none absolute bottom-0 left-0 right-0 h-28 bg-gradient-to-t from-[#09090b] via-[#09090b]/90 to-transparent z-20" />
+      {!isPiActive && (
+        <div className="bottom-fade-mask pointer-events-none absolute bottom-0 left-0 right-0 h-28 bg-gradient-to-t from-[#09090b] via-[#09090b]/90 to-transparent z-20" />
+      )}
 
-      <div className="absolute bottom-6 left-4 right-4 z-30 flex justify-center pointer-events-none">
-        <nav className="pointer-events-auto relative w-full max-w-[380px] rounded-full border border-[#27272a] bg-[#141416]/90 backdrop-blur-xl p-1.5 grid grid-cols-4 items-center shadow-2xl">
+      <div className="absolute bottom-5 left-3.5 right-3.5 z-30 flex justify-center pointer-events-none">
+        <nav className="pointer-events-auto relative w-full max-w-[380px] h-[84px] px-1.5 grid grid-cols-5 items-end">
+          {/* Pill Bar with Smooth Integrated Center Dome for Pi Mascot */}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 380 84"
+            preserveAspectRatio="none"
+            className="bottom-nav-svg pointer-events-none absolute inset-0 w-full h-full overflow-visible"
+          >
+            <path
+              d="M 31.5 22 L 132 22 C 148 22 152 2.5 190 2.5 C 228 2.5 232 22 248 22 L 348.5 22 A 30.5 30.5 0 0 1 348.5 83 L 31.5 83 A 30.5 30.5 0 0 1 31.5 22 Z"
+              className="bottom-nav-shell-path"
+              strokeWidth="1.25"
+              vectorEffect="non-scaling-stroke"
+            />
+          </svg>
+
           {/* Smooth Sliding Active Pill Indicator */}
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute top-1.5 bottom-1.5 left-1.5 w-[calc((100%-12px)/4)] rounded-full bg-[#27272a]/85 border border-[#3f3f46] shadow-sm transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            className={`pointer-events-none absolute left-1.5 w-[calc((100%-12px)/5)] bg-[#27272a]/85 border border-[#3f3f46] shadow-sm transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              isPiActive
+                ? 'top-[7px] bottom-[6px] rounded-t-[36px] rounded-b-[25px]'
+                : 'top-[28px] bottom-[6px] rounded-full'
+            }`}
             style={{ transform: `translateX(${activeIdx * 100}%)` }}
           />
 
+          {/* Tab 1: Lernen */}
           <button
             type="button"
             onClick={() => onSelectTab('home')}
@@ -57,11 +86,12 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeView, onSelectTab })
               <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" />
               <path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
             </svg>
-            <span className={`text-[11px] ${activeView === 'home' ? 'font-semibold' : 'font-medium'}`}>
+            <span className={`text-[10.5px] leading-none ${activeView === 'home' ? 'font-semibold' : 'font-medium'}`}>
               {t.navLearn}
             </span>
           </button>
 
+          {/* Tab 2: Tutorials */}
           <button
             type="button"
             onClick={() => onSelectTab('tutorials')}
@@ -83,12 +113,34 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeView, onSelectTab })
               <path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5" />
             </svg>
             <span
-              className={`text-[11px] ${activeView === 'tutorials' ? 'font-semibold' : 'font-medium'}`}
+              className={`text-[10.5px] leading-none ${activeView === 'tutorials' ? 'font-semibold' : 'font-medium'}`}
             >
               {t.navTutorials}
             </span>
           </button>
 
+          {/* Tab 3 (Center Raised Dome): Frag Pi */}
+          <button
+            type="button"
+            onClick={() => onSelectTab('pi')}
+            aria-label={t.navAskPi}
+            className={`relative z-10 flex flex-col items-center justify-end pb-[13px] h-full transition-colors duration-200 cursor-pointer group ${
+              isPiActive ? 'text-[#fafafa]' : 'text-[#e4e4e7] hover:text-[#fafafa]'
+            }`}
+          >
+            <span className="flex items-center justify-center transition-transform duration-200 group-hover:scale-105 group-active:scale-95">
+              <PiMascot
+                state={isPiActive ? 'happy' : 'default'}
+                theme={theme}
+                size={56}
+              />
+            </span>
+            <span className={`text-[10.5px] leading-none whitespace-nowrap ${isPiActive ? 'font-semibold' : 'font-medium'}`}>
+              {t.navAskPi}
+            </span>
+          </button>
+
+          {/* Tab 4: Liga */}
           <button
             type="button"
             onClick={() => onSelectTab('liga')}
@@ -112,11 +164,12 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeView, onSelectTab })
               <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
               <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
             </svg>
-            <span className={`text-[11px] ${activeView === 'liga' ? 'font-semibold' : 'font-medium'}`}>
+            <span className={`text-[10.5px] leading-none ${activeView === 'liga' ? 'font-semibold' : 'font-medium'}`}>
               {t.navLiga}
             </span>
           </button>
 
+          {/* Tab 5: Profil */}
           <button
             type="button"
             onClick={() => onSelectTab('profil')}
@@ -136,7 +189,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeView, onSelectTab })
               <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
               <circle cx="12" cy="7" r="4" />
             </svg>
-            <span className={`text-[11px] ${isProfilActive ? 'font-semibold' : 'font-medium'}`}>
+            <span className={`text-[10.5px] leading-none ${isProfilActive ? 'font-semibold' : 'font-medium'}`}>
               {t.navProfil}
             </span>
           </button>
