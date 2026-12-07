@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
+import { Quantum } from 'ldrs/react';
+import 'ldrs/react/Quantum.css';
 import {
   AccountRevokedError,
   PiRateLimitError,
@@ -35,9 +37,7 @@ interface PiChatViewProps {
 }
 
 function renderInlineMarkdownAndMath(text: string): React.ReactNode[] {
-  // Normalize \(...\) to $...$ just in case the model ever emits parenthesis delimiters
   const normalized = text.replace(/\\\((.+?)\\\)/g, '$$$1$$');
-  // Split on inline math $...$, bold **...**, and inline code `...`
   const tokenRegex = /(\$[^$\n]+\$|\*\*[^*\n]+\*\*|`[^`\n]+`)/g;
   const parts = normalized.split(tokenRegex);
 
@@ -84,13 +84,11 @@ function renderInlineMarkdownAndMath(text: string): React.ReactNode[] {
 }
 
 const ChatMarkdownMath: React.FC<{ content: string }> = React.memo(({ content }) => {
-  // Normalize \[...\] display math blocks into $$...$$
   const normalized = useMemo(
     () => content.replace(/\\\[([\s\S]+?)\\\]/g, (_, inner) => `$$${inner}$$`),
     [content]
   );
 
-  // Split out display-math $$...$$ blocks first
   const blocks = useMemo(() => normalized.split(/(\$\$[\s\S]+?\$\$)/g), [normalized]);
 
   return (
@@ -197,6 +195,8 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
   const [loadingHistory, setLoadingHistory] = useState(true);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
+  const [streamingContent, setStreamingContent] = useState('');
+  const [streamingOffTopic, setStreamingOffTopic] = useState(false);
   const [clearing, setClearing] = useState(false);
   const [piMood, setPiMood] = useState<PiState>('default');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -210,6 +210,8 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
   const scrollRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const moodTimerRef = useRef<number | null>(null);
+
+  const loaderColor = theme === 'light' ? '#18181b' : '#fafafa';
 
   const scheduleMoodReset = (nextMood: PiState, durationMs = 2600) => {
     setPiMood(nextMood);
@@ -249,8 +251,8 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
-    el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
-  }, [messages.length, sending]);
+    el.scrollTo({ top: el.scrollHeight, behavior: streamingContent ? 'auto' : 'smooth' });
+  }, [messages.length, sending, streamingContent]);
 
   const activeLesson = useMemo(
     () => lessons.find((l) => lessonProgress[l.id]?.status !== 'completed') || lessons[0] || null,
@@ -324,6 +326,8 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
     playTapSound();
     setErrorMsg(null);
     setSending(true);
+    setStreamingContent('');
+    setStreamingOffTopic(false);
     setPiMood('thinking');
 
     const optimisticId = `temp-user-${Date.now()}`;
@@ -343,7 +347,17 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
     }
 
     try {
-      const res = await sendPiChatMessage({ message: text, language: lang });
+      const res = await sendPiChatMessage({
+        message: text,
+        language: lang,
+        onMeta: (meta) => {
+          setStreamingOffTopic(meta.offTopic);
+          if (meta.offTopic) setPiMood('mad');
+        },
+        onDelta: (chunk) => {
+          setStreamingContent((prev) => prev + chunk);
+        },
+      });
       setMessages((prev) => [
         ...prev.filter((m) => m.id !== optimisticId),
         res.userMessage,
@@ -352,7 +366,6 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
       setRateLimit(res.rateLimit);
       scheduleMoodReset(res.offTopic ? 'mad' : 'happy', 2600);
     } catch (err) {
-      // Remove optimistic user message if sending failed
       setMessages((prev) => prev.filter((m) => m.id !== optimisticId));
       if (!customText) setInput(text);
 
@@ -372,6 +385,8 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
       scheduleMoodReset('sad', 2400);
     } finally {
       setSending(false);
+      setStreamingContent('');
+      setStreamingOffTopic(false);
     }
   };
 
@@ -402,73 +417,49 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
   const isLimitReached = rateLimit.remaining <= 0;
 
   return (
-    <div className="animate-view-enter flex-1 flex flex-col min-h-0 overflow-hidden max-w-[680px] mx-auto w-full">
-      {/* Header matching ProfilView & TutorialsView */}
-      <div className="shrink-0 px-5 pt-4 pb-3 border-b border-[#27272a] bg-[#09090b] flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
-            {t.piEyebrow}
-          </p>
-          <div className="flex items-center gap-2 mt-0.5">
-            <h1 className="text-[24px] font-bold tracking-tight text-[#fafafa] leading-tight">
-              {t.piTitle}
-            </h1>
-            <span
-              className={`font-mono text-[10.5px] font-semibold rounded-full border px-2 py-0.5 ${
-                isLimitReached
-                  ? 'border-[#dc2626]/40 bg-[#dc2626]/10 text-[#dc2626]'
-                  : 'border-[#27272a] bg-[#141416] text-[#a1a1aa]'
-              }`}
+    <div className="animate-view-enter relative flex-1 flex flex-col min-h-0 overflow-hidden max-w-[680px] mx-auto w-full">
+      {/* Minimal reset pill when chat has messages */}
+      {messages.length > 0 && (
+        <div className="shrink-0 px-5 pt-3 pb-1 flex items-center justify-end bg-[#09090b]">
+          <button
+            type="button"
+            disabled={clearing || sending}
+            onClick={() => void handleClearChat()}
+            title={t.piNewChat}
+            aria-label={t.piNewChat}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#27272a] bg-[#141416] hover:bg-[#18181b] px-3 py-1.5 text-[11px] font-medium text-[#a1a1aa] hover:text-[#fafafa] disabled:opacity-40 transition-colors cursor-pointer"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="13"
+              height="13"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
             >
-              {rateLimit.remaining}/{rateLimit.limit}
-            </span>
-          </div>
+              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+              <path d="M3 3v5h5" />
+            </svg>
+            <span>{t.piNewChat}</span>
+          </button>
         </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <div className="w-10 h-10 rounded-xl border border-[#27272a] bg-[#141416] flex items-center justify-center">
-            <PiMascot state={piMood} theme={theme} size={30} />
-          </div>
-          {messages.length > 0 && (
-            <button
-              type="button"
-              disabled={clearing || sending}
-              onClick={() => void handleClearChat()}
-              title={t.piNewChat}
-              aria-label={t.piNewChat}
-              className="w-10 h-10 rounded-xl border border-[#27272a] bg-[#141416] hover:bg-[#18181b] flex items-center justify-center text-[#a1a1aa] hover:text-[#fafafa] disabled:opacity-40 transition-colors cursor-pointer"
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.9"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-                <path d="M3 3v5h5" />
-              </svg>
-            </button>
-          )}
-        </div>
-      </div>
+      )}
 
       {/* Scrollable Chat Transcript */}
       <div
         ref={scrollRef}
-        className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-5 py-4 space-y-3.5"
+        className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-5 pt-4 pb-4 space-y-3.5"
       >
         {loadingHistory ? (
-          <div className="h-full flex flex-col items-center justify-center gap-3 py-10">
+          <div className="h-full flex flex-col items-center justify-center gap-4 py-10">
             <PiMascot state="thinking" theme={theme} size={74} />
-            <div className="w-5 h-5 rounded-full border-2 border-[#27272a] border-t-[#fafafa] animate-spin" />
+            <Quantum size="28" speed="1.6" color={loaderColor} />
           </div>
         ) : messages.length === 0 ? (
-          <div className="flex flex-col items-center text-center pt-3 pb-2 space-y-4">
+          <div className="flex flex-col items-center text-center pt-5 pb-2 space-y-4">
             <div className="w-24 h-24 rounded-[26px] border border-[#27272a] bg-[#141416] flex items-center justify-center">
               <PiMascot state={piMood} theme={theme} size={76} />
             </div>
@@ -563,16 +554,22 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
             {sending && (
               <div className="flex items-start gap-2.5 animate-accordion-open">
                 <div className="w-7 h-7 rounded-lg border border-[#27272a] bg-[#141416] flex items-center justify-center shrink-0 mt-0.5">
-                  <PiMascot state="thinking" theme={theme} size={20} />
+                  <PiMascot
+                    state={streamingOffTopic ? 'mad' : 'thinking'}
+                    theme={theme}
+                    size={20}
+                  />
                 </div>
-                <div className="rounded-2xl rounded-bl-md border border-[#27272a] bg-[#141416] px-3.5 py-2.5 flex items-center gap-2">
-                  <span className="text-[12.5px] text-[#a1a1aa]">{t.piThinking}</span>
-                  <span className="inline-flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#71717a] animate-pulse" />
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#a1a1aa] animate-pulse [animation-delay:150ms]" />
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#fafafa] animate-pulse [animation-delay:300ms]" />
-                  </span>
-                </div>
+                {streamingContent ? (
+                  <div className="min-w-0 max-w-[86%] rounded-2xl rounded-bl-md border border-[#27272a] bg-[#141416] px-3.5 py-2.5 text-[13.5px] text-[#e4e4e7] select-text">
+                    <ChatMarkdownMath content={streamingContent} />
+                  </div>
+                ) : (
+                  <div className="rounded-2xl rounded-bl-md border border-[#27272a] bg-[#141416] px-3.5 py-2.5 flex items-center gap-2.5">
+                    <Quantum size="20" speed="1.65" color={loaderColor} />
+                    <span className="text-[12.5px] text-[#a1a1aa]">{t.piThinking}</span>
+                  </div>
+                )}
               </div>
             )}
           </>
@@ -626,9 +623,7 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
           </button>
         </div>
 
-        <p className="text-[10px] text-[#71717a] text-center mt-1.5">
-          {t.piMathOnlyHint} · {rateLimit.remaining}/{rateLimit.limit} {t.piRemainingUnit}
-        </p>
+        <p className="text-[10px] text-[#71717a] text-center mt-1.5">{t.piMathOnlyHint}</p>
       </div>
     </div>
   );

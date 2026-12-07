@@ -1,9 +1,10 @@
-// Graph.rs(a) — Secure Pi AI Math Tutor Edge Function
+// Graph.rs(a) — Secure Pi AI Math Tutor Edge Function (SSE Token Streaming)
 // - API key stored exclusively in Supabase Edge Function Secret: GEMINI_API_KEY
 // - Model strictly locked server-side to: gemini-4-hydrogen (thinking_level: low)
 // - Atomic rate limit strictly enforced server-side: max 30 requests/hour/user
 // - Personalized server-side with user profile, course/progress, and exercise mistakes
 // - Strictly restricted to mathematics topics
+// - Streams response live token-by-token via Server-Sent Events (SSE)
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 
@@ -13,6 +14,7 @@ const LOCKED_THINKING_LEVEL = "low";
 const HOURLY_LIMIT = 30;
 const MAX_MESSAGE_LENGTH = 2000;
 const MAX_HISTORY_TURNS = 12;
+const OFF_TOPIC_TAG = "[OFF_TOPIC]";
 
 const CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
@@ -186,7 +188,6 @@ function buildPersonalizedSystemInstruction(params: {
     .map((l) => `${l.title} (${progressMap.get(l.id)?.score ?? 100}%)`)
     .join(", ");
 
-  // Aggregate mistake frequency per topic/lesson
   const topicCounts = new Map<string, number>();
   for (const m of mistakes) {
     const key = m.section_title ? `${m.section_title} – ${m.lesson_title}` : m.lesson_title || "Unbekannte Lektion";
@@ -265,49 +266,40 @@ ${
 Nutze diese Informationen gezielt, um personalisiert zu helfen (insbesondere wenn der Nutzer nach seinen Fehlern, Schwächen, Übungstipps oder einem verwandten Thema fragt). Erwähne Fehler konstruktiv und ermutigend — niemals vorwurfsvoll.`;
 }
 
-function extractTextFromInteraction(data: unknown): string {
-  if (!data || typeof data !== "object") return "";
-  const obj = data as Record<string, unknown>;
-
-  if (typeof obj.output_text === "string" && obj.output_text.trim()) {
-    return obj.output_text.trim();
+function extractStreamTextFromEvent(event: Record<string, unknown>): string {
+  if (event.event_type === "step.delta") {
+    const delta = event.delta as Record<string, unknown> | undefined;
+    if (delta && delta.type === "text" && typeof delta.text === "string") {
+      return delta.text;
+    }
+    return "";
   }
 
-  const steps = Array.isArray(obj.steps) ? obj.steps : [];
-  const chunks: string[] = [];
-
-  // Collect text from trailing consecutive model_output steps (per Interactions API spec)
-  for (let i = steps.length - 1; i >= 0; i--) {
-    const step = steps[i] as Record<string, unknown> | null;
-    if (!step || typeof step !== "object") continue;
-    if (step.type === "model_output") {
-      const content = Array.isArray(step.content) ? step.content : [];
-      const stepTexts: string[] = [];
-      for (const part of content) {
+  if (event.event_type === "step.start") {
+    const step = event.step as Record<string, unknown> | undefined;
+    if (step && step.type === "model_output" && Array.isArray(step.content)) {
+      let out = "";
+      for (const part of step.content) {
         if (part && typeof part === "object") {
           const p = part as Record<string, unknown>;
           if (p.type === "text" && typeof p.text === "string") {
-            stepTexts.push(p.text);
+            out += p.text;
           }
         }
       }
-      if (stepTexts.length > 0) {
-        chunks.unshift(stepTexts.join(""));
-      }
-    } else if (chunks.length > 0) {
-      break;
+      return out;
     }
   }
 
-  return chunks.join("\n").trim();
+  return "";
 }
 
-async function callGeminiHydrogenLow(params: {
+async function openGeminiHydrogenLowStream(params: {
   apiKey: string;
   systemInstruction: string;
   history: ChatHistoryRow[];
   userMessage: string;
-}): Promise<{ ok: true; text: string } | { ok: false; status: number; details: string }> {
+}): Promise<{ ok: true; response: Response } | { ok: false; status: number; details: string }> {
   const { apiKey, systemInstruction, history, userMessage } = params;
 
   const inputSteps: Array<{
@@ -339,6 +331,7 @@ async function callGeminiHydrogenLow(params: {
       max_output_tokens: 1400,
     },
     store: false,
+    stream: true,
   };
 
   let lastStatus = 503;
@@ -346,29 +339,24 @@ async function callGeminiHydrogenLow(params: {
 
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      const res = await fetch(GEMINI_INTERACTIONS_URL, {
+      const res = await fetch(`${GEMINI_INTERACTIONS_URL}?alt=sse`, {
         method: "POST",
         headers: {
           "x-goog-api-key": apiKey,
           "Content-Type": "application/json",
+          "Accept": "text/event-stream",
           "Api-Revision": "2026-05-20",
         },
         body: JSON.stringify(requestBody),
       });
 
-      if (res.ok) {
-        const json = await res.json();
-        const text = extractTextFromInteraction(json);
-        if (text) {
-          return { ok: true, text };
-        }
-        return { ok: false, status: 502, details: "Empty model output" };
+      if (res.ok && res.body) {
+        return { ok: true, response: res };
       }
 
       lastStatus = res.status;
       lastDetails = await res.text();
 
-      // Retry briefly on transient 503 / 429 demand spikes
       if ((res.status === 503 || res.status === 429) && attempt < 2) {
         await new Promise((r) => setTimeout(r, 700 * (attempt + 1)));
         continue;
@@ -426,7 +414,7 @@ Deno.serve(async (req: Request) => {
     );
   }
 
-  // 1. Verify caller JWT directly against Supabase Auth (works with both HS256 and ES256 keys)
+  // 1. Verify caller JWT directly against Supabase Auth
   const authHeader = req.headers.get("Authorization") || "";
   const token = authHeader.replace(/^Bearer\s+/i, "").trim();
   if (!token) {
@@ -502,7 +490,7 @@ Deno.serve(async (req: Request) => {
     );
   }
 
-  // 4. Load full personalized user learning context + recent mistakes + chat history server-side
+  // 4. Load personalized user learning context + recent mistakes + chat history server-side
   const todayBerlin = new Intl.DateTimeFormat("sv-SE", {
     timeZone: "Europe/Berlin",
   }).format(new Date());
@@ -590,29 +578,28 @@ Deno.serve(async (req: Request) => {
     recentTutorials,
   });
 
-  // 5. Call Gemini 4 Hydrogen (thinking_level: low) via Interactions API
-  const aiResult = await callGeminiHydrogenLow({
+  // 5. Open Gemini 4 Hydrogen (thinking_level: low) SSE stream
+  const aiStream = await openGeminiHydrogenLowStream({
     apiKey: geminiApiKey,
     systemInstruction,
     history,
     userMessage: rawMessage,
   });
 
-  if (!aiResult.ok) {
-    // Refund rate limit slot if upstream Google API failed temporarily
-    if (rateLimit.log_id && aiResult.status >= 500) {
+  if (!aiStream.ok) {
+    if (rateLimit.log_id && aiStream.status >= 500) {
       await adminClient.from("pi_rate_limit_logs").delete().eq("id", rateLimit.log_id);
     }
-    console.error("Gemini API error:", aiResult.status, aiResult.details.slice(0, 400));
+    console.error("Gemini API stream error:", aiStream.status, aiStream.details.slice(0, 400));
     return jsonResponse(
       {
         error: "AI_UNAVAILABLE",
         message: getLocalizedError("AI_BUSY", lang),
         rateLimit: {
-          used: Math.max(0, rateLimit.used - (aiResult.status >= 500 ? 1 : 0)),
+          used: Math.max(0, rateLimit.used - (aiStream.status >= 500 ? 1 : 0)),
           remaining: Math.min(
             rateLimit.limit,
-            rateLimit.remaining + (aiResult.status >= 500 ? 1 : 0)
+            rateLimit.remaining + (aiStream.status >= 500 ? 1 : 0)
           ),
           limit: rateLimit.limit,
           resetAt: rateLimit.reset_at,
@@ -622,62 +609,186 @@ Deno.serve(async (req: Request) => {
     );
   }
 
-  let replyText = aiResult.text.trim();
-  let offTopic = false;
-  if (replyText.startsWith("[OFF_TOPIC]")) {
-    offTopic = true;
-    replyText = replyText.slice("[OFF_TOPIC]".length).trim();
-  }
+  const encoder = new TextEncoder();
+  const decoder = new TextDecoder();
+  const upstreamReader = aiStream.response.body!.getReader();
 
-  // 6. Persist user prompt & Pi reply to pi_chat_messages (sequential timestamps)
-  const userTime = new Date();
-  const assistantTime = new Date(userTime.getTime() + 10);
+  const responseStream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const sendEvent = (obj: Record<string, unknown>) => {
+        controller.enqueue(encoder.encode(`data: ${JSON.stringify(obj)}\n\n`));
+      };
 
-  const { data: savedRows } = await adminClient
-    .from("pi_chat_messages")
-    .insert([
-      {
-        user_id: userId,
-        role: "user",
-        content: rawMessage,
-        off_topic: false,
-        created_at: userTime.toISOString(),
-      },
-      {
-        user_id: userId,
-        role: "assistant",
-        content: replyText,
-        off_topic: offTopic,
-        created_at: assistantTime.toISOString(),
-      },
-    ])
-    .select("id, role, content, off_topic, created_at")
-    .order("created_at", { ascending: true });
+      let lineBuf = "";
+      let prefixResolved = false;
+      let prefixBuf = "";
+      let offTopic = false;
+      let fullText = "";
 
-  const savedList = (savedRows || []) as ChatHistoryRow[];
+      const emitTextChunk = (chunk: string) => {
+        if (!chunk) return;
+        if (!prefixResolved) {
+          prefixBuf += chunk;
+          const trimmed = prefixBuf.trimStart();
+          if (trimmed.startsWith(OFF_TOPIC_TAG)) {
+            offTopic = true;
+            prefixResolved = true;
+            sendEvent({ type: "meta", offTopic: true });
+            const rest = trimmed.slice(OFF_TOPIC_TAG.length).replace(/^\s+/, "");
+            if (rest) {
+              fullText += rest;
+              sendEvent({ type: "delta", text: rest });
+            }
+            prefixBuf = "";
+          } else if (
+            trimmed.length >= OFF_TOPIC_TAG.length ||
+            (trimmed.length > 0 && !OFF_TOPIC_TAG.startsWith(trimmed))
+          ) {
+            prefixResolved = true;
+            fullText += prefixBuf;
+            sendEvent({ type: "delta", text: prefixBuf });
+            prefixBuf = "";
+          }
+          return;
+        }
+        fullText += chunk;
+        sendEvent({ type: "delta", text: chunk });
+      };
 
-  return jsonResponse({
-    reply: replyText,
-    offTopic,
-    userMessage: savedList[0] || {
-      id: crypto.randomUUID(),
-      role: "user",
-      content: rawMessage,
-      off_topic: false,
-      created_at: userTime.toISOString(),
+      try {
+        while (true) {
+          const { value, done } = await upstreamReader.read();
+          if (done) break;
+          lineBuf += decoder.decode(value, { stream: true });
+
+          let newlineIdx = lineBuf.indexOf("\n");
+          while (newlineIdx !== -1) {
+            const rawLine = lineBuf.slice(0, newlineIdx).replace(/\r$/, "");
+            lineBuf = lineBuf.slice(newlineIdx + 1);
+
+            if (rawLine.startsWith("data:")) {
+              const dataStr = rawLine.slice(5).trim();
+              if (dataStr && dataStr !== "[DONE]") {
+                try {
+                  const parsed = JSON.parse(dataStr) as Record<string, unknown>;
+                  const textChunk = extractStreamTextFromEvent(parsed);
+                  if (textChunk) {
+                    emitTextChunk(textChunk);
+                  }
+                } catch {
+                  // ignore non-JSON SSE keepalive lines
+                }
+              }
+            }
+            newlineIdx = lineBuf.indexOf("\n");
+          }
+        }
+
+        // Flush any buffered prefix text if the response was shorter than OFF_TOPIC_TAG
+        if (!prefixResolved && prefixBuf) {
+          const trimmed = prefixBuf.trimStart();
+          if (trimmed.startsWith(OFF_TOPIC_TAG)) {
+            offTopic = true;
+            sendEvent({ type: "meta", offTopic: true });
+            const rest = trimmed.slice(OFF_TOPIC_TAG.length).replace(/^\s+/, "");
+            if (rest) {
+              fullText += rest;
+              sendEvent({ type: "delta", text: rest });
+            }
+          } else {
+            fullText += prefixBuf;
+            sendEvent({ type: "delta", text: prefixBuf });
+          }
+        }
+
+        const finalReply = fullText.trim();
+        if (!finalReply) {
+          if (rateLimit.log_id) {
+            await adminClient.from("pi_rate_limit_logs").delete().eq("id", rateLimit.log_id);
+          }
+          sendEvent({
+            type: "error",
+            message: getLocalizedError("AI_BUSY", lang),
+          });
+          controller.close();
+          return;
+        }
+
+        const userTime = new Date();
+        const assistantTime = new Date(userTime.getTime() + 10);
+
+        const { data: savedRows } = await adminClient
+          .from("pi_chat_messages")
+          .insert([
+            {
+              user_id: userId,
+              role: "user",
+              content: rawMessage,
+              off_topic: false,
+              created_at: userTime.toISOString(),
+            },
+            {
+              user_id: userId,
+              role: "assistant",
+              content: finalReply,
+              off_topic: offTopic,
+              created_at: assistantTime.toISOString(),
+            },
+          ])
+          .select("id, role, content, off_topic, created_at")
+          .order("created_at", { ascending: true });
+
+        const savedList = (savedRows || []) as ChatHistoryRow[];
+
+        sendEvent({
+          type: "done",
+          reply: finalReply,
+          offTopic,
+          userMessage: savedList[0] || {
+            id: crypto.randomUUID(),
+            role: "user",
+            content: rawMessage,
+            off_topic: false,
+            created_at: userTime.toISOString(),
+          },
+          assistantMessage: savedList[1] || {
+            id: crypto.randomUUID(),
+            role: "assistant",
+            content: finalReply,
+            off_topic: offTopic,
+            created_at: assistantTime.toISOString(),
+          },
+          rateLimit: {
+            used: rateLimit.used,
+            remaining: rateLimit.remaining,
+            limit: rateLimit.limit,
+            resetAt: rateLimit.reset_at,
+          },
+        });
+      } catch (err) {
+        console.error("Stream processing error:", err);
+        sendEvent({
+          type: "error",
+          message: getLocalizedError("AI_BUSY", lang),
+        });
+      } finally {
+        try {
+          upstreamReader.releaseLock();
+        } catch {
+          // ignore
+        }
+        controller.close();
+      }
     },
-    assistantMessage: savedList[1] || {
-      id: crypto.randomUUID(),
-      role: "assistant",
-      content: replyText,
-      off_topic: offTopic,
-      created_at: assistantTime.toISOString(),
-    },
-    rateLimit: {
-      used: rateLimit.used,
-      remaining: rateLimit.remaining,
-      limit: rateLimit.limit,
-      resetAt: rateLimit.reset_at,
+  });
+
+  return new Response(responseStream, {
+    status: 200,
+    headers: {
+      ...CORS_HEADERS,
+      "Content-Type": "text/event-stream; charset=utf-8",
+      "Cache-Control": "no-cache, no-transform",
+      "Connection": "keep-alive",
     },
   });
 });

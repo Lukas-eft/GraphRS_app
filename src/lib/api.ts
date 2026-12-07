@@ -1284,6 +1284,8 @@ export async function fetchPiRateLimitStatus(): Promise<PiRateLimitStatus> {
 export async function sendPiChatMessage(params: {
   message: string;
   language: 'de' | 'en' | 'ru';
+  onDelta?: (textChunk: string) => void;
+  onMeta?: (meta: { offTopic: boolean }) => void;
 }): Promise<{
   reply: string;
   offTopic: boolean;
@@ -1306,12 +1308,122 @@ export async function sendPiChatMessage(params: {
       Authorization: `Bearer ${accessToken}`,
       apikey: supabaseKey,
       'Content-Type': 'application/json',
+      Accept: 'text/event-stream, application/json',
     },
     body: JSON.stringify({
       message: params.message,
       language: params.language,
     }),
   });
+
+  const contentType = res.headers.get('content-type') || '';
+
+  if (res.ok && contentType.includes('text/event-stream') && res.body) {
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let streamedText = '';
+    let streamedOffTopic = false;
+    let finalPayload: {
+      reply: string;
+      offTopic: boolean;
+      userMessage: PiChatMessage;
+      assistantMessage: PiChatMessage;
+      rateLimit: PiRateLimitStatus;
+    } | null = null;
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+
+      let nlIdx = buffer.indexOf('\n');
+      while (nlIdx !== -1) {
+        const line = buffer.slice(0, nlIdx).replace(/\r$/, '');
+        buffer = buffer.slice(nlIdx + 1);
+
+        if (line.startsWith('data:')) {
+          const raw = line.slice(5).trim();
+          if (raw && raw !== '[DONE]') {
+            let evt: Record<string, unknown> | null = null;
+            try {
+              evt = JSON.parse(raw) as Record<string, unknown>;
+            } catch {
+              evt = null;
+            }
+            if (evt) {
+              if (evt.type === 'delta' && typeof evt.text === 'string') {
+                streamedText += evt.text;
+                params.onDelta?.(evt.text);
+              } else if (evt.type === 'meta') {
+                streamedOffTopic = Boolean(evt.offTopic);
+                params.onMeta?.({ offTopic: streamedOffTopic });
+              } else if (evt.type === 'error') {
+                throw new Error(
+                  typeof evt.message === 'string'
+                    ? evt.message
+                    : 'Pi konnte gerade nicht antworten. Bitte versuche es erneut.'
+                );
+              } else if (evt.type === 'done') {
+                finalPayload = {
+                  reply: typeof evt.reply === 'string' ? evt.reply : streamedText,
+                  offTopic: Boolean(evt.offTopic ?? streamedOffTopic),
+                  userMessage: (evt.userMessage as PiChatMessage) || {
+                    id: `user-${Date.now()}`,
+                    role: 'user',
+                    content: params.message,
+                    created_at: new Date().toISOString(),
+                  },
+                  assistantMessage: (evt.assistantMessage as PiChatMessage) || {
+                    id: `pi-${Date.now()}`,
+                    role: 'assistant',
+                    content: streamedText,
+                    off_topic: Boolean(evt.offTopic ?? streamedOffTopic),
+                    created_at: new Date().toISOString(),
+                  },
+                  rateLimit: (evt.rateLimit as PiRateLimitStatus) || {
+                    used: 1,
+                    remaining: 29,
+                    limit: 30,
+                    resetAt: null,
+                  },
+                };
+              }
+            }
+          }
+        }
+
+        nlIdx = buffer.indexOf('\n');
+      }
+    }
+
+    if (finalPayload) {
+      return finalPayload;
+    }
+
+    if (streamedText.trim()) {
+      return {
+        reply: streamedText.trim(),
+        offTopic: streamedOffTopic,
+        userMessage: {
+          id: `user-${Date.now()}`,
+          role: 'user',
+          content: params.message,
+          created_at: new Date().toISOString(),
+        },
+        assistantMessage: {
+          id: `pi-${Date.now()}`,
+          role: 'assistant',
+          content: streamedText.trim(),
+          off_topic: streamedOffTopic,
+          created_at: new Date().toISOString(),
+        },
+        rateLimit: { used: 1, remaining: 29, limit: 30, resetAt: null },
+      };
+    }
+
+    throw new Error('Pi konnte gerade nicht antworten. Bitte versuche es erneut.');
+  }
 
   const payload = (await res.json().catch(() => ({}))) as {
     error?: string;

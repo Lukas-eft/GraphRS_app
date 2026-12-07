@@ -215,6 +215,10 @@ const TRANSLATIONS = {
     lesFinishBtn: 'Lektion abschließen',
     lesHelpVideo: 'Hilfe? Video-Tutorial ansehen →',
     lesHits: 'Treffer',
+    lesExitTitle: 'Lektion wirklich beenden?',
+    lesExitSub: 'Dein aktueller Fortschritt in dieser Lektion geht verloren, wenn du jetzt abbrichst.',
+    lesExitStay: 'Weiterlernen',
+    lesExitConfirm: 'Lektion beenden',
 
     // PiChatView
     piEyebrow: 'Dein Mathe-Tutor',
@@ -382,6 +386,10 @@ const TRANSLATIONS = {
     lesFinishBtn: 'Complete lesson',
     lesHelpVideo: 'Need help? Watch video tutorial →',
     lesHits: 'Score',
+    lesExitTitle: 'Leave this lesson?',
+    lesExitSub: 'Your current progress in this lesson will be lost if you exit now.',
+    lesExitStay: 'Keep learning',
+    lesExitConfirm: 'End lesson',
 
     piEyebrow: 'Your Math Tutor',
     piTitle: 'Ask Pi',
@@ -548,6 +556,10 @@ const TRANSLATIONS = {
     lesFinishBtn: 'Завершить урок',
     lesHelpVideo: 'Нужна помощь? Смотреть видеоурок →',
     lesHits: 'Верно',
+    lesExitTitle: 'Завершить урок?',
+    lesExitSub: 'Текущий прогресс в этом уроке будет потерян, если ты выйдешь сейчас.',
+    lesExitStay: 'Продолжить',
+    lesExitConfirm: 'Выйти из урока',
 
     piEyebrow: 'Твой репетитор по математике',
     piTitle: 'Спроси Пи',

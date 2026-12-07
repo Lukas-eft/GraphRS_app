@@ -68,6 +68,24 @@ export function App() {
   const [activeVideoModal, setActiveVideoModal] = useState<Tutorial | null>(null);
   const [settingsFocusGoal, setSettingsFocusGoal] = useState(false);
   const [homeScrollTrigger, setHomeScrollTrigger] = useState(0);
+  const [lessonExitSignal, setLessonExitSignal] = useState(0);
+  const activeUserIdRef = useRef<string | null>(null);
+  const viewRef = useRef<AppView>('welcome');
+  const activeLessonRef = useRef<Lesson | null>(null);
+  const previewLessonRef = useRef<Lesson | null>(null);
+  const activeVideoRef = useRef<Tutorial | null>(null);
+  const addCourseOpenRef = useRef(false);
+  const authModalOpenRef = useRef(false);
+  const isAdminRef = useRef(false);
+
+  activeUserIdRef.current = userId;
+  viewRef.current = view;
+  activeLessonRef.current = activeLessonModal;
+  previewLessonRef.current = previewLessonModal;
+  activeVideoRef.current = activeVideoModal;
+  addCourseOpenRef.current = addCourseOpen;
+  authModalOpenRef.current = authModalOpen;
+  isAdminRef.current = Boolean(workspace?.profile.is_admin);
   const [deviceMode, setDeviceMode] = useState<'phone' | 'ipad'>(() => {
     try {
       return localStorage.getItem('graphrs_device_mode') === 'ipad' ? 'ipad' : 'phone';
@@ -146,9 +164,13 @@ export function App() {
     async (uid: string, targetView: AppView = 'home') => {
       try {
         const data = await loadUserWorkspace(uid);
+        const isAlreadyActiveSameUser = activeUserIdRef.current === uid;
+        const currentView = viewRef.current;
         setUserId(uid);
         setWorkspace(data);
-        setView(targetView);
+        if (!isAlreadyActiveSameUser || currentView === 'welcome' || currentView === 'onboarding') {
+          setView(targetView);
+        }
       } catch (err) {
         if (err instanceof AccountRevokedError) {
           handleRevokedSession(err.message);
@@ -194,6 +216,10 @@ export function App() {
         setActiveVideoModal(null);
         setView('welcome');
       } else if (event === 'SIGNED_IN' && session?.user) {
+        // Supabase re-emits SIGNED_IN on browser tab focus/visibilitychange; do NOT reset active view or lesson!
+        if (activeUserIdRef.current === session.user.id) {
+          return;
+        }
         setAuthModalOpen(false);
         hydrateUser(session.user.id, 'home');
       }
@@ -204,6 +230,83 @@ export function App() {
       subscription.unsubscribe();
     };
   }, [hydrateUser, handleRevokedSession]);
+
+  // Intercept Android / Samsung hardware & navbar Back button inside PWA so it navigates back in-app instead of closing
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    try {
+      if (!window.history.state?.graphrsPwaGuard) {
+        window.history.pushState({ graphrsPwaGuard: true }, '', window.location.href);
+      }
+    } catch {
+      // ignore history API restrictions
+    }
+
+    const handlePopState = () => {
+      try {
+        window.history.pushState({ graphrsPwaGuard: true }, '', window.location.href);
+      } catch {
+        // ignore
+      }
+
+      if (activeLessonRef.current) {
+        setLessonExitSignal((n) => n + 1);
+        return;
+      }
+      if (previewLessonRef.current) {
+        playTapSound();
+        setPreviewLessonModal(null);
+        return;
+      }
+      if (activeVideoRef.current) {
+        playTapSound();
+        setActiveVideoModal(null);
+        return;
+      }
+      if (addCourseOpenRef.current) {
+        playTapSound();
+        setAddCourseOpen(false);
+        return;
+      }
+      if (authModalOpenRef.current) {
+        playTapSound();
+        setAuthModalOpen(false);
+        return;
+      }
+
+      const currView =
+        viewRef.current === 'admin' && !isAdminRef.current ? 'home' : viewRef.current;
+
+      if (currView === 'settings' || currView === 'admin') {
+        playTapSound();
+        setSwipeAnimDir('from-left');
+        setView('profil');
+        return;
+      }
+
+      if (
+        currView === 'tutorials' ||
+        currView === 'pi' ||
+        currView === 'liga' ||
+        currView === 'profil'
+      ) {
+        playTapSound();
+        setSwipeAnimDir('from-left');
+        setHomeScrollTrigger((n) => n + 1);
+        setView('home');
+        return;
+      }
+
+      if (currView === 'onboarding') {
+        playTapSound();
+        setView('welcome');
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
 
   // Continuous session & deleted-account guard (focus, visibility, interval, and Realtime DELETE)
   useEffect(() => {
@@ -1131,6 +1234,7 @@ export function App() {
                 key={activeLessonModal.id}
                 lesson={activeLessonModal}
                 theme={theme}
+                exitRequestSignal={lessonExitSignal}
                 onClose={() => setActiveLessonModal(null)}
                 onCompleteLesson={handleCompleteLesson}
                 onRecordMistake={handleRecordMistake}
