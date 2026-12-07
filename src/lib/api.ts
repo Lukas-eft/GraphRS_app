@@ -313,6 +313,97 @@ export async function signInWithEmail(email: string, password: string): Promise<
   return { userId: data.user.id };
 }
 
+const PENDING_OAUTH_ONBOARDING_KEY = 'graphrs_pending_oauth_onboarding';
+
+export async function signInWithGoogleOAuth(options?: {
+  onboarding?: OnboardingDraft | null;
+}): Promise<void> {
+  if (typeof window !== 'undefined') {
+    try {
+      if (options?.onboarding) {
+        window.localStorage.setItem(
+          PENDING_OAUTH_ONBOARDING_KEY,
+          JSON.stringify(options.onboarding)
+        );
+      } else {
+        window.localStorage.removeItem(PENDING_OAUTH_ONBOARDING_KEY);
+      }
+    } catch {
+      // ignore storage restrictions
+    }
+  }
+
+  const redirectTo = typeof window !== 'undefined' ? window.location.origin : undefined;
+  const { error } = await supabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: {
+      redirectTo,
+      queryParams: {
+        access_type: 'offline',
+        prompt: 'select_account',
+      },
+    },
+  });
+
+  if (error) {
+    throw new Error(translateAuthError(error.message));
+  }
+}
+
+export async function applyPendingOAuthOnboarding(userId: string): Promise<void> {
+  if (typeof window === 'undefined') return;
+  let raw: string | null = null;
+  try {
+    raw = window.localStorage.getItem(PENDING_OAUTH_ONBOARDING_KEY);
+    if (raw) {
+      window.localStorage.removeItem(PENDING_OAUTH_ONBOARDING_KEY);
+    }
+  } catch {
+    return;
+  }
+  if (!raw) return;
+
+  let draft: OnboardingDraft | null = null;
+  try {
+    draft = JSON.parse(raw) as OnboardingDraft;
+  } catch {
+    return;
+  }
+  if (!draft || !draft.schoolType || !draft.gradeLevel) return;
+
+  const lessonsGoal = Math.max(1, Math.min(10, Math.round((draft.dailyMinutes || 15) / 7)));
+  const { primaryCourseId } = await fetchCurriculumCourses(
+    draft.schoolType,
+    draft.branch || 'ALL',
+    draft.gradeLevel
+  );
+
+  await supabase
+    .from('profiles')
+    .update({
+      school_type: draft.schoolType,
+      branch: draft.branch || 'ALL',
+      grade_level: draft.gradeLevel,
+      learning_goals: Array.isArray(draft.goals) ? draft.goals : ['exams'],
+      daily_minutes_goal: draft.dailyMinutes || 15,
+      daily_lessons_goal: lessonsGoal,
+      daily_reminder: Boolean(draft.dailyReminder),
+      active_course_id: primaryCourseId,
+      onboarding_completed: true,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', userId);
+
+  await supabase
+    .from('leaderboard_entries')
+    .update({
+      school_type: draft.schoolType,
+      grade_level: draft.gradeLevel,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('user_id', userId);
+}
+
 export async function signOutUser(): Promise<void> {
   await forceLocalSignOut();
 }
@@ -342,6 +433,25 @@ export async function loadUserWorkspace(userId: string): Promise<WorkspaceData> 
   }
 
   let profile = profileData as Profile;
+
+  // Sync Google OAuth avatar on first login when no custom avatar is set yet
+  const metaAvatar =
+    (typeof user.user_metadata?.avatar_url === 'string' && user.user_metadata.avatar_url) ||
+    (typeof user.user_metadata?.picture === 'string' && user.user_metadata.picture) ||
+    '';
+  if (!profile.avatar_url && /^https:\/\/.+/i.test(metaAvatar)) {
+    try {
+      const { data: avatarProf } = await supabase
+        .from('profiles')
+        .update({ avatar_url: metaAvatar, updated_at: new Date().toISOString() })
+        .eq('id', userId)
+        .select('*')
+        .maybeSingle();
+      if (avatarProf) profile = avatarProf as Profile;
+    } catch {
+      // non-fatal avatar sync
+    }
+  }
 
   // 1. Pull curriculum courses matching user's Schulform + Zweig + Klasse from Supabase
   const { matchedCourses, primaryCourseId } = await fetchCurriculumCourses(
@@ -389,6 +499,7 @@ export async function loadUserWorkspace(userId: string): Promise<WorkspaceData> 
     .update({
       display_name: profile.full_name.split(/\s+/)[0] || profile.full_name || 'Du',
       avatar_initials: profile.avatar_initials,
+      avatar_url: profile.avatar_url ?? null,
       school_type: profile.school_type || 'Gymnasium',
       grade_level: profile.grade_level || '10. Klasse',
       updated_at: new Date().toISOString(),
@@ -876,6 +987,9 @@ function translateAuthError(message: string): string {
   }
   if (lower.includes('rate limit') || lower.includes('too many requests')) {
     return 'Zu viele Versuche. Bitte warte kurz und versuche es erneut.';
+  }
+  if (lower.includes('provider is not enabled') || lower.includes('unsupported provider')) {
+    return 'Google-Anmeldung ist in Supabase noch nicht aktiviert.';
   }
   return message;
 }

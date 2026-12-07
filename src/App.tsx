@@ -16,6 +16,7 @@ import { VideoPlayerModal } from './components/VideoPlayerModal';
 import { WelcomeScreen } from './components/WelcomeScreen';
 import {
   AccountRevokedError,
+  applyPendingOAuthOnboarding,
   completeLessonInDb,
   fetchRealLeaderboard,
   fetchTutorialsAndProgress,
@@ -164,6 +165,11 @@ export function App() {
   const hydrateUser = useCallback(
     async (uid: string, targetView: AppView = 'home') => {
       try {
+        try {
+          await applyPendingOAuthOnboarding(uid);
+        } catch {
+          // non-fatal onboarding sync
+        }
         const data = await loadUserWorkspace(uid);
         const isAlreadyActiveSameUser = activeUserIdRef.current === uid;
         const currentView = viewRef.current;
@@ -187,6 +193,31 @@ export function App() {
 
   useEffect(() => {
     let mounted = true;
+
+    if (typeof window !== 'undefined') {
+      const searchParams = new URLSearchParams(window.location.search);
+      const hashStr = window.location.hash.startsWith('#')
+        ? window.location.hash.slice(1)
+        : window.location.hash;
+      const hashParams = new URLSearchParams(hashStr);
+      const oauthErr =
+        searchParams.get('error_description') ||
+        hashParams.get('error_description') ||
+        searchParams.get('error') ||
+        hashParams.get('error');
+      if (oauthErr) {
+        showToast(oauthErr);
+        try {
+          window.history.replaceState(
+            window.history.state,
+            document.title,
+            window.location.pathname
+          );
+        } catch {
+          // ignore history errors
+        }
+      }
+    }
 
     // Server-verified boot check (uses auth.getUser() + profiles check, never resurrects deleted users)
     verifyActiveSession()
