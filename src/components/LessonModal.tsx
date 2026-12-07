@@ -348,8 +348,8 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                     className="keep-dark-btn w-full rounded-xl bg-[#fafafa] hover:bg-[#e4e4e7] text-[#18181b] px-3 py-2 flex items-center justify-between gap-2.5 transition-all active:scale-[0.985] shadow-sm cursor-pointer"
                   >
                     <span className="flex items-center gap-2 min-w-0">
-                      <span className="w-6 h-6 rounded-lg bg-[#18181b]/10 flex items-center justify-center shrink-0">
-                        <PiMascot state="thinking" theme={theme === 'dark' ? 'light' : 'dark'} size={20} />
+                      <span className="w-6 h-6 rounded-lg bg-[#18181b] flex items-center justify-center shrink-0">
+                        <PiMascot state="thinking" theme="dark" color="#FFFFFF" size={18} />
                       </span>
                       <span className="text-[12px] font-semibold truncate">
                         {t.lesAskPiExplainCta}
