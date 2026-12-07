@@ -15,6 +15,47 @@ import type {
   UserTutorialProgress,
 } from '../types/database';
 
+export function computeStreakFromActivity(dailyActivity: DailyActivity[]): {
+  streakDays: number;
+  learnedToday: boolean;
+} {
+  const activeDates = new Set<string>();
+  for (const row of dailyActivity) {
+    if ((row.lessons_completed || 0) > 0 || (row.minutes_learned || 0) > 0) {
+      activeDates.add(row.activity_date);
+    }
+  }
+
+  const toLocalIso = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+      d.getDate()
+    ).padStart(2, '0')}`;
+
+  const today = new Date();
+  const todayIso = toLocalIso(today);
+  const yesterday = new Date(today);
+  yesterday.setDate(today.getDate() - 1);
+  const yesterdayIso = toLocalIso(yesterday);
+
+  const learnedToday = activeDates.has(todayIso);
+  let cursor: Date;
+  if (learnedToday) {
+    cursor = new Date(today);
+  } else if (activeDates.has(yesterdayIso)) {
+    cursor = new Date(yesterday);
+  } else {
+    return { streakDays: 0, learnedToday: false };
+  }
+
+  let streakDays = 0;
+  while (activeDates.has(toLocalIso(cursor))) {
+    streakDays += 1;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+
+  return { streakDays, learnedToday };
+}
+
 export class AccountRevokedError extends Error {
   constructor(message = 'Dein Konto existiert nicht mehr oder deine Sitzung wurde beendet.') {
     super(message);
@@ -509,8 +550,12 @@ export async function loadUserWorkspace(userId: string): Promise<WorkspaceData> 
   const courseIds = courses.map((c) => c.id);
 
   // Trigger idempotent Friday end-of-week Top-3 promotion rollover if a Friday just passed
+  // Best-effort server-side streak sync & Friday league rollover
   try {
-    await supabase.rpc('process_league_week_rollover');
+    await Promise.allSettled([
+      supabase.rpc('process_league_week_rollover'),
+      supabase.rpc('sync_user_streak'),
+    ]);
   } catch {
     // non-fatal if RPC is temporarily unreachable
   }
@@ -568,9 +613,13 @@ export async function loadUserWorkspace(userId: string): Promise<WorkspaceData> 
   const rollingWeekMinutes = dailyActivity
     .filter((a) => a.activity_date >= weekStartIso)
     .reduce((sum, a) => sum + (a.minutes_learned || 0), 0);
-  if (dailyActivity.length > 0) {
-    profile = { ...profile, total_minutes_week: rollingWeekMinutes };
-  }
+  const computedStreak = computeStreakFromActivity(dailyActivity);
+  profile = {
+    ...profile,
+    streak_days: computedStreak.streakDays,
+    best_streak_days: Math.max(profile.best_streak_days || 0, computedStreak.streakDays),
+    total_minutes_week: dailyActivity.length > 0 ? rollingWeekMinutes : profile.total_minutes_week,
+  };
 
   return {
     profile,

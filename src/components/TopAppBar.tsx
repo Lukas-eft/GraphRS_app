@@ -6,6 +6,7 @@ interface TopAppBarProps {
   courses: Course[];
   activeCourse: Course | null;
   streakDays: number;
+  streakActive?: boolean;
   onSelectCourse: (course: Course) => void;
   onOpenAddCourse: () => void;
   onStreakClick: () => void;
@@ -15,6 +16,7 @@ export const TopAppBar: React.FC<TopAppBarProps> = ({
   courses,
   activeCourse,
   streakDays,
+  streakActive = false,
   onSelectCourse,
   onOpenAddCourse,
   onStreakClick,
@@ -142,28 +144,69 @@ export const TopAppBar: React.FC<TopAppBarProps> = ({
         )}
       </div>
 
-      {/* Streak Only (always right-aligned, no gems) */}
+      {/* Streak Only (always right-aligned, glows red-orange when active today) */}
       <button
         type="button"
         onClick={onStreakClick}
-        className="ml-auto flex items-center gap-1.5 rounded-full px-2.5 py-1 hover:bg-[#18181b] transition-colors cursor-pointer"
+        className={`ml-auto flex items-center gap-1.5 rounded-full border px-2.5 py-1 transition-all cursor-pointer ${
+          streakActive
+            ? 'streak-pill-active'
+            : 'border-transparent hover:bg-[#18181b]'
+        }`}
         title={`${streakDays} ${streakDays === 1 ? t.ligaDay : t.ligaDays} ${t.topStreakSuffix}`}
       >
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          width="19"
-          height="19"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.9"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className="text-[#fafafa]"
+        {streakActive ? (
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="19"
+            height="19"
+            viewBox="0 0 24 24"
+            className="streak-flame-active shrink-0"
+          >
+            <defs>
+              <linearGradient id="topStreakFlameGrad" x1="12" y1="22" x2="12" y2="2" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stopColor="#dc2626" />
+                <stop offset="52%" stopColor="#f97316" />
+                <stop offset="100%" stopColor="#fbbf24" />
+              </linearGradient>
+            </defs>
+            <path
+              d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"
+              fill="url(#topStreakFlameGrad)"
+              stroke="#fb923c"
+              strokeWidth="0.9"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M12 20a3 3 0 0 0 3-3c0-1.4-.9-2.4-2-3.5-.3 1.1-.8 1.9-1.8 2.2A2 2 0 0 0 9 17a3 3 0 0 0 3 3z"
+              fill="#fef08a"
+              opacity="0.88"
+            />
+          </svg>
+        ) : (
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="19"
+            height="19"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.9"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="text-[#71717a] shrink-0"
+          >
+            <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
+          </svg>
+        )}
+        <span
+          className={`text-[15px] font-bold ${
+            streakActive ? 'streak-count-active' : 'text-[#a1a1aa]'
+          }`}
         >
-          <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
-        </svg>
-        <span className="text-[15px] font-semibold text-[#fafafa]">{streakDays}</span>
+          {streakDays}
+        </span>
       </button>
     </div>
   );

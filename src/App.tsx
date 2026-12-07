@@ -18,6 +18,7 @@ import {
   AccountRevokedError,
   applyPendingOAuthOnboarding,
   completeLessonInDb,
+  computeStreakFromActivity,
   fetchRealLeaderboard,
   fetchTutorialsAndProgress,
   joinCourseByCode,
@@ -1072,22 +1073,34 @@ export function App() {
         ) : (
           <>
             {/* Top App Bar: ONLY visible on Lernen (Home) tab */}
-            {view === 'home' && workspace && (
-              <TopAppBar
-                courses={workspace.courses}
-                activeCourse={activeCourse}
-                streakDays={workspace.profile.streak_days}
-                onSelectCourse={handleSelectCourse}
-                onOpenAddCourse={() => setAddCourseOpen(true)}
-                onStreakClick={() =>
-                  showToast(
-                    `${workspace.profile.streak_days} ${
-                      workspace.profile.streak_days === 1 ? 'Tag' : 'Tage'
-                    } Lernserie aktiv!`
-                  )
-                }
-              />
-            )}
+            {view === 'home' && workspace && (() => {
+              const streakStatus = computeStreakFromActivity(workspace.dailyActivity);
+              const liveStreakDays = streakStatus.streakDays;
+              const isStreakActiveToday = streakStatus.learnedToday && liveStreakDays > 0;
+              return (
+                <TopAppBar
+                  courses={workspace.courses}
+                  activeCourse={activeCourse}
+                  streakDays={liveStreakDays}
+                  streakActive={isStreakActiveToday}
+                  onSelectCourse={handleSelectCourse}
+                  onOpenAddCourse={() => setAddCourseOpen(true)}
+                  onStreakClick={() => {
+                    if (isStreakActiveToday) {
+                      showToast(
+                        `${liveStreakDays} ${liveStreakDays === 1 ? t.ligaDay : t.ligaDays} ${t.topStreakSuffix} aktiv!`
+                      );
+                    } else if (liveStreakDays > 0) {
+                      showToast(
+                        `${liveStreakDays} ${liveStreakDays === 1 ? t.ligaDay : t.ligaDays} — schließe heute eine Lektion ab, um deine Flamme zu entzünden!`
+                      );
+                    } else {
+                      showToast('Starte heute deine Lernserie mit deiner ersten Lektion!');
+                    }
+                  }}
+                />
+              );
+            })()}
 
             {/* Views (with live 60fps finger-tracking swipe container) */}
             <div
