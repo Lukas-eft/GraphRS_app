@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AddCourseModal } from './components/AddCourseModal';
 import { AdminPanelView } from './components/admin/AdminPanelView';
 import { AuthModal, type AuthModalMode } from './components/AuthModal';
+import { DisclaimerModal } from './components/DisclaimerModal';
 import { BottomNav, type MainNavTab } from './components/BottomNav';
 import { HomeView } from './components/HomeView';
 import { LessonModal, type LessonMistakePayload } from './components/LessonModal';
@@ -62,6 +63,22 @@ export function App() {
   const [view, setView] = useState<AppView>('welcome');
 
   const [onboardingDraft, setOnboardingDraft] = useState<OnboardingDraft>(DEFAULT_ONBOARDING);
+  const [disclaimerAccepted, setDisclaimerAccepted] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('graphrs_disclaimer_accepted_v1') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const handleAcceptDisclaimer = () => {
+    setDisclaimerAccepted(true);
+    try {
+      localStorage.setItem('graphrs_disclaimer_accepted_v1', '1');
+    } catch {
+      // ignore storage restrictions
+    }
+  };
+
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authMode, setAuthMode] = useState<AuthModalMode>('login');
   const isPasswordRecoveryRef = useRef(false);
@@ -1416,6 +1433,9 @@ export function App() {
             />
           </>
         )}
+
+        {/* Mandatory First-Visit School Project Disclaimer */}
+        <DisclaimerModal open={!disclaimerAccepted} onAccept={handleAcceptDisclaimer} />
 
         {/* Toast Notification */}
         <div
