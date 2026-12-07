@@ -36,13 +36,27 @@ interface PiChatViewProps {
   onSessionRevoked: (msg?: string) => void;
 }
 
-function renderInlineMarkdownAndMath(text: string): React.ReactNode[] {
+function renderInlineMarkdownAndMath(text: string, keyPrefix = 'in'): React.ReactNode[] {
   const normalized = text.replace(/\\\((.+?)\\\)/g, '$$$1$$');
-  const tokenRegex = /(\$[^$\n]+\$|\*\*[^*\n]+\*\*|`[^`\n]+`)/g;
+  const tokenRegex =
+    /(`[^`\n]+`|\$(?!\s)[^$\n]+?(?<!\s)\$|\*\*\*[^*\n]+?\*\*\*|\*\*[^*\n]+?\*\*|(?<!\*)\*(?!\s)[^*\n]+?(?<!\s)\*(?!\*)|~~[^~\n]+?~~)/g;
   const parts = normalized.split(tokenRegex);
 
   return parts.map((part, idx) => {
     if (!part) return null;
+    const key = `${keyPrefix}-${idx}`;
+
+    if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
+      return (
+        <code
+          key={key}
+          className="font-mono text-[12px] rounded-md border border-[#27272a] bg-[#1e1e22] px-1.5 py-0.5 text-[#fafafa]"
+        >
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+
     if (part.startsWith('$') && part.endsWith('$') && part.length > 2) {
       const expr = part.slice(1, -1).trim();
       try {
@@ -53,127 +67,460 @@ function renderInlineMarkdownAndMath(text: string): React.ReactNode[] {
         });
         return (
           <span
-            key={idx}
+            key={key}
             className="inline-block align-baseline mx-0.5 text-[#fafafa]"
             dangerouslySetInnerHTML={{ __html: html }}
           />
         );
       } catch {
-        return <span key={idx}>{part}</span>;
+        return <span key={key}>{part}</span>;
       }
     }
-    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+
+    if (part.startsWith('***') && part.endsWith('***') && part.length > 6) {
       return (
-        <strong key={idx} className="font-semibold text-[#fafafa]">
-          {part.slice(2, -2)}
+        <strong key={key} className="font-semibold italic text-[#fafafa]">
+          {renderInlineMarkdownAndMath(part.slice(3, -3), `${key}-bi`)}
         </strong>
       );
     }
-    if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
+
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
       return (
-        <code
-          key={idx}
-          className="font-mono text-[12px] rounded-md border border-[#27272a] bg-[#1e1e22] px-1.5 py-0.5 text-[#fafafa]"
-        >
-          {part.slice(1, -1)}
-        </code>
+        <strong key={key} className="font-semibold text-[#fafafa]">
+          {renderInlineMarkdownAndMath(part.slice(2, -2), `${key}-b`)}
+        </strong>
       );
     }
-    return <React.Fragment key={idx}>{part}</React.Fragment>;
+
+    if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
+      return (
+        <em key={key} className="italic text-[#e4e4e7]">
+          {renderInlineMarkdownAndMath(part.slice(1, -1), `${key}-i`)}
+        </em>
+      );
+    }
+
+    if (part.startsWith('~~') && part.endsWith('~~') && part.length > 4) {
+      return (
+        <del key={key} className="line-through text-[#71717a]">
+          {renderInlineMarkdownAndMath(part.slice(2, -2), `${key}-s`)}
+        </del>
+      );
+    }
+
+    return <React.Fragment key={key}>{part}</React.Fragment>;
   });
 }
 
-const ChatMarkdownMath: React.FC<{ content: string }> = React.memo(({ content }) => {
-  const normalized = useMemo(
-    () => content.replace(/\\\[([\s\S]+?)\\\]/g, (_, inner) => `$$${inner}$$`),
-    [content]
-  );
+/** Splits a Markdown table row on `|` while ignoring pipes inside `$...$`, `` `...` ``, or `\|`. */
+function splitTableRow(rawLine: string): string[] {
+  let line = rawLine.trim();
+  if (line.startsWith('|')) line = line.slice(1);
+  if (line.endsWith('|') && !line.endsWith('\\|')) line = line.slice(0, -1);
 
-  const blocks = useMemo(() => normalized.split(/(\$\$[\s\S]+?\$\$)/g), [normalized]);
+  const cells: string[] = [];
+  let current = '';
+  let inMath = false;
+  let inCode = false;
+
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '\\' && i + 1 < line.length) {
+      if (line[i + 1] === '|') {
+        current += '|';
+        i++;
+        continue;
+      }
+      current += ch + line[i + 1];
+      i++;
+      continue;
+    }
+    if (ch === '`' && !inMath) {
+      inCode = !inCode;
+      current += ch;
+      continue;
+    }
+    if (ch === '$' && !inCode) {
+      inMath = !inMath;
+      current += ch;
+      continue;
+    }
+    if (ch === '|' && !inMath && !inCode) {
+      cells.push(current.trim());
+      current = '';
+      continue;
+    }
+    current += ch;
+  }
+  cells.push(current.trim());
+  return cells;
+}
+
+function isTableSeparatorLine(line: string): boolean {
+  const trimmed = line.trim();
+  if (!trimmed.includes('-')) return false;
+  const cells = splitTableRow(trimmed);
+  if (cells.length === 0) return false;
+  return cells.every((c) => /^:?-{2,}:?$/.test(c));
+}
+
+function parseTableAlignments(line: string): Array<'left' | 'center' | 'right'> {
+  return splitTableRow(line).map((cell) => {
+    const left = cell.startsWith(':');
+    const right = cell.endsWith(':');
+    if (left && right) return 'center';
+    if (right) return 'right';
+    return 'left';
+  });
+}
+
+type MarkdownBlock =
+  | { type: 'math'; expr: string }
+  | { type: 'code'; lang: string; code: string }
+  | { type: 'hr' }
+  | { type: 'heading'; level: number; text: string }
+  | { type: 'table'; headers: string[]; alignments: Array<'left' | 'center' | 'right'>; rows: string[][] }
+  | { type: 'blockquote'; lines: string[] }
+  | { type: 'list'; items: Array<{ ordered: boolean; marker: string; indent: number; text: string }> }
+  | { type: 'paragraph'; lines: string[] };
+
+function parseMarkdownBlocks(content: string): MarkdownBlock[] {
+  const normalized = content
+    .replace(/\r\n/g, '\n')
+    .replace(/\\\[([\s\S]+?)\\\]/g, (_, inner) => `\n$$\n${inner.trim()}\n$$\n`);
+
+  const lines = normalized.split('\n');
+  const blocks: MarkdownBlock[] = [];
+  let i = 0;
+
+  while (i < lines.length) {
+    const raw = lines[i];
+    const trimmed = raw.trim();
+
+    if (!trimmed) {
+      i++;
+      continue;
+    }
+
+    // Fenced code block ```
+    const fenceMatch = trimmed.match(/^```([\w-]*)\s*$/);
+    if (fenceMatch) {
+      const lang = fenceMatch[1] || '';
+      const codeLines: string[] = [];
+      i++;
+      while (i < lines.length && !lines[i].trim().startsWith('```')) {
+        codeLines.push(lines[i]);
+        i++;
+      }
+      if (i < lines.length) i++; // consume closing ```
+      blocks.push({ type: 'code', lang, code: codeLines.join('\n') });
+      continue;
+    }
+
+    // Display math block $$...$$ (single-line or multi-line)
+    if (trimmed.startsWith('$$')) {
+      if (trimmed.endsWith('$$') && trimmed.length > 4) {
+        blocks.push({ type: 'math', expr: trimmed.slice(2, -2).trim() });
+        i++;
+        continue;
+      }
+      const mathLines: string[] = [];
+      const afterOpen = trimmed.slice(2).trim();
+      if (afterOpen) mathLines.push(afterOpen);
+      i++;
+      while (i < lines.length) {
+        const cur = lines[i].trim();
+        if (cur.endsWith('$$')) {
+          const beforeClose = cur.slice(0, -2).trim();
+          if (beforeClose) mathLines.push(beforeClose);
+          i++;
+          break;
+        }
+        mathLines.push(lines[i]);
+        i++;
+      }
+      blocks.push({ type: 'math', expr: mathLines.join('\n').trim() });
+      continue;
+    }
+
+    // Horizontal rule --- / *** / ___
+    if (/^(?:[-*_]\s*){3,}$/.test(trimmed)) {
+      blocks.push({ type: 'hr' });
+      i++;
+      continue;
+    }
+
+    // Headings # .. ####
+    const headingMatch = trimmed.match(/^(#{1,4})\s+(.+)$/);
+    if (headingMatch) {
+      blocks.push({ type: 'heading', level: headingMatch[1].length, text: headingMatch[2].trim() });
+      i++;
+      continue;
+    }
+
+    // Markdown table: header row + separator row
+    if (
+      trimmed.includes('|') &&
+      i + 1 < lines.length &&
+      isTableSeparatorLine(lines[i + 1])
+    ) {
+      const headers = splitTableRow(trimmed);
+      const alignments = parseTableAlignments(lines[i + 1]);
+      const rows: string[][] = [];
+      i += 2;
+      while (i < lines.length) {
+        const rowTrimmed = lines[i].trim();
+        if (!rowTrimmed || !rowTrimmed.includes('|')) break;
+        if (isTableSeparatorLine(rowTrimmed)) {
+          i++;
+          continue;
+        }
+        rows.push(splitTableRow(rowTrimmed));
+        i++;
+      }
+      blocks.push({ type: 'table', headers, alignments, rows });
+      continue;
+    }
+
+    // Blockquote > ...
+    if (trimmed.startsWith('>')) {
+      const quoteLines: string[] = [];
+      while (i < lines.length && lines[i].trim().startsWith('>')) {
+        quoteLines.push(lines[i].trim().replace(/^>\s?/, ''));
+        i++;
+      }
+      blocks.push({ type: 'blockquote', lines: quoteLines });
+      continue;
+    }
+
+    // Lists (unordered & ordered)
+    const isListLine = (ln: string) => /^\s*(?:[-*•]|\d+[.)])\s+/.test(ln);
+    if (isListLine(raw)) {
+      const items: Array<{ ordered: boolean; marker: string; indent: number; text: string }> = [];
+      while (i < lines.length && isListLine(lines[i])) {
+        const curRaw = lines[i];
+        const leadingSpaces = curRaw.match(/^(\s*)/)?.[1].length ?? 0;
+        const indent = Math.min(2, Math.floor(leadingSpaces / 2));
+        const curTrim = curRaw.trim();
+        const ord = curTrim.match(/^(\d+)[.)]\s+(.+)$/);
+        if (ord) {
+          items.push({ ordered: true, marker: `${ord[1]}.`, indent, text: ord[2] });
+        } else {
+          const bul = curTrim.match(/^[-*•]\s+(.+)$/);
+          items.push({ ordered: false, marker: '•', indent, text: bul ? bul[1] : curTrim });
+        }
+        i++;
+      }
+      blocks.push({ type: 'list', items });
+      continue;
+    }
+
+    // Paragraph (collect consecutive plain lines until another block starts)
+    const paraLines: string[] = [];
+    while (i < lines.length) {
+      const curRaw = lines[i];
+      const curTrim = curRaw.trim();
+      if (!curTrim) break;
+      if (
+        curTrim.startsWith('```') ||
+        curTrim.startsWith('$$') ||
+        /^(?:[-*_]\s*){3,}$/.test(curTrim) ||
+        /^#{1,4}\s+/.test(curTrim) ||
+        curTrim.startsWith('>') ||
+        isListLine(curRaw) ||
+        (curTrim.includes('|') && i + 1 < lines.length && isTableSeparatorLine(lines[i + 1]))
+      ) {
+        break;
+      }
+      paraLines.push(curTrim);
+      i++;
+    }
+    if (paraLines.length > 0) {
+      blocks.push({ type: 'paragraph', lines: paraLines });
+    } else {
+      i++;
+    }
+  }
+
+  return blocks;
+}
+
+const ChatMarkdownMath: React.FC<{ content: string }> = React.memo(({ content }) => {
+  const blocks = useMemo(() => parseMarkdownBlocks(content), [content]);
 
   return (
-    <div className="space-y-2.5 break-words">
+    <div className="space-y-3 break-words text-[13.5px] leading-[1.65]">
       {blocks.map((block, bIdx) => {
-        const trimmed = block.trim();
-        if (!trimmed) return null;
+        switch (block.type) {
+          case 'math': {
+            try {
+              const html = katex.renderToString(block.expr, {
+                displayMode: true,
+                throwOnError: false,
+                strict: false,
+              });
+              return (
+                <div
+                  key={bIdx}
+                  className="rounded-2xl border border-[#27272a] bg-[#141416] px-4 py-3 text-center text-[#fafafa] overflow-x-auto no-scrollbar"
+                  dangerouslySetInnerHTML={{ __html: html }}
+                />
+              );
+            } catch {
+              return (
+                <div
+                  key={bIdx}
+                  className="rounded-2xl border border-[#27272a] bg-[#141416] px-4 py-3 font-mono text-xs text-[#fafafa] overflow-x-auto"
+                >
+                  {block.expr}
+                </div>
+              );
+            }
+          }
 
-        if (trimmed.startsWith('$$') && trimmed.endsWith('$$') && trimmed.length > 4) {
-          const expr = trimmed.slice(2, -2).trim();
-          try {
-            const html = katex.renderToString(expr, {
-              displayMode: true,
-              throwOnError: false,
-              strict: false,
-            });
+          case 'code':
             return (
               <div
                 key={bIdx}
-                className="rounded-2xl border border-[#27272a] bg-[#141416] px-3.5 py-2.5 text-center text-[#fafafa] overflow-x-auto no-scrollbar"
-                dangerouslySetInnerHTML={{ __html: html }}
-              />
-            );
-          } catch {
-            return (
-              <div
-                key={bIdx}
-                className="rounded-2xl border border-[#27272a] bg-[#141416] px-3.5 py-2.5 font-mono text-xs text-[#fafafa] overflow-x-auto"
+                className="rounded-2xl border border-[#27272a] bg-[#141416] overflow-hidden"
               >
-                {expr}
+                {block.lang && (
+                  <div className="px-3.5 py-1.5 border-b border-[#27272a] bg-[#18181b] text-[10.5px] font-mono uppercase tracking-wider text-[#a1a1aa]">
+                    {block.lang}
+                  </div>
+                )}
+                <pre className="p-3.5 overflow-x-auto admin-scroll font-mono text-[12px] leading-relaxed text-[#fafafa] m-0">
+                  <code>{block.code}</code>
+                </pre>
+              </div>
+            );
+
+          case 'hr':
+            return <hr key={bIdx} className="my-2 border-0 border-t border-[#27272a]" />;
+
+          case 'heading': {
+            const headingClasses =
+              block.level === 1
+                ? 'text-[16.5px] font-bold tracking-tight text-[#fafafa] pt-1.5'
+                : block.level === 2
+                ? 'text-[15px] font-bold tracking-tight text-[#fafafa] pt-2 pb-1 border-b border-[#27272a]'
+                : block.level === 3
+                ? 'text-[14px] font-semibold text-[#fafafa] pt-1.5'
+                : 'text-[13.5px] font-semibold text-[#e4e4e7] pt-1';
+            return (
+              <p key={bIdx} className={headingClasses}>
+                {renderInlineMarkdownAndMath(block.text, `h-${bIdx}`)}
+              </p>
+            );
+          }
+
+          case 'table': {
+            const colCount = Math.max(
+              block.headers.length,
+              ...block.rows.map((r) => r.length)
+            );
+            const alignClass = (idx: number) =>
+              block.alignments[idx] === 'center'
+                ? 'text-center'
+                : block.alignments[idx] === 'right'
+                ? 'text-right'
+                : 'text-left';
+
+            return (
+              <div
+                key={bIdx}
+                className="rounded-2xl border border-[#27272a] bg-[#141416] overflow-hidden"
+              >
+                <div className="overflow-x-auto admin-scroll">
+                  <table className="w-full border-collapse text-[12.5px]">
+                    <thead>
+                      <tr className="bg-[#18181b] border-b border-[#27272a]">
+                        {Array.from({ length: colCount }).map((_, cIdx) => (
+                          <th
+                            key={cIdx}
+                            className={`px-3.5 py-2.5 font-semibold text-[#fafafa] whitespace-nowrap ${alignClass(cIdx)}`}
+                          >
+                            {renderInlineMarkdownAndMath(block.headers[cIdx] ?? '', `th-${bIdx}-${cIdx}`)}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#27272a]">
+                      {block.rows.map((row, rIdx) => (
+                        <tr key={rIdx} className="hover:bg-[#18181b]/50 transition-colors">
+                          {Array.from({ length: colCount }).map((_, cIdx) => (
+                            <td
+                              key={cIdx}
+                              className={`px-3.5 py-2.5 text-[#e4e4e7] align-top leading-relaxed ${alignClass(cIdx)}`}
+                            >
+                              {renderInlineMarkdownAndMath(row[cIdx] ?? '', `td-${bIdx}-${rIdx}-${cIdx}`)}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             );
           }
-        }
 
-        const lines = block.split('\n');
-        return (
-          <div key={bIdx} className="space-y-1.5">
-            {lines.map((rawLine, lIdx) => {
-              const line = rawLine.trim();
-              if (!line) return null;
+          case 'blockquote':
+            return (
+              <blockquote
+                key={bIdx}
+                className="rounded-r-xl border-l-2 border-[#fafafa] bg-[#141416] px-3.5 py-2.5 text-[13px] text-[#e4e4e7] space-y-1 m-0"
+              >
+                {block.lines.map((ln, lIdx) =>
+                  ln ? (
+                    <p key={lIdx} className="leading-relaxed">
+                      {renderInlineMarkdownAndMath(ln, `bq-${bIdx}-${lIdx}`)}
+                    </p>
+                  ) : null
+                )}
+              </blockquote>
+            );
 
-              const headingMatch = line.match(/^#{1,3}\s+(.+)$/);
-              if (headingMatch) {
-                return (
-                  <p key={lIdx} className="text-[14px] font-bold text-[#fafafa] pt-1">
-                    {renderInlineMarkdownAndMath(headingMatch[1])}
+          case 'list':
+            return (
+              <div key={bIdx} className="space-y-1.5">
+                {block.items.map((item, lIdx) => (
+                  <div
+                    key={lIdx}
+                    className="flex items-start gap-2.5"
+                    style={{ paddingLeft: `${item.indent * 16 + 2}px` }}
+                  >
+                    {item.ordered ? (
+                      <span className="font-mono text-[11.5px] font-semibold text-[#a1a1aa] mt-[2px] min-w-[1.15rem] shrink-0">
+                        {item.marker}
+                      </span>
+                    ) : (
+                      <span
+                        className={`mt-[9px] w-1.5 h-1.5 rounded-full shrink-0 ${
+                          item.indent > 0 ? 'border border-[#71717a] bg-transparent' : 'bg-[#71717a]'
+                        }`}
+                      />
+                    )}
+                    <p className="flex-1 leading-[1.6]">
+                      {renderInlineMarkdownAndMath(item.text, `li-${bIdx}-${lIdx}`)}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            );
+
+          case 'paragraph':
+            return (
+              <div key={bIdx} className="space-y-1.5">
+                {block.lines.map((ln, lIdx) => (
+                  <p key={lIdx} className="leading-[1.65]">
+                    {renderInlineMarkdownAndMath(ln, `p-${bIdx}-${lIdx}`)}
                   </p>
-                );
-              }
-
-              const bulletMatch = line.match(/^[-*•]\s+(.+)$/);
-              if (bulletMatch) {
-                return (
-                  <div key={lIdx} className="flex items-start gap-2 pl-0.5">
-                    <span className="mt-2 w-1.5 h-1.5 rounded-full bg-[#71717a] shrink-0" />
-                    <p className="flex-1 leading-relaxed">
-                      {renderInlineMarkdownAndMath(bulletMatch[1])}
-                    </p>
-                  </div>
-                );
-              }
-
-              const orderedMatch = line.match(/^(\d+)[.)]\s+(.+)$/);
-              if (orderedMatch) {
-                return (
-                  <div key={lIdx} className="flex items-start gap-2 pl-0.5">
-                    <span className="font-mono text-[11.5px] font-semibold text-[#a1a1aa] mt-0.5 shrink-0">
-                      {orderedMatch[1]}.
-                    </span>
-                    <p className="flex-1 leading-relaxed">
-                      {renderInlineMarkdownAndMath(orderedMatch[2])}
-                    </p>
-                  </div>
-                );
-              }
-
-              return (
-                <p key={lIdx} className="leading-relaxed">
-                  {renderInlineMarkdownAndMath(line)}
-                </p>
-              );
-            })}
-          </div>
-        );
+                ))}
+              </div>
+            );
+        }
       })}
     </div>
   );
@@ -208,6 +555,9 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
   });
 
   const scrollRef = useRef<HTMLDivElement>(null);
+  const lastUserMsgRef = useRef<HTMLDivElement>(null);
+  const initialScrolledRef = useRef(false);
+  const pendingScrollToQuestionRef = useRef(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const moodTimerRef = useRef<number | null>(null);
   const copyTimerRef = useRef<number | null>(null);
@@ -231,6 +581,7 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
 
   useEffect(() => {
     let cancelled = false;
+    initialScrolledRef.current = false;
     setLoadingHistory(true);
     Promise.all([fetchPiChatHistory(userId), fetchPiRateLimitStatus()])
       .then(([hist, rl]) => {
@@ -250,11 +601,34 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
     };
   }, [userId]);
 
+  // Scroll to bottom once after initial history load
   useEffect(() => {
+    if (loadingHistory || initialScrolledRef.current) return;
+    initialScrolledRef.current = true;
     const el = scrollRef.current;
-    if (!el) return;
-    el.scrollTo({ top: el.scrollHeight, behavior: streamingContent ? 'auto' : 'smooth' });
-  }, [messages.length, sending, streamingContent]);
+    if (!el || messages.length === 0) return;
+    requestAnimationFrame(() => {
+      el.scrollTop = el.scrollHeight;
+    });
+  }, [loadingHistory, messages.length]);
+
+  // When the user sends a new question, align their question near the top so the
+  // answer grows downward without ever auto-scrolling to the bottom during streaming.
+  useEffect(() => {
+    if (!pendingScrollToQuestionRef.current) return;
+    pendingScrollToQuestionRef.current = false;
+    const container = scrollRef.current;
+    if (!container) return;
+    requestAnimationFrame(() => {
+      const targetEl = lastUserMsgRef.current;
+      if (targetEl) {
+        const containerRect = container.getBoundingClientRect();
+        const targetRect = targetEl.getBoundingClientRect();
+        const nextTop = container.scrollTop + (targetRect.top - containerRect.top) - 16;
+        container.scrollTo({ top: Math.max(0, nextTop), behavior: 'smooth' });
+      }
+    });
+  }, [messages]);
 
   const activeLesson = useMemo(
     () => lessons.find((l) => lessonProgress[l.id]?.status !== 'completed') || lessons[0] || null,
@@ -351,6 +725,7 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
       created_at: new Date().toISOString(),
     };
 
+    pendingScrollToQuestionRef.current = true;
     setMessages((prev) => [...prev, optimisticMsg]);
     if (!customText) {
       setInput('');
@@ -510,8 +885,15 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
               const isCopied = copiedId === msg.id;
 
               if (isUser) {
+                const isLastUserMsg =
+                  idx === messages.length - 1 ||
+                  (idx === messages.length - 2 && messages[messages.length - 1]?.role === 'assistant');
                 return (
-                  <div key={msg.id} className="flex flex-col items-end">
+                  <div
+                    key={msg.id}
+                    ref={isLastUserMsg ? lastUserMsgRef : undefined}
+                    className="flex flex-col items-end"
+                  >
                     <div className="max-w-[85%] rounded-[20px] border border-[#27272a] bg-[#1e1e22] text-[#fafafa] px-4 py-2.5 text-[13.5px] leading-relaxed select-text whitespace-pre-wrap break-words">
                       {msg.content}
                     </div>
@@ -636,7 +1018,7 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
             })}
 
             {sending && (
-              <div className="flex flex-col items-start animate-accordion-open">
+              <div className="flex flex-col items-start min-h-[55%] animate-accordion-open">
                 {streamingContent ? (
                   <div className="w-full text-[13.5px] text-[#e4e4e7] select-text">
                     <ChatMarkdownMath content={streamingContent} />
