@@ -73,7 +73,7 @@ function renderInlineMarkdownAndMath(text: string): React.ReactNode[] {
       return (
         <code
           key={idx}
-          className="font-mono text-[12px] rounded-md bg-[#27272a] px-1.5 py-0.5 text-[#fafafa]"
+          className="font-mono text-[12px] rounded-md border border-[#27272a] bg-[#1e1e22] px-1.5 py-0.5 text-[#fafafa]"
         >
           {part.slice(1, -1)}
         </code>
@@ -92,7 +92,7 @@ const ChatMarkdownMath: React.FC<{ content: string }> = React.memo(({ content })
   const blocks = useMemo(() => normalized.split(/(\$\$[\s\S]+?\$\$)/g), [normalized]);
 
   return (
-    <div className="space-y-2 break-words">
+    <div className="space-y-2.5 break-words">
       {blocks.map((block, bIdx) => {
         const trimmed = block.trim();
         if (!trimmed) return null;
@@ -108,7 +108,7 @@ const ChatMarkdownMath: React.FC<{ content: string }> = React.memo(({ content })
             return (
               <div
                 key={bIdx}
-                className="rounded-xl border border-[#27272a] bg-[#18181b] px-3 py-2 text-center text-[#fafafa] overflow-x-auto no-scrollbar"
+                className="rounded-2xl border border-[#27272a] bg-[#141416] px-3.5 py-2.5 text-center text-[#fafafa] overflow-x-auto no-scrollbar"
                 dangerouslySetInnerHTML={{ __html: html }}
               />
             );
@@ -116,7 +116,7 @@ const ChatMarkdownMath: React.FC<{ content: string }> = React.memo(({ content })
             return (
               <div
                 key={bIdx}
-                className="rounded-xl border border-[#27272a] bg-[#18181b] px-3 py-2 font-mono text-xs text-[#fafafa] overflow-x-auto"
+                className="rounded-2xl border border-[#27272a] bg-[#141416] px-3.5 py-2.5 font-mono text-xs text-[#fafafa] overflow-x-auto"
               >
                 {expr}
               </div>
@@ -134,7 +134,7 @@ const ChatMarkdownMath: React.FC<{ content: string }> = React.memo(({ content })
               const headingMatch = line.match(/^#{1,3}\s+(.+)$/);
               if (headingMatch) {
                 return (
-                  <p key={lIdx} className="text-[13.5px] font-bold text-[#fafafa] pt-1">
+                  <p key={lIdx} className="text-[14px] font-bold text-[#fafafa] pt-1">
                     {renderInlineMarkdownAndMath(headingMatch[1])}
                   </p>
                 );
@@ -196,8 +196,8 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [streamingContent, setStreamingContent] = useState('');
-  const [streamingOffTopic, setStreamingOffTopic] = useState(false);
   const [clearing, setClearing] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [piMood, setPiMood] = useState<PiState>('default');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [rateLimit, setRateLimit] = useState<PiRateLimitStatus>({
@@ -210,6 +210,7 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
   const scrollRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const moodTimerRef = useRef<number | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
 
   const loaderColor = theme === 'light' ? '#18181b' : '#fafafa';
 
@@ -224,6 +225,7 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
   useEffect(() => {
     return () => {
       if (moodTimerRef.current) window.clearTimeout(moodTimerRef.current);
+      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
     };
   }, []);
 
@@ -310,7 +312,19 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
   const resizeTextarea = (el: HTMLTextAreaElement | null) => {
     if (!el) return;
     el.style.height = 'auto';
-    el.style.height = `${Math.min(108, Math.max(38, el.scrollHeight))}px`;
+    el.style.height = `${Math.min(110, Math.max(24, el.scrollHeight))}px`;
+  };
+
+  const handleCopyText = async (id: string, content: string) => {
+    playTapSound();
+    try {
+      await navigator.clipboard.writeText(content);
+      setCopiedId(id);
+      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(() => setCopiedId(null), 1500);
+    } catch {
+      // ignore clipboard restrictions
+    }
   };
 
   const handleSend = async (customText?: string) => {
@@ -327,7 +341,6 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
     setErrorMsg(null);
     setSending(true);
     setStreamingContent('');
-    setStreamingOffTopic(false);
     setPiMood('thinking');
 
     const optimisticId = `temp-user-${Date.now()}`;
@@ -342,7 +355,7 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
     if (!customText) {
       setInput('');
       if (textareaRef.current) {
-        textareaRef.current.style.height = '38px';
+        textareaRef.current.style.height = '24px';
       }
     }
 
@@ -351,7 +364,6 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
         message: text,
         language: lang,
         onMeta: (meta) => {
-          setStreamingOffTopic(meta.offTopic);
           if (meta.offTopic) setPiMood('mad');
         },
         onDelta: (chunk) => {
@@ -386,13 +398,16 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
     } finally {
       setSending(false);
       setStreamingContent('');
-      setStreamingOffTopic(false);
     }
   };
 
-  const handleClearChat = async () => {
-    if (clearing || sending || messages.length === 0) return;
+  const handleClearOrFocus = async () => {
     playTapSound();
+    if (messages.length === 0) {
+      textareaRef.current?.focus();
+      return;
+    }
+    if (clearing || sending) return;
     setClearing(true);
     setErrorMsg(null);
     try {
@@ -407,6 +422,16 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
     }
   };
 
+  const handleRegenerateLast = () => {
+    if (sending) return;
+    for (let i = messages.length - 1; i >= 0; i--) {
+      if (messages[i].role === 'user') {
+        void handleSend(messages[i].content);
+        break;
+      }
+    }
+  };
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
@@ -418,40 +443,10 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
 
   return (
     <div className="animate-view-enter relative flex-1 flex flex-col min-h-0 overflow-hidden max-w-[680px] mx-auto w-full">
-      {/* Minimal reset pill when chat has messages */}
-      {messages.length > 0 && (
-        <div className="shrink-0 px-5 pt-3 pb-1 flex items-center justify-end bg-[#09090b]">
-          <button
-            type="button"
-            disabled={clearing || sending}
-            onClick={() => void handleClearChat()}
-            title={t.piNewChat}
-            aria-label={t.piNewChat}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#27272a] bg-[#141416] hover:bg-[#18181b] px-3 py-1.5 text-[11px] font-medium text-[#a1a1aa] hover:text-[#fafafa] disabled:opacity-40 transition-colors cursor-pointer"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="13"
-              height="13"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-              <path d="M3 3v5h5" />
-            </svg>
-            <span>{t.piNewChat}</span>
-          </button>
-        </div>
-      )}
-
-      {/* Scrollable Chat Transcript */}
+      {/* Scrollable Editorial Chat Transcript */}
       <div
         ref={scrollRef}
-        className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-5 pt-4 pb-4 space-y-3.5"
+        className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-5 pt-5 pb-4 space-y-5"
       >
         {loadingHistory ? (
           <div className="h-full flex flex-col items-center justify-center gap-4 py-10">
@@ -459,7 +454,7 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
             <Quantum size="28" speed="1.6" color={loaderColor} />
           </div>
         ) : messages.length === 0 ? (
-          <div className="flex flex-col items-center text-center pt-5 pb-2 space-y-4">
+          <div className="flex flex-col items-center text-center pt-6 pb-2 space-y-4">
             <div className="w-24 h-24 rounded-[26px] border border-[#27272a] bg-[#141416] flex items-center justify-center">
               <PiMascot state={piMood} theme={theme} size={76} />
             </div>
@@ -471,21 +466,8 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
               <p className="text-[12.5px] text-[#a1a1aa] leading-relaxed">{t.piWelcomeSub}</p>
             </div>
 
-            {/* Personalization Context Pills */}
-            <div className="flex flex-wrap items-center justify-center gap-1.5">
-              <span className="rounded-full border border-[#27272a] bg-[#141416] px-2.5 py-1 text-[10.5px] font-medium text-[#a1a1aa]">
-                {profile.school_type} · {profile.grade_level}
-              </span>
-              {recentMistakes.length > 0 && (
-                <span className="rounded-full border border-[#3f3f46] bg-[#18181b] px-2.5 py-1 text-[10.5px] font-medium text-[#e4e4e7]">
-                  {recentMistakes.length}{' '}
-                  {recentMistakes.length === 1 ? t.piMistakeBadgeSingle : t.piMistakeBadgePlural}
-                </span>
-              )}
-            </div>
-
             {/* Personalized Quick-Start Prompts */}
-            <div className="w-full space-y-2 pt-1">
+            <div className="w-full space-y-2 pt-2">
               {quickPrompts.map((item, idx) => (
                 <button
                   key={idx}
@@ -523,49 +505,144 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
           </div>
         ) : (
           <>
-            {messages.map((msg) => {
+            {messages.map((msg, idx) => {
               const isUser = msg.role === 'user';
+              const isCopied = copiedId === msg.id;
+
               if (isUser) {
                 return (
-                  <div key={msg.id} className="flex justify-end">
-                    <div className="keep-dark-btn max-w-[84%] rounded-2xl rounded-br-md bg-[#fafafa] text-[#18181b] px-3.5 py-2.5 text-[13.5px] leading-relaxed font-medium select-text whitespace-pre-wrap break-words">
+                  <div key={msg.id} className="flex flex-col items-end">
+                    <div className="max-w-[85%] rounded-[20px] border border-[#27272a] bg-[#1e1e22] text-[#fafafa] px-4 py-2.5 text-[13.5px] leading-relaxed select-text whitespace-pre-wrap break-words">
                       {msg.content}
+                    </div>
+                    <div className="mt-1.5 pr-1 flex items-center gap-2 text-[#71717a]">
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyText(msg.id, msg.content)}
+                        aria-label="Kopieren"
+                        className="p-1 rounded-md hover:text-[#fafafa] hover:bg-[#18181b] transition-colors cursor-pointer"
+                      >
+                        {isCopied ? (
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="13"
+                            height="13"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2.2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            className="text-[#fafafa]"
+                          >
+                            <polyline points="20 6 9 17 4 12" />
+                          </svg>
+                        ) : (
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="13"
+                            height="13"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.9"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          >
+                            <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                            <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                          </svg>
+                        )}
+                      </button>
                     </div>
                   </div>
                 );
               }
 
+              const isLatestAssistant = idx === messages.length - 1;
+
               return (
-                <div key={msg.id} className="flex items-start gap-2.5">
-                  <div className="w-7 h-7 rounded-lg border border-[#27272a] bg-[#141416] flex items-center justify-center shrink-0 mt-0.5">
-                    <PiMascot
-                      state={msg.off_topic ? 'mad' : 'default'}
-                      theme={theme}
-                      size={20}
-                    />
-                  </div>
-                  <div className="min-w-0 max-w-[86%] rounded-2xl rounded-bl-md border border-[#27272a] bg-[#141416] px-3.5 py-2.5 text-[13.5px] text-[#e4e4e7] select-text">
+                <div key={msg.id} className="flex flex-col items-start">
+                  <div className="w-full text-[13.5px] text-[#e4e4e7] select-text">
                     <ChatMarkdownMath content={msg.content} />
+                  </div>
+                  <div className="mt-2 flex items-center gap-1.5 text-[#71717a]">
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyText(msg.id, msg.content)}
+                      aria-label="Kopieren"
+                      className="p-1 rounded-md hover:text-[#fafafa] hover:bg-[#18181b] transition-colors cursor-pointer"
+                    >
+                      {isCopied ? (
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          width="13"
+                          height="13"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2.2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          className="text-[#fafafa]"
+                        >
+                          <polyline points="20 6 9 17 4 12" />
+                        </svg>
+                      ) : (
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          width="13"
+                          height="13"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.9"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                          <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                        </svg>
+                      )}
+                    </button>
+                    {isLatestAssistant && !sending && (
+                      <button
+                        type="button"
+                        onClick={handleRegenerateLast}
+                        aria-label="Neu generieren"
+                        className="p-1 rounded-md hover:text-[#fafafa] hover:bg-[#18181b] transition-colors cursor-pointer"
+                      >
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          width="13"
+                          height="13"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.9"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                          <path d="M3 3v5h5" />
+                          <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+                          <path d="M16 16h5v5" />
+                        </svg>
+                      </button>
+                    )}
                   </div>
                 </div>
               );
             })}
 
             {sending && (
-              <div className="flex items-start gap-2.5 animate-accordion-open">
-                <div className="w-7 h-7 rounded-lg border border-[#27272a] bg-[#141416] flex items-center justify-center shrink-0 mt-0.5">
-                  <PiMascot
-                    state={streamingOffTopic ? 'mad' : 'thinking'}
-                    theme={theme}
-                    size={20}
-                  />
-                </div>
+              <div className="flex flex-col items-start animate-accordion-open">
                 {streamingContent ? (
-                  <div className="min-w-0 max-w-[86%] rounded-2xl rounded-bl-md border border-[#27272a] bg-[#141416] px-3.5 py-2.5 text-[13.5px] text-[#e4e4e7] select-text">
+                  <div className="w-full text-[13.5px] text-[#e4e4e7] select-text">
                     <ChatMarkdownMath content={streamingContent} />
                   </div>
                 ) : (
-                  <div className="rounded-2xl rounded-bl-md border border-[#27272a] bg-[#141416] px-3.5 py-2.5 flex items-center gap-2.5">
+                  <div className="py-1 flex items-center gap-2.5">
                     <Quantum size="20" speed="1.65" color={loaderColor} />
                     <span className="text-[12.5px] text-[#a1a1aa]">{t.piThinking}</span>
                   </div>
@@ -576,15 +653,15 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
         )}
       </div>
 
-      {/* Composer anchored cleanly above the floating BottomNav + Pi dome */}
-      <div className="shrink-0 px-4 pt-2 pb-[112px] bg-[#09090b] border-t border-[#27272a]/70 relative z-[25]">
+      {/* Two-row Rounded Composer Card anchored above the floating BottomNav */}
+      <div className="shrink-0 px-4 pt-2 pb-[108px] bg-[#09090b] relative z-[25]">
         {errorMsg && (
           <div className="mb-2 rounded-xl border border-[#dc2626]/40 bg-[#dc2626]/10 px-3 py-2 text-[11.5px] text-[#dc2626]">
             {errorMsg}
           </div>
         )}
 
-        <div className="rounded-2xl border border-[#27272a] focus-within:border-[#3f3f46] bg-[#141416] pl-3.5 pr-1.5 py-1.5 flex items-end gap-2 transition-colors">
+        <div className="rounded-[22px] border border-[#27272a] focus-within:border-[#3f3f46] bg-[#141416] px-4 pt-3 pb-2.5 transition-colors">
           <textarea
             ref={textareaRef}
             rows={1}
@@ -597,33 +674,58 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
             onKeyDown={handleKeyDown}
             placeholder={isLimitReached ? t.piRateLimitBanner : t.piInputPlaceholder}
             maxLength={2000}
-            className="flex-1 bg-transparent text-[13.5px] text-[#fafafa] placeholder:text-[#71717a] resize-none outline-none py-1.5 leading-snug max-h-[108px] no-scrollbar select-text"
+            className="w-full bg-transparent text-[14px] text-[#fafafa] placeholder:text-[#71717a] resize-none outline-none leading-snug max-h-[110px] no-scrollbar select-text"
           />
-          <button
-            type="button"
-            disabled={sending || isLimitReached || !input.trim()}
-            onClick={() => void handleSend()}
-            aria-label={t.piSendAria}
-            className="keep-dark-btn w-9 h-9 rounded-xl bg-[#fafafa] hover:bg-[#e4e4e7] text-[#18181b] disabled:opacity-35 flex items-center justify-center shrink-0 transition-all active:scale-95 cursor-pointer"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="m5 12 7-7 7 7" />
-              <path d="M12 19V5" />
-            </svg>
-          </button>
-        </div>
 
-        <p className="text-[10px] text-[#71717a] text-center mt-1.5">{t.piMathOnlyHint}</p>
+          <div className="mt-2.5 flex items-center justify-between">
+            <button
+              type="button"
+              disabled={clearing || sending}
+              onClick={() => void handleClearOrFocus()}
+              title={t.piNewChat}
+              aria-label={t.piNewChat}
+              className="w-8 h-8 rounded-full border border-[#27272a] bg-[#18181b] hover:bg-[#27272a] text-[#a1a1aa] hover:text-[#fafafa] disabled:opacity-40 flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M5 12h14" />
+                <path d="M12 5v14" />
+              </svg>
+            </button>
+
+            <button
+              type="button"
+              disabled={sending || isLimitReached || !input.trim()}
+              onClick={() => void handleSend()}
+              aria-label={t.piSendAria}
+              className="keep-dark-btn w-8 h-8 rounded-full bg-[#fafafa] hover:bg-[#e4e4e7] text-[#09090b] disabled:opacity-35 flex items-center justify-center shrink-0 transition-all active:scale-95 cursor-pointer"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.3"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="m5 12 7-7 7 7" />
+                <path d="M12 19V5" />
+              </svg>
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   );

@@ -1,6 +1,8 @@
-// Graph.rs(a) — Secure Pi AI Math Tutor Edge Function (SSE Token Streaming)
-// - API key stored exclusively in Supabase Edge Function Secret: GEMINI_API_KEY
-// - Model strictly locked server-side to: gemini-4-hydrogen (thinking_level: low)
+// Graph.rs(a) — Secure Pi AI Math Tutor Edge Function (SSE Token Streaming + Multi-Key Fallback)
+// - API keys stored exclusively in Supabase Edge Function Secrets:
+//   GEMINI_API_KEY, GEMINI_API_KEY_FALLBACK_1, GEMINI_API_KEY_FALLBACK_2, GROQ_API_KEY
+// - Gemini model strictly locked server-side to: gemini-4-hydrogen (thinking_level: low)
+// - Groq fallback model strictly locked server-side to lightest active model: openai/gpt-oss-20b
 // - Atomic rate limit strictly enforced server-side: max 30 requests/hour/user
 // - Personalized server-side with user profile, course/progress, and exercise mistakes
 // - Strictly restricted to mathematics topics
@@ -9,8 +11,10 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 
 const GEMINI_INTERACTIONS_URL = "https://generativelanguage.googleapis.com/v1/interactions";
+const GROQ_CHAT_COMPLETIONS_URL = "https://api.groq.com/openai/v1/chat/completions";
 const LOCKED_MODEL = "gemini-4-hydrogen";
 const LOCKED_THINKING_LEVEL = "low";
+const LOCKED_GROQ_MODEL = "openai/gpt-oss-20b";
 const HOURLY_LIMIT = 30;
 const MAX_MESSAGE_LENGTH = 2000;
 const MAX_HISTORY_TURNS = 12;
@@ -23,6 +27,7 @@ const CORS_HEADERS: Record<string, string> = {
 };
 
 type AppLang = "de" | "en" | "ru";
+type StreamProvider = "gemini" | "groq";
 
 interface RateLimitResult {
   allowed: boolean;
@@ -190,7 +195,9 @@ function buildPersonalizedSystemInstruction(params: {
 
   const topicCounts = new Map<string, number>();
   for (const m of mistakes) {
-    const key = m.section_title ? `${m.section_title} – ${m.lesson_title}` : m.lesson_title || "Unbekannte Lektion";
+    const key = m.section_title
+      ? `${m.section_title} – ${m.lesson_title}`
+      : m.lesson_title || "Unbekannte Lektion";
     topicCounts.set(key, (topicCounts.get(key) || 0) + 1);
   }
   const topWeakTopics = Array.from(topicCounts.entries())
@@ -266,7 +273,7 @@ ${
 Nutze diese Informationen gezielt, um personalisiert zu helfen (insbesondere wenn der Nutzer nach seinen Fehlern, Schwächen, Übungstipps oder einem verwandten Thema fragt). Erwähne Fehler konstruktiv und ermutigend — niemals vorwurfsvoll.`;
 }
 
-function extractStreamTextFromEvent(event: Record<string, unknown>): string {
+function extractGeminiStreamText(event: Record<string, unknown>): string {
   if (event.event_type === "step.delta") {
     const delta = event.delta as Record<string, unknown> | undefined;
     if (delta && delta.type === "text" && typeof delta.text === "string") {
@@ -294,7 +301,18 @@ function extractStreamTextFromEvent(event: Record<string, unknown>): string {
   return "";
 }
 
-async function openGeminiHydrogenLowStream(params: {
+function extractGroqStreamText(event: Record<string, unknown>): string {
+  const choices = Array.isArray(event.choices) ? event.choices : [];
+  if (choices.length === 0) return "";
+  const first = choices[0] as Record<string, unknown> | undefined;
+  const delta = first?.delta as Record<string, unknown> | undefined;
+  if (delta && typeof delta.content === "string") {
+    return delta.content;
+  }
+  return "";
+}
+
+async function openGeminiStreamForKey(params: {
   apiKey: string;
   systemInstruction: string;
   history: ChatHistoryRow[];
@@ -334,43 +352,135 @@ async function openGeminiHydrogenLowStream(params: {
     stream: true,
   };
 
-  let lastStatus = 503;
-  let lastDetails = "";
+  try {
+    const res = await fetch(`${GEMINI_INTERACTIONS_URL}?alt=sse`, {
+      method: "POST",
+      headers: {
+        "x-goog-api-key": apiKey,
+        "Content-Type": "application/json",
+        "Accept": "text/event-stream",
+        "Api-Revision": "2026-05-20",
+      },
+      body: JSON.stringify(requestBody),
+    });
 
-  for (let attempt = 0; attempt < 3; attempt++) {
-    try {
-      const res = await fetch(`${GEMINI_INTERACTIONS_URL}?alt=sse`, {
-        method: "POST",
-        headers: {
-          "x-goog-api-key": apiKey,
-          "Content-Type": "application/json",
-          "Accept": "text/event-stream",
-          "Api-Revision": "2026-05-20",
-        },
-        body: JSON.stringify(requestBody),
-      });
-
-      if (res.ok && res.body) {
-        return { ok: true, response: res };
-      }
-
-      lastStatus = res.status;
-      lastDetails = await res.text();
-
-      if ((res.status === 503 || res.status === 429) && attempt < 2) {
-        await new Promise((r) => setTimeout(r, 700 * (attempt + 1)));
-        continue;
-      }
-
-      return { ok: false, status: lastStatus, details: lastDetails };
-    } catch (err) {
-      lastStatus = 502;
-      lastDetails = err instanceof Error ? err.message : "Network error";
-      if (attempt < 2) {
-        await new Promise((r) => setTimeout(r, 700 * (attempt + 1)));
-        continue;
-      }
+    if (res.ok && res.body) {
+      return { ok: true, response: res };
     }
+
+    const details = await res.text();
+    return { ok: false, status: res.status, details };
+  } catch (err) {
+    return {
+      ok: false,
+      status: 502,
+      details: err instanceof Error ? err.message : "Network error",
+    };
+  }
+}
+
+async function openGroqFallbackStream(params: {
+  apiKey: string;
+  systemInstruction: string;
+  history: ChatHistoryRow[];
+  userMessage: string;
+}): Promise<{ ok: true; response: Response } | { ok: false; status: number; details: string }> {
+  const { apiKey, systemInstruction, history, userMessage } = params;
+
+  const messages: Array<{ role: "system" | "user" | "assistant"; content: string }> = [
+    { role: "system", content: systemInstruction },
+  ];
+
+  for (const turn of history.slice(-MAX_HISTORY_TURNS)) {
+    const text = (turn.content || "").trim();
+    if (!text) continue;
+    messages.push({
+      role: turn.role === "assistant" ? "assistant" : "user",
+      content: text,
+    });
+  }
+
+  messages.push({ role: "user", content: userMessage });
+
+  try {
+    const res = await fetch(GROQ_CHAT_COMPLETIONS_URL, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+        "Accept": "text/event-stream",
+      },
+      body: JSON.stringify({
+        model: LOCKED_GROQ_MODEL,
+        messages,
+        stream: true,
+        max_tokens: 1400,
+        temperature: 0.4,
+      }),
+    });
+
+    if (res.ok && res.body) {
+      return { ok: true, response: res };
+    }
+
+    const details = await res.text();
+    return { ok: false, status: res.status, details };
+  } catch (err) {
+    return {
+      ok: false,
+      status: 502,
+      details: err instanceof Error ? err.message : "Network error",
+    };
+  }
+}
+
+async function openFailoverStream(params: {
+  geminiKeys: string[];
+  groqApiKey: string | null;
+  systemInstruction: string;
+  history: ChatHistoryRow[];
+  userMessage: string;
+}): Promise<
+  | { ok: true; provider: StreamProvider; response: Response }
+  | { ok: false; status: number; details: string }
+> {
+  const { geminiKeys, groqApiKey, systemInstruction, history, userMessage } = params;
+
+  let lastStatus = 503;
+  let lastDetails = "No upstream keys configured";
+
+  // 1. Try primary + fallback Gemini API keys in order (gemini-4-hydrogen, thinking_level: low)
+  for (let i = 0; i < geminiKeys.length; i++) {
+    const res = await openGeminiStreamForKey({
+      apiKey: geminiKeys[i],
+      systemInstruction,
+      history,
+      userMessage,
+    });
+    if (res.ok) {
+      return { ok: true, provider: "gemini", response: res.response };
+    }
+    lastStatus = res.status;
+    lastDetails = res.details;
+    console.warn(
+      `Gemini key #${i + 1} failed (${res.status}): ${res.details.slice(0, 200)}`
+    );
+  }
+
+  // 2. Fall back to Groq's lightest active chat model (openai/gpt-oss-20b)
+  if (groqApiKey) {
+    const groqRes = await openGroqFallbackStream({
+      apiKey: groqApiKey,
+      systemInstruction,
+      history,
+      userMessage,
+    });
+    if (groqRes.ok) {
+      return { ok: true, provider: "groq", response: groqRes.response };
+    }
+    lastStatus = groqRes.status;
+    lastDetails = groqRes.details;
+    console.error(`Groq fallback failed (${groqRes.status}): ${groqRes.details.slice(0, 200)}`);
   }
 
   return { ok: false, status: lastStatus, details: lastDetails };
@@ -387,7 +497,16 @@ Deno.serve(async (req: Request) => {
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  const geminiApiKey = Deno.env.get("GEMINI_API_KEY");
+
+  const geminiKeys = [
+    Deno.env.get("GEMINI_API_KEY"),
+    Deno.env.get("GEMINI_API_KEY_FALLBACK_1"),
+    Deno.env.get("GEMINI_API_KEY_FALLBACK_2"),
+  ]
+    .map((k) => (k || "").trim())
+    .filter((k, idx, arr) => Boolean(k) && arr.indexOf(k) === idx);
+
+  const groqApiKey = (Deno.env.get("GROQ_API_KEY") || "").trim() || null;
 
   let parsedBody: Record<string, unknown> = {};
   try {
@@ -400,7 +519,7 @@ Deno.serve(async (req: Request) => {
   const lang = normalizeLanguage(parsedBody.language);
   const rawMessage = typeof parsedBody.message === "string" ? parsedBody.message.trim() : "";
 
-  if (!supabaseUrl || !serviceRoleKey || !geminiApiKey) {
+  if (!supabaseUrl || !serviceRoleKey || (geminiKeys.length === 0 && !groqApiKey)) {
     return jsonResponse(
       { error: "SERVER_NOT_CONFIGURED", message: getLocalizedError("SERVER_CONFIG", lang) },
       500
@@ -578,29 +697,27 @@ Deno.serve(async (req: Request) => {
     recentTutorials,
   });
 
-  // 5. Open Gemini 4 Hydrogen (thinking_level: low) SSE stream
-  const aiStream = await openGeminiHydrogenLowStream({
-    apiKey: geminiApiKey,
+  // 5. Open live SSE stream with Gemini multi-key + Groq fallback
+  const aiStream = await openFailoverStream({
+    geminiKeys,
+    groqApiKey,
     systemInstruction,
     history,
     userMessage: rawMessage,
   });
 
   if (!aiStream.ok) {
-    if (rateLimit.log_id && aiStream.status >= 500) {
+    if (rateLimit.log_id) {
       await adminClient.from("pi_rate_limit_logs").delete().eq("id", rateLimit.log_id);
     }
-    console.error("Gemini API stream error:", aiStream.status, aiStream.details.slice(0, 400));
+    console.error("All AI providers failed:", aiStream.status, aiStream.details.slice(0, 400));
     return jsonResponse(
       {
         error: "AI_UNAVAILABLE",
         message: getLocalizedError("AI_BUSY", lang),
         rateLimit: {
-          used: Math.max(0, rateLimit.used - (aiStream.status >= 500 ? 1 : 0)),
-          remaining: Math.min(
-            rateLimit.limit,
-            rateLimit.remaining + (aiStream.status >= 500 ? 1 : 0)
-          ),
+          used: Math.max(0, rateLimit.used - 1),
+          remaining: Math.min(rateLimit.limit, rateLimit.remaining + 1),
           limit: rateLimit.limit,
           resetAt: rateLimit.reset_at,
         },
@@ -612,6 +729,7 @@ Deno.serve(async (req: Request) => {
   const encoder = new TextEncoder();
   const decoder = new TextDecoder();
   const upstreamReader = aiStream.response.body!.getReader();
+  const streamProvider = aiStream.provider;
 
   const responseStream = new ReadableStream<Uint8Array>({
     async start(controller) {
@@ -671,7 +789,10 @@ Deno.serve(async (req: Request) => {
               if (dataStr && dataStr !== "[DONE]") {
                 try {
                   const parsed = JSON.parse(dataStr) as Record<string, unknown>;
-                  const textChunk = extractStreamTextFromEvent(parsed);
+                  const textChunk =
+                    streamProvider === "gemini"
+                      ? extractGeminiStreamText(parsed)
+                      : extractGroqStreamText(parsed);
                   if (textChunk) {
                     emitTextChunk(textChunk);
                   }
@@ -684,7 +805,6 @@ Deno.serve(async (req: Request) => {
           }
         }
 
-        // Flush any buffered prefix text if the response was shorter than OFF_TOPIC_TAG
         if (!prefixResolved && prefixBuf) {
           const trimmed = prefixBuf.trimStart();
           if (trimmed.startsWith(OFF_TOPIC_TAG)) {
