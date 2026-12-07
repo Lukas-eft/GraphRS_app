@@ -1168,12 +1168,12 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
           </div>
 
           {/* Gemini-style "Neuer Chat" row */}
-          <div className="shrink-0 px-2.5 pt-1 pb-2">
+          <div className="shrink-0 px-2.5 pt-0.5 pb-1.5">
             <button
               type="button"
               disabled={sending}
               onClick={handleStartNewChat}
-              className="w-full rounded-full hover:bg-[#1e1e22] px-3.5 py-2.5 text-[13.5px] font-medium text-[#e4e4e7] hover:text-[#fafafa] flex items-center gap-3 transition-colors disabled:opacity-45 cursor-pointer"
+              className="w-full rounded-full hover:bg-[#1e1e22] px-3 py-2 text-[12.5px] font-medium text-[#e4e4e7] hover:text-[#fafafa] flex items-center gap-2.5 transition-colors disabled:opacity-45 cursor-pointer"
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
@@ -1270,15 +1270,15 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
                         void handleSelectSession(sess);
                       }
                     }}
-                    className={`group relative flex items-center gap-1 rounded-full pl-3.5 pr-1.5 py-2 transition-colors cursor-pointer ${
+                    className={`group relative flex items-center gap-1 rounded-full pl-3 pr-1 py-1 transition-colors cursor-pointer ${
                       isActive
                         ? 'bg-[#27272a]/85 text-[#fafafa]'
                         : 'text-[#e4e4e7] hover:bg-[#1e1e22]'
                     }`}
                   >
                     <span
-                      className={`flex-1 min-w-0 truncate text-[13.5px] leading-snug ${
-                        isActive ? 'font-semibold text-[#fafafa]' : 'font-normal text-[#e4e4e7]'
+                      className={`flex-1 min-w-0 truncate text-[12.5px] leading-snug ${
+                        isActive ? 'font-medium text-[#fafafa]' : 'font-normal text-[#e4e4e7]'
                       }`}
                     >
                       {sess.title}
@@ -1292,7 +1292,7 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
                         setOpenSessionMenuId((cur) => (cur === sess.id ? null : sess.id));
                       }}
                       aria-label="Optionen"
-                      className={`w-7 h-7 rounded-full flex items-center justify-center text-[#a1a1aa] hover:text-[#fafafa] hover:bg-[#27272a] transition-opacity shrink-0 cursor-pointer ${
+                      className={`w-6 h-6 rounded-full flex items-center justify-center text-[#a1a1aa] hover:text-[#fafafa] hover:bg-[#27272a] transition-opacity shrink-0 cursor-pointer ${
                         isActive || isMenuOpen
                           ? 'opacity-100'
                           : 'opacity-0 group-hover:opacity-100 focus:opacity-100'
@@ -1300,8 +1300,8 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
                     >
                       <svg
                         xmlns="http://www.w3.org/2000/svg"
-                        width="15"
-                        height="15"
+                        width="13"
+                        height="13"
                         viewBox="0 0 24 24"
                         fill="none"
                         stroke="currentColor"
