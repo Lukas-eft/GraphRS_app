@@ -1395,6 +1395,67 @@ export class PiRateLimitError extends Error {
   }
 }
 
+export async function deleteExerciseMistakesInDb(
+  userId: string,
+  mistakeIds: string[]
+): Promise<void> {
+  if (mistakeIds.length === 0) return;
+  const { error } = await supabase
+    .from('user_exercise_mistakes')
+    .delete()
+    .eq('user_id', userId)
+    .in('id', mistakeIds);
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
+export async function compressChatImageToBase64(file: File): Promise<{
+  base64: string;
+  mimeType: 'image/jpeg' | 'image/webp' | 'image/png';
+  previewUrl: string;
+}> {
+  if (!file.type.startsWith('image/')) {
+    throw new Error('Bitte wähle eine gültige Bilddatei (JPG, PNG oder WebP).');
+  }
+  if (file.size > 10 * 1024 * 1024) {
+    throw new Error('Das Bild darf maximal 10 MB groß sein.');
+  }
+
+  const bitmapUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Bild konnte nicht gelesen werden.'));
+      el.src = bitmapUrl;
+    });
+
+    const maxSide = 1280;
+    const scale = Math.min(1, maxSide / Math.max(img.width || 1, img.height || 1));
+    const width = Math.max(1, Math.round(img.width * scale));
+    const height = Math.max(1, Math.round(img.height * scale));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas nicht verfügbar.');
+    ctx.drawImage(img, 0, 0, width, height);
+
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+    const commaIdx = dataUrl.indexOf(',');
+    const base64 = commaIdx >= 0 ? dataUrl.slice(commaIdx + 1) : dataUrl;
+    return {
+      base64,
+      mimeType: 'image/jpeg',
+      previewUrl: dataUrl,
+    };
+  } finally {
+    URL.revokeObjectURL(bitmapUrl);
+  }
+}
+
 export async function recordExerciseMistakeInDb(params: {
   userId: string;
   lesson: Lesson;
@@ -1655,6 +1716,8 @@ export async function fetchPiRateLimitStatus(): Promise<PiRateLimitStatus> {
 export async function sendPiChatMessage(params: {
   message: string;
   language: 'de' | 'en' | 'ru';
+  imageBase64?: string | null;
+  imageMimeType?: string | null;
   onDelta?: (textChunk: string) => void;
   onMeta?: (meta: { offTopic: boolean }) => void;
 }): Promise<{
@@ -1684,6 +1747,9 @@ export async function sendPiChatMessage(params: {
     body: JSON.stringify({
       message: params.message,
       language: params.language,
+      ...(params.imageBase64 && params.imageMimeType
+        ? { imageBase64: params.imageBase64, imageMimeType: params.imageMimeType }
+        : {}),
     }),
   });
 

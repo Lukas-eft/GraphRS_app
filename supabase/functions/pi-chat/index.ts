@@ -317,8 +317,10 @@ async function openGeminiStreamForKey(params: {
   systemInstruction: string;
   history: ChatHistoryRow[];
   userMessage: string;
+  imageBase64?: string | null;
+  imageMimeType?: string | null;
 }): Promise<{ ok: true; response: Response } | { ok: false; status: number; details: string }> {
-  const { apiKey, systemInstruction, history, userMessage } = params;
+  const { apiKey, systemInstruction, history, userMessage, imageBase64, imageMimeType } = params;
 
   const inputSteps: Array<{
     type: "user_input" | "model_output";
@@ -334,9 +336,19 @@ async function openGeminiStreamForKey(params: {
     });
   }
 
+  const userParts: Array<Record<string, unknown>> = [];
+  if (imageBase64 && imageMimeType) {
+    userParts.push({
+      type: "image",
+      data: imageBase64,
+      mime_type: imageMimeType,
+    });
+  }
+  userParts.push({ type: "text", text: userMessage });
+
   inputSteps.push({
     type: "user_input",
-    content: [{ type: "text", text: userMessage }],
+    content: userParts,
   });
 
   // Model & thinking_level are STRICTLY hardcoded server-side and cannot be changed by clients
@@ -440,11 +452,21 @@ async function openFailoverStream(params: {
   systemInstruction: string;
   history: ChatHistoryRow[];
   userMessage: string;
+  imageBase64?: string | null;
+  imageMimeType?: string | null;
 }): Promise<
   | { ok: true; provider: StreamProvider; response: Response }
   | { ok: false; status: number; details: string }
 > {
-  const { geminiKeys, groqApiKey, systemInstruction, history, userMessage } = params;
+  const {
+    geminiKeys,
+    groqApiKey,
+    systemInstruction,
+    history,
+    userMessage,
+    imageBase64,
+    imageMimeType,
+  } = params;
 
   let lastStatus = 503;
   let lastDetails = "No upstream keys configured";
@@ -456,6 +478,8 @@ async function openFailoverStream(params: {
       systemInstruction,
       history,
       userMessage,
+      imageBase64,
+      imageMimeType,
     });
     if (res.ok) {
       return { ok: true, provider: "gemini", response: res.response };
@@ -515,9 +539,32 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ error: "INVALID_JSON", message: "Ungültiger JSON-Body." }, 400);
   }
 
-  // Strictly read ONLY message & language — ignore any client-supplied model/config fields!
+  // Strictly read ONLY message, language, and optional validated image attachment
   const lang = normalizeLanguage(parsedBody.language);
-  const rawMessage = typeof parsedBody.message === "string" ? parsedBody.message.trim() : "";
+  const allowedImageMimes = new Set(["image/jpeg", "image/png", "image/webp"]);
+  const rawImageBase64 =
+    typeof parsedBody.imageBase64 === "string" ? parsedBody.imageBase64.trim() : "";
+  const rawImageMime =
+    typeof parsedBody.imageMimeType === "string" ? parsedBody.imageMimeType.trim() : "";
+  const hasValidImage =
+    rawImageBase64.length > 0 &&
+    rawImageBase64.length <= 3_500_000 &&
+    allowedImageMimes.has(rawImageMime);
+  const imageBase64 = hasValidImage ? rawImageBase64 : null;
+  const imageMimeType = hasValidImage ? rawImageMime : null;
+
+  const fallbackImagePrompt =
+    lang === "en"
+      ? "Please read the math problem in this image and explain it step by step."
+      : lang === "ru"
+      ? "Прочитай задачу по математике на этом изображении и объясни её решение шаг за шагом."
+      : "Bitte lies die Mathe-Aufgabe auf diesem Bild und erkläre mir den Lösungsweg Schritt für Schritt.";
+  const rawMessage =
+    typeof parsedBody.message === "string" && parsedBody.message.trim().length > 0
+      ? parsedBody.message.trim()
+      : hasValidImage
+      ? fallbackImagePrompt
+      : "";
 
   if (!supabaseUrl || !serviceRoleKey || (geminiKeys.length === 0 && !groqApiKey)) {
     return jsonResponse(
@@ -704,6 +751,8 @@ Deno.serve(async (req: Request) => {
     systemInstruction,
     history,
     userMessage: rawMessage,
+    imageBase64,
+    imageMimeType,
   });
 
   if (!aiStream.ok) {

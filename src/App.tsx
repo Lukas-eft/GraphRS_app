@@ -20,6 +20,7 @@ import {
   applyPendingOAuthOnboarding,
   completeLessonInDb,
   computeStreakFromActivity,
+  deleteExerciseMistakesInDb,
   fetchRealLeaderboard,
   fetchTutorialsAndProgress,
   joinCourseByCode,
@@ -591,8 +592,108 @@ export function App() {
     showToast(`Kurs „${course.title}“ hinzugefügt!`);
   };
 
+  const [isOffline, setIsOffline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? !navigator.onLine : false
+  );
+  const practicedMistakeIdsRef = useRef<string[]>([]);
+
+  useEffect(() => {
+    const onOffline = () => setIsOffline(true);
+    const onOnline = () => {
+      setIsOffline(false);
+      showToast('Wieder online');
+    };
+    window.addEventListener('offline', onOffline);
+    window.addEventListener('online', onOnline);
+    return () => {
+      window.removeEventListener('offline', onOffline);
+      window.removeEventListener('online', onOnline);
+    };
+  }, [showToast]);
+
+  const handleStartMistakesPractice = () => {
+    if (!workspace || workspace.recentMistakes.length === 0) return;
+    playTapSound();
+
+    const seenKeys = new Set<string>();
+    const chosenIds: string[] = [];
+    const questions: Lesson['questions'] = [];
+
+    for (const m of workspace.recentMistakes) {
+      const key = `${m.lesson_id}:${m.question_index}`;
+      if (seenKeys.has(key)) continue;
+      seenKeys.add(key);
+      chosenIds.push(m.id);
+
+      // Prefer the original full question (with all 4 choices & tableData) from loaded lessons
+      const sourceLesson = workspace.lessons.find((l) => l.id === m.lesson_id);
+      const sourceQ = sourceLesson?.questions?.[m.question_index];
+      if (sourceQ) {
+        questions.push(sourceQ);
+      } else {
+        const fallbackOptions = Array.from(
+          new Set([m.correct_answer, m.selected_answer].filter(Boolean))
+        );
+        if (fallbackOptions.length < 2) fallbackOptions.push('Keine davon');
+        questions.push({
+          prompt: m.question_prompt,
+          formula: m.question_formula || '',
+          options: fallbackOptions,
+          correctAnswer: m.correct_answer,
+          explanation:
+            m.explanation || `Die richtige Lösung ist ${m.correct_answer}.`,
+        });
+      }
+      if (questions.length >= 6) break;
+    }
+
+    if (questions.length === 0) return;
+    practicedMistakeIdsRef.current = chosenIds;
+
+    const practiceLesson: Lesson = {
+      id: '__mistakes_practice__',
+      course_id: activeCourse?.id || workspace.profile.active_course_id || 'math-1',
+      section_index: 0,
+      section_title: 'Schwächen-Training',
+      unit_label: 'Wiederholung',
+      title: 'Deine Schwächen üben',
+      subtitle: 'Gezielte Wiederholung deiner letzten Fehler',
+      duration_minutes: Math.max(3, questions.length),
+      xp_reward: 30,
+      node_type: 'lesson',
+      related_tutorial_id: null,
+      sort_order: 0,
+      questions,
+    };
+
+    setActiveLessonModal(practiceLesson);
+  };
+
   const handleCompleteLesson = async (lesson: Lesson, score: number) => {
     if (!userId || !workspace) return;
+
+    // Targeted Weaknesses Practice session: clear practiced mistakes from Supabase
+    if (lesson.id === '__mistakes_practice__') {
+      const idsToClear = practicedMistakeIdsRef.current;
+      practicedMistakeIdsRef.current = [];
+      try {
+        await deleteExerciseMistakesInDb(userId, idsToClear);
+      } catch {
+        // non-fatal
+      }
+      const clearedSet = new Set(idsToClear);
+      setWorkspace((prev) =>
+        prev
+          ? {
+              ...prev,
+              recentMistakes: prev.recentMistakes.filter((m) => !clearedSet.has(m.id)),
+            }
+          : prev
+      );
+      showToast('Schwächen erfolgreich trainiert!');
+      return;
+    }
+
     const { profile, lessonProgress, todayActivity, leaderboard } = await completeLessonInDb({
       userId,
       lesson,
@@ -620,7 +721,7 @@ export function App() {
 
   const handleRecordMistake = useCallback(
     (payload: LessonMistakePayload) => {
-      if (!userId) return;
+      if (!userId || payload.lesson.id === '__mistakes_practice__') return;
       void recordExerciseMistakeInDb({
         userId,
         lesson: payload.lesson,
@@ -1131,6 +1232,13 @@ export function App() {
         ) : (
           <>
             {/* Top App Bar: ONLY visible on Lernen (Home) tab */}
+            {/* Subtle Offline Status Banner */}
+            {isOffline && (
+              <div className="shrink-0 px-4 py-1.5 bg-[#18181b] border-b border-[#27272a] text-center text-[11px] font-medium text-[#a1a1aa]">
+                Offline-Modus · Geladene Inhalte verfügbar
+              </div>
+            )}
+
             {view === 'home' && workspace && (() => {
               const streakStatus = computeStreakFromActivity(workspace.dailyActivity);
               const liveStreakDays = streakStatus.streakDays;
@@ -1206,6 +1314,7 @@ export function App() {
                 course={activeCourse}
                 lessons={activeCourseLessons}
                 lessonProgress={workspace.lessonProgress}
+                recentMistakes={workspace.recentMistakes}
                 dailyLessonsGoal={workspace.profile.daily_lessons_goal}
                 completedTodayCount={completedTodayCount}
                 scrollTrigger={homeScrollTrigger}
@@ -1213,6 +1322,7 @@ export function App() {
                   playTapSound();
                   setActiveLessonModal(lesson);
                 }}
+                onStartMistakesPractice={handleStartMistakesPractice}
                 onShowToast={showToast}
               />
             )}
@@ -1262,14 +1372,23 @@ export function App() {
                 }}
                 onOpenAdmin={() => setView('admin')}
                 onUploadAvatar={handleUploadAvatar}
-                onToggleReminder={() =>
-                  handleUpdateProfile(
-                    { daily_reminder: !workspace.profile.daily_reminder },
-                    !workspace.profile.daily_reminder
+                onToggleReminder={() => {
+                  const nextVal = !workspace.profile.daily_reminder;
+                  if (
+                    nextVal &&
+                    typeof window !== 'undefined' &&
+                    'Notification' in window &&
+                    Notification.permission === 'default'
+                  ) {
+                    void Notification.requestPermission().catch(() => {});
+                  }
+                  void handleUpdateProfile(
+                    { daily_reminder: nextVal },
+                    nextVal
                       ? 'Erinnerung aktiviert (18:00 Uhr)'
                       : 'Erinnerung deaktiviert'
-                  )
-                }
+                  );
+                }}
               />
             )}
 

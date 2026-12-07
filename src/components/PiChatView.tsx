@@ -8,6 +8,7 @@ import {
   PiRateLimitError,
   assignPiSessionNotebook,
   attachPiMessagesToSession,
+  compressChatImageToBase64,
   createPiChatSession,
   createPiNotebook,
   deletePiChatSession,
@@ -678,7 +679,14 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
   const [isDraggingSidebar, setIsDraggingSidebar] = useState(false);
   const sidebarTouchRef = useRef<{ x: number; y: number; time: number; locked: 'x' | 'y' | null } | null>(null);
   const [messages, setMessages] = useState<PiChatMessage[]>([]);
+  const [messageImages, setMessageImages] = useState<Record<string, string>>({});
+  const [attachedImage, setAttachedImage] = useState<{
+    base64: string;
+    mimeType: 'image/jpeg' | 'image/webp' | 'image/png';
+    previewUrl: string;
+  } | null>(null);
   const [loadingHistory, setLoadingHistory] = useState(true);
+  const imageInputRef = useRef<HTMLInputElement>(null);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [streamingContent, setStreamingContent] = useState('');
@@ -948,9 +956,32 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
     }
   };
 
+  const handlePickImage = async (file: File | undefined) => {
+    if (!file) return;
+    setErrorMsg(null);
+    try {
+      const compressed = await compressChatImageToBase64(file);
+      setAttachedImage(compressed);
+      playTapSound();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Bild konnte nicht geladen werden.');
+    } finally {
+      if (imageInputRef.current) imageInputRef.current.value = '';
+    }
+  };
+
   const handleSend = async (customText?: string) => {
-    const text = (customText ?? input).trim();
-    if (!text || sending) return;
+    const rawText = (customText ?? input).trim();
+    const pendingImg = customText ? null : attachedImage;
+    if ((!rawText && !pendingImg) || sending) return;
+
+    const text =
+      rawText ||
+      (lang === 'en'
+        ? 'Please read the math problem in this image and explain it step by step.'
+        : lang === 'ru'
+        ? 'Прочитай задачу по математике на этом изображении и объясни её шаг за шагом.'
+        : 'Bitte lies die Mathe-Aufgabe auf diesem Bild und erkläre sie mir Schritt für Schritt.');
 
     if (rateLimit.remaining <= 0) {
       scheduleMoodReset('sad', 2400);
@@ -977,6 +1008,11 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
       content: text,
       created_at: new Date().toISOString(),
     };
+
+    if (pendingImg) {
+      setMessageImages((prev) => ({ ...prev, [optimisticId]: pendingImg.previewUrl }));
+      setAttachedImage(null);
+    }
 
     pendingScrollToQuestionRef.current = true;
     setMessages((prev) => [...prev, optimisticMsg]);
@@ -1005,6 +1041,8 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
       const res = await sendPiChatMessage({
         message: text,
         language: lang,
+        imageBase64: pendingImg?.base64 ?? null,
+        imageMimeType: pendingImg?.mimeType ?? null,
         onMeta: (meta) => {
           if (meta.offTopic) setPiMood('mad');
         },
@@ -1013,6 +1051,13 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
           startSmoothRevealLoop();
         },
       });
+
+      if (pendingImg && res.userMessage?.id) {
+        setMessageImages((prev) => ({
+          ...prev,
+          [res.userMessage.id]: pendingImg.previewUrl,
+        }));
+      }
 
       // Ensure full reply is in buffer (also handles non-stream JSON fallbacks smoothly!)
       const finalReply = res.assistantMessage?.content || res.reply || streamTargetRef.current;
@@ -2055,6 +2100,15 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
                     ref={isLastUserMsg ? lastUserMsgRef : undefined}
                     className="flex flex-col items-end"
                   >
+                    {messageImages[msg.id] && (
+                      <div className="mb-1.5 max-w-[200px] rounded-2xl overflow-hidden border border-[#27272a] bg-[#141416]">
+                        <img
+                          src={messageImages[msg.id]}
+                          alt="Hochgeladene Aufgabe"
+                          className="w-full h-auto max-h-[180px] object-cover block"
+                        />
+                      </div>
+                    )}
                     <div className="max-w-[85%] rounded-[20px] border border-[#27272a] bg-[#1e1e22] text-[#fafafa] px-4 py-2.5 text-[13.5px] leading-relaxed select-text whitespace-pre-wrap break-words">
                       {msg.content}
                     </div>
@@ -2317,6 +2371,54 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
         )}
 
         <div className="rounded-[22px] border border-[#27272a] focus-within:border-[#3f3f46] bg-[#141416] px-4 pt-3 pb-2.5 transition-colors">
+          <input
+            ref={imageInputRef}
+            type="file"
+            accept="image/*"
+            onChange={(e) => void handlePickImage(e.target.files?.[0])}
+            className="hidden"
+          />
+
+          {attachedImage && (
+            <div className="mb-2.5 flex items-center gap-2">
+              <div className="relative w-14 h-14 rounded-xl overflow-hidden border border-[#3f3f46] bg-[#09090b] shrink-0">
+                <img
+                  src={attachedImage.previewUrl}
+                  alt="Vorschau"
+                  className="w-full h-full object-cover"
+                />
+                <button
+                  type="button"
+                  onClick={() => setAttachedImage(null)}
+                  aria-label="Bild entfernen"
+                  className="keep-dark-btn absolute top-1 right-1 w-5 h-5 rounded-full bg-[#09090b]/85 text-[#fafafa] flex items-center justify-center cursor-pointer"
+                >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="11"
+                    height="11"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M18 6 6 18" />
+                    <path d="m6 6 12 12" />
+                  </svg>
+                </button>
+              </div>
+              <span className="text-[11.5px] text-[#a1a1aa]">
+                {lang === 'en'
+                  ? 'Photo attached · tap send'
+                  : lang === 'ru'
+                  ? 'Фото прикреплено · отправь'
+                  : 'Bild angehängt · jetzt senden'}
+              </span>
+            </div>
+          )}
+
           <textarea
             ref={textareaRef}
             rows={1}
@@ -2333,33 +2435,70 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
           />
 
           <div className="mt-2.5 flex items-center justify-between">
-            <button
-              type="button"
-              disabled={sending}
-              onClick={handleStartNewChat}
-              title={t.piNewChat}
-              aria-label={t.piNewChat}
-              className="w-8 h-8 rounded-full border border-[#27272a] bg-[#18181b] hover:bg-[#27272a] text-[#a1a1aa] hover:text-[#fafafa] disabled:opacity-40 flex items-center justify-center transition-colors cursor-pointer"
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="15"
-                height="15"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={sending}
+                onClick={handleStartNewChat}
+                title={t.piNewChat}
+                aria-label={t.piNewChat}
+                className="w-8 h-8 rounded-full border border-[#27272a] bg-[#18181b] hover:bg-[#27272a] text-[#a1a1aa] hover:text-[#fafafa] disabled:opacity-40 flex items-center justify-center transition-colors cursor-pointer"
               >
-                <path d="M5 12h14" />
-                <path d="M12 5v14" />
-              </svg>
-            </button>
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M5 12h14" />
+                  <path d="M12 5v14" />
+                </svg>
+              </button>
+
+              <button
+                type="button"
+                disabled={sending || isLimitReached}
+                onClick={() => imageInputRef.current?.click()}
+                title={
+                  lang === 'en'
+                    ? 'Upload math photo'
+                    : lang === 'ru'
+                    ? 'Загрузить фото задачи'
+                    : 'Aufgabe fotografieren / Bild hochladen'
+                }
+                aria-label="Bild hochladen"
+                className={`w-8 h-8 rounded-full border flex items-center justify-center transition-colors disabled:opacity-40 cursor-pointer ${
+                  attachedImage
+                    ? 'border-[#fafafa] bg-[#27272a] text-[#fafafa]'
+                    : 'border-[#27272a] bg-[#18181b] hover:bg-[#27272a] text-[#a1a1aa] hover:text-[#fafafa]'
+                }`}
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.9"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <rect width="18" height="18" x="3" y="3" rx="2" ry="2" />
+                  <circle cx="9" cy="9" r="2" />
+                  <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
+                </svg>
+              </button>
+            </div>
 
             <button
               type="button"
-              disabled={sending || isLimitReached || !input.trim()}
+              disabled={sending || isLimitReached || (!input.trim() && !attachedImage)}
               onClick={() => void handleSend()}
               aria-label={t.piSendAria}
               className="keep-dark-btn w-8 h-8 rounded-full bg-[#fafafa] hover:bg-[#e4e4e7] text-[#09090b] disabled:opacity-35 flex items-center justify-center shrink-0 transition-all active:scale-95 cursor-pointer"

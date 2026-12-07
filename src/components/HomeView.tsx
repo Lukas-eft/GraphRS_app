@@ -1,15 +1,17 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { useI18n } from '../lib/i18n';
-import type { Course, Lesson, UserLessonProgress } from '../types/database';
+import type { Course, ExerciseMistake, Lesson, UserLessonProgress } from '../types/database';
 
 interface HomeViewProps {
   course: Course | null;
   lessons: Lesson[];
   lessonProgress: Record<string, UserLessonProgress>;
+  recentMistakes?: ExerciseMistake[];
   dailyLessonsGoal: number;
   completedTodayCount: number;
   scrollTrigger?: number;
   onStartLesson: (lesson: Lesson) => void;
+  onStartMistakesPractice?: () => void;
   onShowToast: (msg: string) => void;
 }
 
@@ -41,16 +43,18 @@ export const HomeView: React.FC<HomeViewProps> = ({
   course,
   lessons,
   lessonProgress,
+  recentMistakes = [],
   dailyLessonsGoal,
   completedTodayCount,
   scrollTrigger = 0,
   onStartLesson,
+  onStartMistakesPractice,
   onShowToast,
 }) => {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const activeSectionRef = useRef<HTMLDivElement>(null);
   const activeNodeRef = useRef<HTMLButtonElement>(null);
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
   const orderedLessons = useMemo(
     () =>
       [...lessons].sort((a, b) => {
@@ -147,6 +151,63 @@ export const HomeView: React.FC<HomeViewProps> = ({
         ref={scrollContainerRef}
         className="animate-view-enter flex-1 overflow-y-auto no-scrollbar px-5 pt-1 pb-36 space-y-6 max-w-[540px] mx-auto w-full"
       >
+        {/* Targeted Weaknesses Practice Card (Spaced Repetition from user_exercise_mistakes) */}
+        {recentMistakes.length > 0 && onStartMistakesPractice && (() => {
+          const uniqueMistakeCount = new Set(
+            recentMistakes.map((m) => `${m.lesson_id}:${m.question_index}`)
+          ).size;
+          const title =
+            lang === 'en'
+              ? 'Practice your weak spots'
+              : lang === 'ru'
+              ? 'Тренировка ошибок'
+              : 'Deine Schwächen üben';
+          const sub =
+            lang === 'en'
+              ? `${uniqueMistakeCount} saved ${uniqueMistakeCount === 1 ? 'mistake' : 'mistakes'} ready to review`
+              : lang === 'ru'
+              ? `${uniqueMistakeCount} ${uniqueMistakeCount === 1 ? 'ошибка' : 'ошибок'} для повторения`
+              : `${uniqueMistakeCount} ${uniqueMistakeCount === 1 ? 'Fehler' : 'Fehler'} gezielt wiederholen`;
+          const cta = lang === 'en' ? 'Practice' : lang === 'ru' ? 'Начать' : 'Üben';
+
+          return (
+            <button
+              type="button"
+              onClick={onStartMistakesPractice}
+              className="w-full rounded-2xl border border-[#27272a] bg-[#141416] hover:bg-[#18181b] hover:border-[#3f3f46] px-4 py-3 flex items-center justify-between gap-3 text-left transition-all active:scale-[0.99] cursor-pointer"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl border border-[#27272a] bg-[#09090b] flex items-center justify-center text-[#fafafa] shrink-0">
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="17"
+                    height="17"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <circle cx="12" cy="12" r="10" />
+                    <circle cx="12" cy="12" r="6" />
+                    <circle cx="12" cy="12" r="2" />
+                  </svg>
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[13.5px] font-semibold text-[#fafafa] leading-snug truncate">
+                    {title}
+                  </p>
+                  <p className="text-[11.5px] text-[#a1a1aa] truncate mt-0.5">{sub}</p>
+                </div>
+              </div>
+              <span className="keep-dark-btn shrink-0 rounded-full bg-[#fafafa] text-[#18181b] px-3.5 py-1.5 text-[11.5px] font-semibold">
+                {cta} →
+              </span>
+            </button>
+          );
+        })()}
+
         <div>
           <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
             {t.homePath}
