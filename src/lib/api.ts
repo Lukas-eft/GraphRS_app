@@ -1645,6 +1645,60 @@ export async function deletePiChatSession(userId: string, sessionId: string): Pr
   }
 }
 
+export interface PiGalleryImage {
+  id: string;
+  session_id: string | null;
+  image_url: string;
+  content: string;
+  created_at: string;
+}
+
+export async function fetchPiChatImages(userId: string): Promise<PiGalleryImage[]> {
+  const { data, error } = await supabase
+    .from('pi_chat_messages')
+    .select('id, session_id, image_url, content, created_at')
+    .eq('user_id', userId)
+    .not('image_url', 'is', null)
+    .order('created_at', { ascending: false })
+    .limit(60);
+
+  if (error || !data) {
+    return [];
+  }
+  return (data as PiGalleryImage[]).filter((row) => Boolean(row.image_url));
+}
+
+export async function deletePiChatImage(
+  userId: string,
+  messageId: string,
+  imageUrl: string
+): Promise<void> {
+  // 1. Remove file from Supabase Storage bucket (best effort)
+  try {
+    const marker = '/storage/v1/object/public/pi-chat-images/';
+    const idx = imageUrl.indexOf(marker);
+    if (idx >= 0) {
+      const storagePath = decodeURIComponent(imageUrl.slice(idx + marker.length).split('?')[0]);
+      if (storagePath) {
+        await supabase.storage.from('pi-chat-images').remove([storagePath]);
+      }
+    }
+  } catch {
+    // non-fatal storage cleanup
+  }
+
+  // 2. Clear image_url on pi_chat_messages so it is removed from gallery & Pi context
+  const { error } = await supabase
+    .from('pi_chat_messages')
+    .update({ image_url: null })
+    .eq('user_id', userId)
+    .eq('id', messageId);
+
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
 export async function uploadPiChatImageToStorage(
   userId: string,
   base64: string,
@@ -1749,6 +1803,7 @@ export async function fetchPiRateLimitStatus(): Promise<PiRateLimitStatus> {
 export async function sendPiChatMessage(params: {
   message: string;
   language: 'de' | 'en' | 'ru';
+  sessionId?: string | null;
   imageBase64?: string | null;
   imageMimeType?: string | null;
   onDelta?: (textChunk: string) => void;
@@ -1780,6 +1835,7 @@ export async function sendPiChatMessage(params: {
     body: JSON.stringify({
       message: params.message,
       language: params.language,
+      ...(params.sessionId ? { sessionId: params.sessionId } : {}),
       ...(params.imageBase64 && params.imageMimeType
         ? { imageBase64: params.imageBase64, imageMimeType: params.imageMimeType }
         : {}),

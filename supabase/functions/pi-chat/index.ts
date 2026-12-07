@@ -91,8 +91,57 @@ interface ChatHistoryRow {
   id: string;
   role: "user" | "assistant";
   content: string;
+  image_url?: string | null;
+  imageBase64?: string | null;
+  imageMimeType?: string | null;
   off_topic: boolean;
   created_at: string;
+}
+
+function uint8ToBase64(bytes: Uint8Array): string {
+  let binary = "";
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
+}
+
+async function hydrateHistoryImages(
+  history: ChatHistoryRow[],
+  supabaseUrl: string
+): Promise<ChatHistoryRow[]> {
+  const allowedPrefix = `${supabaseUrl.replace(/\/$/, "")}/storage/v1/object/public/pi-chat-images/`;
+  const indicesWithImages: number[] = [];
+  for (let i = 0; i < history.length; i++) {
+    const url = history[i].image_url;
+    if (url && url.startsWith(allowedPrefix)) {
+      indicesWithImages.push(i);
+    }
+  }
+  // Hydrate the most recent 4 images in this chat so Pi always remembers every uploaded photo
+  const targetIndices = new Set(indicesWithImages.slice(-4));
+  if (targetIndices.size === 0) return history;
+
+  await Promise.all(
+    Array.from(targetIndices).map(async (idx) => {
+      const url = history[idx].image_url;
+      if (!url) return;
+      try {
+        const res = await fetch(url);
+        if (!res.ok) return;
+        const ct = (res.headers.get("content-type") || "image/jpeg").split(";")[0].trim();
+        if (ct !== "image/jpeg" && ct !== "image/png" && ct !== "image/webp") return;
+        const buf = new Uint8Array(await res.arrayBuffer());
+        if (buf.byteLength === 0 || buf.byteLength > 2_800_000) return;
+        history[idx].imageBase64 = uint8ToBase64(buf);
+        history[idx].imageMimeType = ct;
+      } catch {
+        // non-fatal if an image was deleted or unreachable
+      }
+    })
+  );
+  return history;
 }
 
 function jsonResponse(payload: unknown, status = 200): Response {
@@ -325,15 +374,26 @@ async function openGeminiStreamForKey(params: {
 
   const inputSteps: Array<{
     type: "user_input" | "model_output";
-    content: Array<{ type: "text"; text: string }>;
+    content: Array<Record<string, unknown>>;
   }> = [];
 
   for (const turn of history.slice(-MAX_HISTORY_TURNS)) {
     const text = (turn.content || "").trim();
-    if (!text) continue;
+    if (!text && !turn.imageBase64) continue;
+    const parts: Array<Record<string, unknown>> = [];
+    if (turn.role !== "assistant" && turn.imageBase64 && turn.imageMimeType) {
+      parts.push({
+        type: "image",
+        data: turn.imageBase64,
+        mime_type: turn.imageMimeType,
+      });
+    }
+    if (text) {
+      parts.push({ type: "text", text });
+    }
     inputSteps.push({
       type: turn.role === "assistant" ? "model_output" : "user_input",
-      content: [{ type: "text", text }],
+      content: parts,
     });
   }
 
@@ -409,13 +469,28 @@ async function openGroqFallbackStream(params: {
     { role: "system", content: systemInstruction },
   ];
 
+  let hasAnyImage = Boolean(imageBase64 && imageMimeType);
   for (const turn of history.slice(-MAX_HISTORY_TURNS)) {
     const text = (turn.content || "").trim();
-    if (!text) continue;
-    messages.push({
-      role: turn.role === "assistant" ? "assistant" : "user",
-      content: text,
-    });
+    if (!text && !turn.imageBase64) continue;
+    if (turn.role !== "assistant" && turn.imageBase64 && turn.imageMimeType) {
+      hasAnyImage = true;
+      messages.push({
+        role: "user",
+        content: [
+          ...(text ? [{ type: "text", text }] : []),
+          {
+            type: "image_url",
+            image_url: { url: `data:${turn.imageMimeType};base64,${turn.imageBase64}` },
+          },
+        ],
+      });
+    } else {
+      messages.push({
+        role: turn.role === "assistant" ? "assistant" : "user",
+        content: text,
+      });
+    }
   }
 
   if (imageBase64 && imageMimeType) {
@@ -442,7 +517,7 @@ async function openGroqFallbackStream(params: {
         "Accept": "text/event-stream",
       },
       body: JSON.stringify({
-        model: imageBase64 ? LOCKED_GROQ_VISION_MODEL : LOCKED_GROQ_MODEL,
+        model: hasAnyImage ? LOCKED_GROQ_VISION_MODEL : LOCKED_GROQ_MODEL,
         messages,
         stream: true,
         max_tokens: 1400,
@@ -560,8 +635,14 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ error: "INVALID_JSON", message: "Ungültiger JSON-Body." }, 400);
   }
 
-  // Strictly read ONLY message, language, and optional validated image attachment
+  // Strictly read ONLY message, language, optional sessionId, and optional validated image attachment
   const lang = normalizeLanguage(parsedBody.language);
+  const rawSessionId =
+    typeof parsedBody.sessionId === "string" ? parsedBody.sessionId.trim() : "";
+  const sessionId =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawSessionId)
+      ? rawSessionId
+      : null;
   const allowedImageMimes = new Set(["image/jpeg", "image/png", "image/webp"]);
   const rawImageBase64 =
     typeof parsedBody.imageBase64 === "string" ? parsedBody.imageBase64.trim() : "";
@@ -720,12 +801,18 @@ Deno.serve(async (req: Request) => {
         .gt("progress_percent", 0)
         .order("updated_at", { ascending: false })
         .limit(6),
-      adminClient
-        .from("pi_chat_messages")
-        .select("id, role, content, off_topic, created_at")
-        .eq("user_id", userId)
-        .order("created_at", { ascending: false })
-        .limit(MAX_HISTORY_TURNS),
+      (() => {
+        let q = adminClient
+          .from("pi_chat_messages")
+          .select("id, role, content, image_url, off_topic, created_at")
+          .eq("user_id", userId)
+          .order("created_at", { ascending: false })
+          .limit(MAX_HISTORY_TURNS);
+        if (sessionId) {
+          q = q.eq("session_id", sessionId);
+        }
+        return q;
+      })(),
     ]);
 
   const courseTitle =
@@ -751,7 +838,10 @@ Deno.serve(async (req: Request) => {
     })
     .filter((t) => Boolean(t.title));
 
-  const history = ((historyRes.data || []) as ChatHistoryRow[]).reverse();
+  const history = await hydrateHistoryImages(
+    ((historyRes.data || []) as ChatHistoryRow[]).reverse(),
+    supabaseUrl
+  );
 
   const systemInstruction = buildPersonalizedSystemInstruction({
     lang,

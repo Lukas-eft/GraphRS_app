@@ -11,9 +11,11 @@ import {
   compressChatImageToBase64,
   createPiChatSession,
   createPiNotebook,
+  deletePiChatImage,
   deletePiChatSession,
   deletePiNotebook,
   fetchPiChatHistory,
+  fetchPiChatImages,
   fetchPiChatSessions,
   fetchPiNotebooks,
   fetchPiRateLimitStatus,
@@ -21,6 +23,7 @@ import {
   sendPiChatMessage,
   updatePiNotebook,
   uploadPiChatImageToStorage,
+  type PiGalleryImage,
 } from '../lib/api';
 import { useI18n } from '../lib/i18n';
 import { playTapSound } from '../lib/sounds';
@@ -662,6 +665,10 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
   const { lang, t } = useI18n();
   const [sessions, setSessions] = useState<PiChatSession[]>([]);
   const [notebooks, setNotebooks] = useState<PiNotebook[]>([]);
+  const [galleryImages, setGalleryImages] = useState<PiGalleryImage[]>([]);
+  const [sidebarGalleryOpen, setSidebarGalleryOpen] = useState(false);
+  const [lightboxImage, setLightboxImage] = useState<PiGalleryImage | null>(null);
+  const [deletingImageId, setDeletingImageId] = useState<string | null>(null);
   const [selectedNotebookId, setSelectedNotebookId] = useState<string | null>(null);
   const [creatingNotebook, setCreatingNotebook] = useState(false);
   const [newNotebookTitle, setNewNotebookTitle] = useState('');
@@ -803,12 +810,14 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
     Promise.all([
       fetchPiChatSessions(userId),
       fetchPiNotebooks(userId),
+      fetchPiChatImages(userId),
       fetchPiRateLimitStatus(),
     ])
-      .then(async ([sessList, nbList, rl]) => {
+      .then(async ([sessList, nbList, imgList, rl]) => {
         if (cancelled) return;
         setSessions(sessList);
         setNotebooks(nbList);
+        setGalleryImages(imgList);
         setRateLimit(rl);
 
         // If opened from LessonModal with an automatic explain prompt, start a fresh session
@@ -1047,6 +1056,7 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
       const res = await sendPiChatMessage({
         message: text,
         language: lang,
+        sessionId,
         imageBase64: pendingImg?.base64 ?? null,
         imageMimeType: pendingImg?.mimeType ?? null,
         onMeta: (meta) => {
@@ -1066,6 +1076,18 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
           ...prev,
           [res.userMessage.id]: displayImageUrl,
         }));
+        if (persistedImageUrl) {
+          setGalleryImages((prev) => [
+            {
+              id: res.userMessage.id,
+              session_id: sessionId,
+              image_url: persistedImageUrl,
+              content: res.userMessage.content || text,
+              created_at: res.userMessage.created_at || new Date().toISOString(),
+            },
+            ...prev.filter((g) => g.id !== res.userMessage.id),
+          ]);
+        }
       }
 
       // Ensure full reply is in buffer (also handles non-stream JSON fallbacks smoothly!)
@@ -1303,6 +1325,50 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
     }
   };
 
+  const handleDeleteGalleryImage = async (
+    e: React.MouseEvent,
+    img: PiGalleryImage
+  ) => {
+    e.stopPropagation();
+    if (deletingImageId) return;
+    playTapSound();
+    setDeletingImageId(img.id);
+    try {
+      await deletePiChatImage(userId, img.id, img.image_url);
+      setGalleryImages((prev) => prev.filter((g) => g.id !== img.id));
+      setMessages((prev) =>
+        prev.map((m) => (m.id === img.id ? { ...m, image_url: null } : m))
+      );
+      setMessageImages((prev) => {
+        if (!prev[img.id]) return prev;
+        const next = { ...prev };
+        delete next[img.id];
+        return next;
+      });
+      if (lightboxImage?.id === img.id) setLightboxImage(null);
+      onShowToast(
+        lang === 'en' ? 'Image deleted' : lang === 'ru' ? 'Изображение удалено' : 'Bild gelöscht'
+      );
+    } catch (err) {
+      onShowToast(err instanceof Error ? err.message : 'Bild konnte nicht gelöscht werden.');
+    } finally {
+      setDeletingImageId(null);
+    }
+  };
+
+  const handleOpenImageChat = async (img: PiGalleryImage) => {
+    setLightboxImage(null);
+    setSidebarGalleryOpen(false);
+    if (img.session_id) {
+      const targetSession = sessions.find((s) => s.id === img.session_id);
+      if (targetSession) {
+        await handleSelectSession(targetSession);
+        return;
+      }
+    }
+    setSidebarOpen(false);
+  };
+
   const handleSidebarTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
     e.stopPropagation();
     if (!sidebarOpen || e.touches.length !== 1) return;
@@ -1402,6 +1468,17 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
   }, [sessions, sidebarQuery, selectedNotebookId]);
 
   const allLabel = lang === 'en' ? 'All' : lang === 'ru' ? 'Все' : 'Alle';
+  const imagesLabel = lang === 'en' ? 'Images' : lang === 'ru' ? 'Изображения' : 'Bilder';
+  const imagesEmptyLabel =
+    lang === 'en'
+      ? 'No uploaded images yet.'
+      : lang === 'ru'
+      ? 'Загруженных изображений пока нет.'
+      : 'Noch keine hochgeladenen Bilder.';
+  const openChatLabel =
+    lang === 'en' ? 'Open chat' : lang === 'ru' ? 'Открыть чат' : 'Zum Chat';
+  const deleteImgLabel =
+    lang === 'en' ? 'Delete image' : lang === 'ru' ? 'Удалить фото' : 'Bild löschen';
   const notebooksLabel = lang === 'en' ? 'Notebooks' : lang === 'ru' ? 'Тетради' : 'Notebooks';
   const newNotebookLabel =
     lang === 'en' ? 'New notebook' : lang === 'ru' ? 'Новая тетрадь' : 'Neues Notebook';
@@ -1587,6 +1664,91 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
           )}
 
           {/* Single scrollable body matching Gemini mobile fullscreen drawer */}
+          {sidebarGalleryOpen ? (
+            <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+              <div className="shrink-0 flex items-center justify-between px-4 pb-3 border-b border-[#27272a]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    playTapSound();
+                    setSidebarGalleryOpen(false);
+                  }}
+                  className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#a1a1aa] hover:text-[#fafafa] cursor-pointer"
+                >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="m15 18-6-6 6-6" />
+                  </svg>
+                  {imagesLabel}
+                </button>
+                <span className="text-[11.5px] font-mono text-[#71717a]">
+                  {galleryImages.length}
+                </span>
+              </div>
+
+              <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar p-4">
+                {galleryImages.length === 0 ? (
+                  <p className="py-12 text-center text-[12.5px] text-[#71717a]">
+                    {imagesEmptyLabel}
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                    {galleryImages.map((img) => (
+                      <div
+                        key={img.id}
+                        onClick={() => {
+                          playTapSound();
+                          setLightboxImage(img);
+                        }}
+                        role="button"
+                        tabIndex={0}
+                        className="group relative aspect-square rounded-2xl overflow-hidden border border-[#27272a] bg-[#141416] cursor-pointer"
+                      >
+                        <img
+                          src={img.image_url}
+                          alt={img.content || 'Chat-Bild'}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        />
+                        <button
+                          type="button"
+                          disabled={deletingImageId === img.id}
+                          onClick={(e) => void handleDeleteGalleryImage(e, img)}
+                          aria-label={deleteImgLabel}
+                          title={deleteImgLabel}
+                          className="keep-dark-btn absolute top-2 right-2 w-7 h-7 rounded-full bg-[#09090b]/80 hover:bg-[#dc2626] text-[#fafafa] flex items-center justify-center transition-colors cursor-pointer"
+                        >
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="13"
+                            height="13"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          >
+                            <path d="M3 6h18" />
+                            <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+                            <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+                          </svg>
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : (
           <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-3 pb-4">
             {/* Full-width "New chat" pill */}
             <button
@@ -1611,6 +1773,42 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
                 <path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z" />
               </svg>
               <span>{t.piNewChat}</span>
+            </button>
+
+            {/* Gemini-style "Images" gallery shortcut row */}
+            <button
+              type="button"
+              onClick={() => {
+                playTapSound();
+                setSidebarGalleryOpen(true);
+                void fetchPiChatImages(userId).then(setGalleryImages);
+              }}
+              className="mt-1.5 w-full rounded-full hover:bg-[#18181b] px-4 py-2.5 text-[13.5px] font-medium text-[#e4e4e7] hover:text-[#fafafa] flex items-center justify-between gap-3 transition-colors cursor-pointer"
+            >
+              <span className="flex items-center gap-3">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="17"
+                  height="17"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.9"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="text-[#a1a1aa] shrink-0"
+                >
+                  <rect width="18" height="18" x="3" y="3" rx="2" ry="2" />
+                  <circle cx="9" cy="9" r="2" />
+                  <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
+                </svg>
+                <span>{imagesLabel}</span>
+              </span>
+              {galleryImages.length > 0 && (
+                <span className="text-[11.5px] font-mono text-[#71717a]">
+                  {galleryImages.length}
+                </span>
+              )}
             </button>
 
             {/* Notebooks Section */}
@@ -2068,7 +2266,53 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
               )}
             </div>
           </div>
+          )}
         </aside>
+
+        {/* Fullscreen Image Lightbox Preview */}
+        {lightboxImage && (
+          <div
+            onClick={() => setLightboxImage(null)}
+            className="absolute inset-0 z-50 bg-[#09090b]/92 backdrop-blur-md flex flex-col items-center justify-center p-5 gap-4"
+          >
+            <img
+              src={lightboxImage.image_url}
+              alt={lightboxImage.content || 'Chat-Bild'}
+              onClick={(e) => e.stopPropagation()}
+              className="max-w-full max-h-[62vh] rounded-2xl border border-[#27272a] object-contain shadow-2xl"
+            />
+            {lightboxImage.content && (
+              <p
+                onClick={(e) => e.stopPropagation()}
+                className="max-w-[340px] text-center text-[12px] text-[#a1a1aa] line-clamp-2"
+              >
+                {lightboxImage.content}
+              </p>
+            )}
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="flex items-center gap-2.5"
+            >
+              {lightboxImage.session_id && (
+                <button
+                  type="button"
+                  onClick={() => void handleOpenImageChat(lightboxImage)}
+                  className="keep-dark-btn rounded-full bg-[#fafafa] hover:bg-[#e4e4e7] text-[#18181b] px-4 py-2 text-[12.5px] font-semibold cursor-pointer"
+                >
+                  {openChatLabel}
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={deletingImageId === lightboxImage.id}
+                onClick={(e) => void handleDeleteGalleryImage(e, lightboxImage)}
+                className="rounded-full border border-[#dc2626]/40 bg-[#dc2626]/15 hover:bg-[#dc2626]/25 text-[#dc2626] px-4 py-2 text-[12.5px] font-semibold cursor-pointer"
+              >
+                {deleteImgLabel}
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Scrollable Editorial Chat Transcript */}
