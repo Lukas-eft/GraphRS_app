@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   resendConfirmationEmail,
   signInWithEmail,
-  signInWithGoogleOAuth,
   signUpWithOnboarding,
   tryCompleteConfirmedLogin,
 } from '../lib/api';
@@ -134,21 +133,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
   };
 
-  const handleGoogleSignIn = async () => {
+  const handleGoogleSignIn = () => {
     if (submitting || oauthLoading) return;
     setError(null);
     setInfoMsg(null);
     setOauthLoading(true);
-    try {
-      await signInWithGoogleOAuth({
-        onboarding: isSignup ? onboardingDraft : null,
-      });
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Google-Anmeldung konnte nicht gestartet werden.'
-      );
+    window.setTimeout(() => {
       setOauthLoading(false);
-    }
+      setError(
+        'Die Anmeldung über Google ist derzeit aufgrund einer ausstehenden Google-Verifizierung vorübergehend nicht verfügbar. Bitte nutze stattdessen die Anmeldung mit E-Mail und Passwort.'
+      );
+    }, 350);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
