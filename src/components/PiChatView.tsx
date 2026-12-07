@@ -680,6 +680,22 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
           : 'Was sollte ich basierend auf meinem Lernstand und meinen bisherigen Fehlern als Nächstes in Mathe üben?',
     });
 
+    items.push({
+      label:
+        lang === 'en'
+          ? 'Give me a practice problem'
+          : lang === 'ru'
+          ? 'Дай задачу для практики'
+          : 'Übungsaufgabe stellen',
+      sub: topicLabel,
+      prompt:
+        lang === 'en'
+          ? `Give me one short practice problem on "${topicLabel || 'my current math topic'}" and wait for my answer before revealing the solution.`
+          : lang === 'ru'
+          ? `Дай мне одну короткую задачу по теме «${topicLabel || 'моя текущая тема'}» и дождись моего ответа, прежде чем показывать решение.`
+          : `Stell mir eine kurze Übungsaufgabe zu „${topicLabel || 'meinem aktuellen Thema'}“ und warte auf meine Antwort, bevor du die Lösung verrätst.`,
+    });
+
     return items;
   }, [latestMistake, activeLesson, activeCourse, profile.school_type, profile.grade_level, lang, t]);
 
@@ -829,7 +845,7 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
             <Quantum size="28" speed="1.6" color={loaderColor} />
           </div>
         ) : messages.length === 0 ? (
-          <div className="flex flex-col items-center text-center pt-6 pb-2 space-y-4">
+          <div className="h-full flex flex-col items-center justify-center text-center py-6 space-y-4">
             <div className="w-24 h-24 rounded-[26px] border border-[#27272a] bg-[#141416] flex items-center justify-center">
               <PiMascot state={piMood} theme={theme} size={76} />
             </div>
@@ -839,43 +855,6 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
                 {firstName ? `${t.piWelcomeTitle.replace('!', '')}, ${firstName}!` : t.piWelcomeTitle}
               </h2>
               <p className="text-[12.5px] text-[#a1a1aa] leading-relaxed">{t.piWelcomeSub}</p>
-            </div>
-
-            {/* Personalized Quick-Start Prompts */}
-            <div className="w-full space-y-2 pt-2">
-              {quickPrompts.map((item, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  disabled={sending || isLimitReached}
-                  onClick={() => void handleSend(item.prompt)}
-                  className="w-full rounded-2xl border border-[#27272a] bg-[#141416] hover:border-[#3f3f46] hover:bg-[#18181b] px-3.5 py-3 text-left flex items-center justify-between gap-3 transition-colors disabled:opacity-45 cursor-pointer"
-                >
-                  <div className="min-w-0">
-                    <p className="text-[13px] font-semibold text-[#fafafa] leading-snug">
-                      {item.label}
-                    </p>
-                    {item.sub && (
-                      <p className="text-[11px] text-[#a1a1aa] truncate mt-0.5">{item.sub}</p>
-                    )}
-                  </div>
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    className="text-[#71717a] shrink-0"
-                  >
-                    <path d="M5 12h14" />
-                    <path d="m12 5 7 7-7 7" />
-                  </svg>
-                </button>
-              ))}
             </div>
           </div>
         ) : (
@@ -1040,6 +1019,30 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
         {errorMsg && (
           <div className="mb-2 rounded-xl border border-[#dc2626]/40 bg-[#dc2626]/10 px-3 py-2 text-[11.5px] text-[#dc2626]">
             {errorMsg}
+          </div>
+        )}
+
+        {/* Horizontal scrollable pill suggestions directly above composer */}
+        {!loadingHistory && !sending && quickPrompts.length > 0 && (
+          <div
+            className="relative mb-2.5"
+            onTouchStart={(e) => e.stopPropagation()}
+            onTouchMove={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pr-8">
+              {quickPrompts.map((item, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  disabled={sending || isLimitReached}
+                  onClick={() => void handleSend(item.prompt)}
+                  className="rounded-full border border-[#27272a] bg-[#09090b] hover:bg-[#141416] hover:border-[#3f3f46] px-3.5 py-1.5 text-[12px] font-medium text-[#fafafa] whitespace-nowrap shrink-0 transition-colors active:scale-[0.98] disabled:opacity-45 cursor-pointer"
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+            <div className="suggestions-fade-right pointer-events-none absolute inset-y-0 right-0 w-10" />
           </div>
         )}
 
