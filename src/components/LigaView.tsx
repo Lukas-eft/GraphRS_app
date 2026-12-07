@@ -10,6 +10,212 @@ interface LigaViewProps {
 
 const LEAGUE_ROMANS = ['I', 'II', 'III', 'IV', 'V'] as const;
 
+function LeagueEmblem({
+  tier,
+  stroke,
+  size = 24,
+}: {
+  tier: number;
+  stroke: string;
+  size?: number;
+}) {
+  // 5 distinct, iconic math-league emblems for Graph-Liga I..V
+  switch (tier) {
+    case 1:
+      // Liga I: Coordinate Axes & Origin (Fundament)
+      return (
+        <svg
+          width={size}
+          height={size}
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke={stroke}
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M4 20h16" />
+          <path d="M4 20V4" />
+          <path d="m7 15 4-4 3 2 5-6" />
+          <circle cx="19" cy="7" r="1.4" fill={stroke} stroke="none" />
+        </svg>
+      );
+    case 2:
+      // Liga II: Parabolic Arc & Vertex (Aufsteiger)
+      return (
+        <svg
+          width={size}
+          height={size}
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke={stroke}
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M4 19C6.5 7 17.5 7 20 19" />
+          <path d="M3 19h18" strokeOpacity="0.45" />
+          <circle cx="12" cy="10" r="2" fill={stroke} stroke="none" />
+        </svg>
+      );
+    case 3:
+      // Liga III: Geometric Delta Prism (Fortgeschritten)
+      return (
+        <svg
+          width={size}
+          height={size}
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke={stroke}
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M12 3 21 19H3L12 3Z" />
+          <path d="M12 9 16.5 17H7.5L12 9Z" strokeOpacity="0.6" />
+          <circle cx="12" cy="14.5" r="1.3" fill={stroke} stroke="none" />
+        </svg>
+      );
+    case 4:
+      // Liga IV: Master 4-Point Compass Star / Diamond (Meister)
+      return (
+        <svg
+          width={size}
+          height={size}
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke={stroke}
+          strokeWidth="1.9"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M12 2 14.9 9.1 22 12l-7.1 2.9L12 22l-2.9-7.1L2 12l7.1-2.9L12 2Z" />
+          <circle cx="12" cy="12" r="2.2" fill={stroke} stroke="none" />
+        </svg>
+      );
+    case 5:
+    default:
+      // Liga V: Crowned Grandmaster Emblem (Legende)
+      return (
+        <svg
+          width={size}
+          height={size}
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke={stroke}
+          strokeWidth="1.95"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M3 17 5.5 7.5 10 12l2-6 2 6 4.5-4.5L21 17H3Z" />
+          <path d="M4.5 20.5h15" />
+          <circle cx="12" cy="4.2" r="1.1" fill={stroke} stroke="none" />
+        </svg>
+      );
+  }
+}
+
+function LeagueShieldIcon({
+  tier,
+  state,
+}: {
+  tier: number;
+  state: 'active' | 'passed' | 'locked';
+}) {
+  const roman = LEAGUE_ROMANS[tier - 1];
+
+  // Distinct shield silhouettes that evolve from League I -> V
+  const outerPath =
+    tier === 5
+      ? 'M32 2 L59 12 L56 38 L32 69 L8 38 L5 12 Z'
+      : tier === 4
+      ? 'M32 3 L57 14 L57 35 C57 50 45 62 32 68 C19 62 7 50 7 35 V14 Z'
+      : tier === 3
+      ? 'M32 4 L56 15 V41 L32 68 L8 41 V15 Z'
+      : 'M32 4 L56 13 V34 C56 50 45 61.5 32 67.5 C19 61.5 8 50 8 34 V13 Z';
+
+  const innerPath =
+    tier === 5
+      ? 'M32 8.5 L53 16.5 L50.5 36.5 L32 62 L13.5 36.5 L11 16.5 Z'
+      : tier === 4
+      ? 'M32 9.5 L51 18 V35 C51 47 42 56.5 32 61.5 C22 56.5 13 47 13 35 V18 Z'
+      : tier === 3
+      ? 'M32 10 L50 18.5 V39.5 L32 61 L14 39.5 V18.5 Z'
+      : 'M32 10 L50 17 V34 C50 46.5 41.5 56 32 61 C22.5 56 14 46.5 14 34 V17 Z';
+
+  if (state === 'active') {
+    return (
+      <div className="relative w-[68px] h-[76px] flex items-center justify-center drop-shadow-[0_0_22px_rgba(250,250,250,0.18)]">
+        <svg viewBox="0 0 64 72" className="w-full h-full">
+          <defs>
+            <linearGradient id={`activeLeagueGrad-${tier}`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#fafafa" />
+              <stop offset="100%" stopColor="#a1a1aa" />
+            </linearGradient>
+          </defs>
+          <path
+            d={outerPath}
+            fill={`url(#activeLeagueGrad-${tier})`}
+            stroke="#fafafa"
+            strokeWidth="1.8"
+            strokeLinejoin="round"
+          />
+          <path d={innerPath} fill="#141416" stroke="#27272a" strokeWidth="1" strokeLinejoin="round" />
+        </svg>
+        <div className="absolute inset-0 flex flex-col items-center justify-center -mt-1">
+          <LeagueEmblem tier={tier} stroke="#fafafa" size={23} />
+          <span className="font-mono text-[9px] font-bold tracking-[0.14em] text-[#a1a1aa] mt-0.5 leading-none">
+            {roman}
+          </span>
+        </div>
+      </div>
+    );
+  }
+
+  if (state === 'locked') {
+    return (
+      <div className="relative w-11 h-12 flex items-center justify-center opacity-55">
+        <svg viewBox="0 0 64 72" className="w-full h-full">
+          <path
+            d={outerPath}
+            fill="#121214"
+            stroke="#27272a"
+            strokeWidth="2.4"
+            strokeDasharray="5 4"
+            strokeLinejoin="round"
+          />
+        </svg>
+        <div className="absolute inset-0 flex flex-col items-center justify-center -mt-0.5">
+          <LeagueEmblem tier={tier} stroke="#52525b" size={14} />
+          <span className="font-mono text-[7.5px] font-semibold text-[#52525b] mt-0.5 leading-none">
+            {roman}
+          </span>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative w-11 h-12 flex items-center justify-center opacity-80">
+      <svg viewBox="0 0 64 72" className="w-full h-full">
+        <path
+          d={outerPath}
+          fill="#1e1e22"
+          stroke="#52525b"
+          strokeWidth="2.2"
+          strokeLinejoin="round"
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center -mt-0.5">
+        <LeagueEmblem tier={tier} stroke="#d4d4d8" size={15} />
+        <span className="font-mono text-[8px] font-semibold text-[#a1a1aa] mt-0.5 leading-none">
+          {roman}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 function getWeekCountdownLabel(daySingle: string, dayPlural: string, hrsShort: string): string {
   const now = new Date();
   const day = now.getDay(); // 0 = Sun, 1 = Mon ... 5 = Fri, 6 = Sat
@@ -66,104 +272,14 @@ export const LigaView: React.FC<LigaViewProps> = ({
     <div className="animate-view-enter flex-1 overflow-y-auto no-scrollbar px-5 pt-4 pb-32 space-y-5 max-w-[680px] mx-auto w-full">
       {/* Duolingo-Style Centered League Shield Header */}
       <div className="pt-1 pb-4 border-b border-[#27272a] flex flex-col items-center text-center">
-        <div className="flex items-center justify-center gap-3 pt-1 pb-3.5">
-          {[1, 2, 3, 4, 5].map((tier) => {
-            const roman = ['I', 'II', 'III', 'IV', 'V'][tier - 1];
-            if (tier === activeTier) {
-              return (
-                <div
-                  key={tier}
-                  className="w-[66px] h-[74px] flex items-center justify-center drop-shadow-[0_0_20px_rgba(250,250,250,0.16)]"
-                >
-                  <svg viewBox="0 0 64 72" className="w-full h-full">
-                    <defs>
-                      <linearGradient id="activeShieldGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#fafafa" />
-                        <stop offset="100%" stopColor="#d4d4d8" />
-                      </linearGradient>
-                    </defs>
-                    <path
-                      d="M32 3 L58 13 V34 C58 51 46 63 32 69 C18 63 6 51 6 34 V13 Z"
-                      fill="url(#activeShieldGrad)"
-                      stroke="#fafafa"
-                      strokeWidth="2"
-                    />
-                    <path
-                      d="M32 9 L52 17 V34 C52 47.5 42.5 57.5 32 62.5 C21.5 57.5 12 47.5 12 34 V17 Z"
-                      fill="#141416"
-                    />
-                    <g
-                      transform="translate(20, 22)"
-                      fill="none"
-                      stroke="#fafafa"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
-                      <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
-                      <path d="M4 22h16" />
-                      <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
-                      <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
-                      <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
-                    </g>
-                  </svg>
-                </div>
-              );
-            }
-            if (tier > activeTier) {
-              return (
-                <div key={tier} className="w-11 h-12 flex items-center justify-center opacity-55">
-                  <svg viewBox="0 0 40 46" className="w-full h-full">
-                    <path
-                      d="M20 2 L36 8 V22 C36 33 28.5 40.5 20 44 C11.5 40.5 4 33 4 22 V8 Z"
-                      fill="#121214"
-                      stroke="#27272a"
-                      strokeWidth="1.6"
-                      strokeDasharray="3 2.5"
-                    />
-                    <g
-                      transform="translate(13, 15) scale(0.58)"
-                      fill="none"
-                      stroke="#71717a"
-                      strokeWidth="2.2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
-                      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-                    </g>
-                  </svg>
-                </div>
-              );
-            }
-            return (
-              <div
-                key={tier}
-                className="w-10 h-11 flex items-center justify-center opacity-70"
-              >
-                <svg viewBox="0 0 40 46" className="w-full h-full">
-                  <path
-                    d="M20 2 L36 8 V22 C36 33 28.5 40.5 20 44 C11.5 40.5 4 33 4 22 V8 Z"
-                    fill="#1e1e22"
-                    stroke="#52525b"
-                    strokeWidth="1.6"
-                  />
-                  <text
-                    x="20"
-                    y="27"
-                    textAnchor="middle"
-                    fill="#d4d4d8"
-                    fontFamily="JetBrains Mono, monospace"
-                    fontSize="11"
-                    fontWeight="600"
-                  >
-                    {roman}
-                  </text>
-                </svg>
-              </div>
-            );
-          })}
+        <div className="flex items-center justify-center gap-2.5 pt-1 pb-3.5">
+          {[1, 2, 3, 4, 5].map((tier) => (
+            <LeagueShieldIcon
+              key={tier}
+              tier={tier}
+              state={tier === activeTier ? 'active' : tier > activeTier ? 'locked' : 'passed'}
+            />
+          ))}
         </div>
 
         <h1 className="text-[24px] font-bold tracking-tight text-[#fafafa] leading-tight">
