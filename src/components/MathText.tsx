@@ -65,7 +65,7 @@ const MATH_ALLOWED_WORDS = new Set([
  * If the string already contains LaTeX commands (\frac, \sqrt, etc.), preserves them cleanly.
  */
 export function toLatex(input: string): string {
-  let s = input.trim();
+  let s = String(input ?? '').trim();
 
   // Strip surrounding $...$ if passed directly into MathFormula
   if (s.startsWith('$') && s.endsWith('$') && s.length > 2) {

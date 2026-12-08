@@ -36,6 +36,7 @@ import {
   type WorkspaceData,
 } from './lib/api';
 import { playTabSwitchSound, playTapSound, playToggleSound, setAudioPreferences } from './lib/sounds';
+import { localizeCourse, localizeLesson } from './lib/localizeContent';
 import { useI18n } from './lib/i18n';
 import { supabase } from './lib/supabase';
 import type { AppView, Course, Lesson, OnboardingDraft, Profile, Tutorial } from './types/database';
@@ -57,7 +58,7 @@ function getTodayIso(): string {
 }
 
 export function App() {
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
   const [booting, setBooting] = useState(true);
   const [userId, setUserId] = useState<string | null>(null);
   const [workspace, setWorkspace] = useState<WorkspaceData | null>(null);
@@ -450,20 +451,40 @@ export function App() {
     document.body.style.color = isLight ? '#09090b' : '#fafafa';
   }, [theme, isLight]);
 
+  const localizedCourses: Course[] = useMemo(
+    () => (workspace ? workspace.courses.map((c) => localizeCourse(c, lang)) : []),
+    [workspace, lang]
+  );
+
   const activeCourse: Course | null = useMemo(() => {
-    if (!workspace || workspace.courses.length === 0) return null;
+    if (!workspace || localizedCourses.length === 0) return null;
     return (
-      workspace.courses.find((c) => c.id === workspace.profile.active_course_id) ||
-      workspace.courses[0]
+      localizedCourses.find((c) => c.id === workspace.profile.active_course_id) ||
+      localizedCourses[0]
     );
-  }, [workspace]);
+  }, [workspace, localizedCourses]);
+
+  const localizedLessons: Lesson[] = useMemo(
+    () => (workspace ? workspace.lessons.map((l) => localizeLesson(l, lang)) : []),
+    [workspace, lang]
+  );
 
   const activeCourseLessons: Lesson[] = useMemo(() => {
-    if (!workspace || !activeCourse) return [];
-    return workspace.lessons
+    if (!activeCourse) return [];
+    return localizedLessons
       .filter((l) => l.course_id === activeCourse.id)
       .sort((a, b) => a.sort_order - b.sort_order);
-  }, [workspace, activeCourse]);
+  }, [localizedLessons, activeCourse]);
+
+  const localizedActiveLessonModal = useMemo(
+    () => (activeLessonModal ? localizeLesson(activeLessonModal, lang) : null),
+    [activeLessonModal, lang]
+  );
+
+  const localizedPreviewLessonModal = useMemo(
+    () => (previewLessonModal ? localizeLesson(previewLessonModal, lang) : null),
+    [previewLessonModal, lang]
+  );
 
   const completedTodayCount = useMemo(() => {
     if (!workspace) return 0;
@@ -627,7 +648,7 @@ export function App() {
       practicedKeys.add(key);
 
       // Prefer the original full question (with all 4 choices & tableData) from loaded lessons
-      const sourceLesson = workspace.lessons.find((l) => l.id === m.lesson_id);
+      const sourceLesson = localizedLessons.find((l) => l.id === m.lesson_id);
       const sourceQ = sourceLesson?.questions?.[m.question_index];
       if (sourceQ) {
         questions.push(sourceQ);
@@ -658,10 +679,25 @@ export function App() {
       id: '__mistakes_practice__',
       course_id: activeCourse?.id || workspace.profile.active_course_id || 'math-1',
       section_index: 0,
-      section_title: 'Schwächen-Training',
-      unit_label: 'Wiederholung',
-      title: 'Deine Schwächen üben',
-      subtitle: 'Gezielte Wiederholung deiner letzten Fehler',
+      section_title:
+        lang === 'en'
+          ? 'Weakness Training'
+          : lang === 'ru'
+          ? 'Работа над ошибками'
+          : 'Schwächen-Training',
+      unit_label: lang === 'en' ? 'Review' : lang === 'ru' ? 'Повтор' : 'Wiederholung',
+      title:
+        lang === 'en'
+          ? 'Practice your weak spots'
+          : lang === 'ru'
+          ? 'Тренировка твоих ошибок'
+          : 'Deine Schwächen üben',
+      subtitle:
+        lang === 'en'
+          ? 'Targeted review of your recent mistakes'
+          : lang === 'ru'
+          ? 'Целенаправленное повторение недавних ошибок'
+          : 'Gezielte Wiederholung deiner letzten Fehler',
       duration_minutes: Math.max(3, questions.length),
       xp_reward: 30,
       node_type: 'lesson',
@@ -1253,7 +1289,7 @@ export function App() {
               const isStreakActiveToday = streakStatus.learnedToday && liveStreakDays > 0;
               return (
                 <TopAppBar
-                  courses={workspace.courses}
+                  courses={localizedCourses}
                   activeCourse={activeCourse}
                   streakDays={liveStreakDays}
                   streakActive={isStreakActiveToday}
@@ -1474,10 +1510,10 @@ export function App() {
               onSubmitCode={handleJoinCourse}
             />
 
-            {activeLessonModal && (
+            {localizedActiveLessonModal && (
               <LessonModal
-                key={activeLessonModal.id}
-                lesson={activeLessonModal}
+                key={localizedActiveLessonModal.id}
+                lesson={localizedActiveLessonModal}
                 theme={theme}
                 exitRequestSignal={lessonExitSignal}
                 onClose={() => setActiveLessonModal(null)}
@@ -1488,10 +1524,10 @@ export function App() {
               />
             )}
 
-            {previewLessonModal && (
+            {localizedPreviewLessonModal && (
               <LessonModal
-                key={`preview-${previewLessonModal.id}`}
-                lesson={previewLessonModal}
+                key={`preview-${localizedPreviewLessonModal.id}`}
+                lesson={localizedPreviewLessonModal}
                 theme={theme}
                 previewMode
                 onClose={() => setPreviewLessonModal(null)}

@@ -238,7 +238,7 @@ export const LessonModal: React.FC<LessonModalProps> = ({
           {t.lesCancel}
         </button>
         <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
-          {previewMode ? 'Vorschau · ' : ''}
+          {previewMode ? (lang === 'en' ? 'Preview · ' : lang === 'ru' ? 'Предпросмотр · ' : 'Vorschau · ') : ''}
           {currentItem?.isReview
             ? t.lesReview
             : `${lesson.unit_label} · ${Math.min(
@@ -254,14 +254,28 @@ export const LessonModal: React.FC<LessonModalProps> = ({
           <PiMascot state="happy" theme={theme} size={132} />
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
-              {previewMode ? 'Vorschau beendet' : t.lesFinished}
+              {previewMode ? t.lesPreviewDone : t.lesFinished}
             </p>
             <h3 className="text-[24px] font-bold tracking-tight text-[#fafafa] mt-1">
               {t.lesGreatJob}
             </h3>
             <p className="text-[13px] text-[#a1a1aa] mt-1.5">
               {previewMode ? (
-                'Im Vorschau-Modus werden keine XP oder Fortschritte gespeichert.'
+                lang === 'en'
+                  ? 'No XP or progress are saved in preview mode.'
+                  : lang === 'ru'
+                  ? 'В режиме предпросмотра XP и прогресс не сохраняются.'
+                  : 'Im Vorschau-Modus werden keine XP oder Fortschritte gespeichert.'
+              ) : lang === 'en' ? (
+                <>
+                  You earned <span className="font-mono text-[#fafafa]">+{lesson.xp_reward} XP</span> and
+                  saved your progress.
+                </>
+              ) : lang === 'ru' ? (
+                <>
+                  Ты заработал <span className="font-mono text-[#fafafa]">+{lesson.xp_reward} XP</span> и
+                  сохранил свой прогресс.
+                </>
               ) : (
                 <>
                   Du hast <span className="font-mono text-[#fafafa]">+{lesson.xp_reward} XP</span> gesammelt
@@ -298,14 +312,18 @@ export const LessonModal: React.FC<LessonModalProps> = ({
         <div className="flex-1 p-6 flex flex-col items-center justify-center text-center space-y-4 bg-[#09090b]">
           <PiMascot state="thinking" theme={theme} size={110} />
           <p className="text-sm font-semibold text-[#fafafa]">
-            Für diese Lektion sind noch keine Aufgaben hinterlegt.
+            {lang === 'en'
+              ? 'No exercises have been added for this lesson yet.'
+              : lang === 'ru'
+              ? 'Для этого урока задания пока не добавлены.'
+              : 'Für diese Lektion sind noch keine Aufgaben hinterlegt.'}
           </p>
           <button
             type="button"
             onClick={onClose}
             className="keep-dark-btn rounded-full bg-[#fafafa] text-[#18181b] px-6 py-2.5 text-xs font-semibold cursor-pointer"
           >
-            Zurück zum Lernpfad
+            {t.lesBackToPath}
           </button>
         </div>
       ) : (
@@ -387,7 +405,7 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                   </p>
                   {currentItem?.isReview && (
                     <span className="shrink-0 rounded-full border border-[#3f3f46] bg-[#18181b] px-2 py-0.5 text-[9.5px] font-semibold text-[#fafafa]">
-                      Wiederholung
+                      {t.lesReview}
                     </span>
                   )}
                 </div>

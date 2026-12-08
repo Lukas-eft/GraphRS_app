@@ -433,6 +433,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
                             <p className="text-[9px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
                               {isMistakesNode
                                 ? lesson.unit_label
+                                : lang === 'en'
+                                ? 'Up next'
+                                : lang === 'ru'
+                                ? 'Далее'
                                 : "Weiter geht's"}
                             </p>
                             <p className="text-[12px] sm:text-[12.5px] font-bold text-[#fafafa] mt-1 leading-snug break-words">
@@ -440,7 +444,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
                             </p>
                             <div className="flex items-center justify-between gap-1 mt-2 text-[10.5px] text-[#a1a1aa]">
                               <span>
-                                {lesson.questions.length} Aufg. · {lesson.duration_minutes}m
+                                {lesson.questions.length}{' '}
+                                {lang === 'en' ? 'tasks' : lang === 'ru' ? 'зад.' : 'Aufg.'} ·{' '}
+                                {lesson.duration_minutes}m
                               </span>
                               <svg
                                 xmlns="http://www.w3.org/2000/svg"
