@@ -3,12 +3,14 @@ import { useI18n } from '../lib/i18n';
 
 interface AddCourseModalProps {
   open: boolean;
+  hasUnfinishedLesson?: boolean;
   onClose: () => void;
   onSubmitCode: (code: string) => Promise<void>;
 }
 
 export const AddCourseModal: React.FC<AddCourseModalProps> = ({
   open,
+  hasUnfinishedLesson = false,
   onClose,
   onSubmitCode,
 }) => {
@@ -111,6 +113,14 @@ export const AddCourseModal: React.FC<AddCourseModalProps> = ({
           />
           {error && <p className="text-[11px] text-[#dc2626] pt-0.5">{error}</p>}
         </div>
+
+        {hasUnfinishedLesson && (
+          <div className="rounded-xl border border-[#dc2626]/30 bg-[#dc2626]/10 px-3.5 py-2.5">
+            <p className="text-[11.5px] font-medium text-[#dc2626] leading-relaxed">
+              {t.addCourseWarnResetLesson}
+            </p>
+          </div>
+        )}
 
         <div className="grid grid-cols-2 gap-2.5 pt-1">
           <button
