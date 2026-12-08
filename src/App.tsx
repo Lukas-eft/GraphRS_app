@@ -10,6 +10,10 @@ import { LigaView } from './components/LigaView';
 import { OnboardingFlow } from './components/OnboardingFlow';
 import { PiChatView } from './components/PiChatView';
 import { ProfilView } from './components/ProfilView';
+import {
+  SectionCelebrationModal,
+  type SectionCelebrationData,
+} from './components/SectionCelebrationModal';
 import { SettingsView } from './components/SettingsView';
 import { TopAppBar } from './components/TopAppBar';
 import { TutorialsView } from './components/TutorialsView';
@@ -100,6 +104,7 @@ export function App() {
   const [addCourseOpen, setAddCourseOpen] = useState(false);
   const [activeLessonModal, setActiveLessonModal] = useState<Lesson | null>(null);
   const [previewLessonModal, setPreviewLessonModal] = useState<Lesson | null>(null);
+  const [sectionCelebration, setSectionCelebration] = useState<SectionCelebrationData | null>(null);
   const [activeVideoModal, setActiveVideoModal] = useState<Tutorial | null>(null);
   const [piExplainPrompt, setPiExplainPrompt] = useState<string | null>(null);
   const [settingsFocusGoal, setSettingsFocusGoal] = useState(false);
@@ -109,6 +114,7 @@ export function App() {
   const viewRef = useRef<AppView>('welcome');
   const activeLessonRef = useRef<Lesson | null>(null);
   const previewLessonRef = useRef<Lesson | null>(null);
+  const sectionCelebrationRef = useRef<SectionCelebrationData | null>(null);
   const activeVideoRef = useRef<Tutorial | null>(null);
   const addCourseOpenRef = useRef(false);
   const authModalOpenRef = useRef(false);
@@ -118,6 +124,7 @@ export function App() {
   viewRef.current = view;
   activeLessonRef.current = activeLessonModal;
   previewLessonRef.current = previewLessonModal;
+  sectionCelebrationRef.current = sectionCelebration;
   activeVideoRef.current = activeVideoModal;
   addCourseOpenRef.current = addCourseOpen;
   authModalOpenRef.current = authModalOpen;
@@ -334,6 +341,11 @@ export function App() {
 
       if (activeLessonRef.current) {
         setLessonExitSignal((n) => n + 1);
+        return;
+      }
+      if (sectionCelebrationRef.current) {
+        playTapSound();
+        setSectionCelebration(null);
         return;
       }
       if (previewLessonRef.current) {
@@ -776,8 +788,8 @@ export function App() {
     setActiveLessonModal(practiceLesson);
   };
 
-  const handleCompleteLesson = async (lesson: Lesson, score: number) => {
-    if (!userId || !workspace) return;
+  const handleCompleteLesson = async (lesson: Lesson, score: number): Promise<boolean> => {
+    if (!userId || !workspace) return false;
 
     // Targeted Weaknesses Practice session: clear practiced mistakes (buffer offline if needed)
     if (lesson.id === '__mistakes_practice__') {
@@ -805,7 +817,7 @@ export function App() {
         }
         applyClearedLocal();
         showToast(t.toastMistakesDone);
-        return;
+        return false;
       }
 
       try {
@@ -818,13 +830,61 @@ export function App() {
       }
       applyClearedLocal();
       showToast(t.toastMistakesDone);
-      return;
+      return false;
     }
 
     // Completing a normal lesson re-enables weaknesses practice if new mistakes exist
     setMistakesPausedAfterPractice(false);
 
-    const completeOfflineLocally = () => {
+    // Detect transition from incomplete -> 100% completed for this lesson's section
+    const currentSectionIndex = lesson.section_index ?? 1;
+    const courseLessons = localizedLessons.filter((l) => l.course_id === lesson.course_id);
+    const sectionLessons = courseLessons.filter(
+      (l) => (l.section_index ?? 1) === currentSectionIndex
+    );
+    const wasSectionComplete =
+      sectionLessons.length > 0 &&
+      sectionLessons.every((l) => Boolean(workspace.lessonProgress[l.id]));
+    const isNowSectionComplete =
+      sectionLessons.length > 0 &&
+      sectionLessons.every(
+        (l) => l.id === lesson.id || Boolean(workspace.lessonProgress[l.id])
+      );
+    const justCompletedSection = !wasSectionComplete && isNowSectionComplete;
+
+    const triggerSectionCelebrationIfNeeded = (updatedTotalXp: number): boolean => {
+      if (!justCompletedSection) return false;
+      const nextSectionLesson =
+        courseLessons
+          .filter((l) => (l.section_index ?? 1) > currentSectionIndex)
+          .sort(
+            (a, b) =>
+              (a.section_index ?? 1) - (b.section_index ?? 1) ||
+              a.sort_order - b.sort_order
+          )[0] || null;
+
+      const xpEarnedInSection = sectionLessons.reduce(
+        (sum, l) => sum + (l.xp_reward || 0),
+        0
+      );
+
+      setActiveLessonModal(null);
+      setSectionCelebration({
+        sectionIndex: currentSectionIndex,
+        sectionTitle:
+          sectionLessons[0]?.section_title ||
+          lesson.section_title ||
+          `${t.secCelSectionPrefix} ${currentSectionIndex}`,
+        lessonsCompleted: sectionLessons.length,
+        xpEarnedInSection,
+        totalXp: updatedTotalXp,
+        nextSectionIndex: nextSectionLesson ? nextSectionLesson.section_index ?? 1 : null,
+        nextSectionTitle: nextSectionLesson ? nextSectionLesson.section_title ?? null : null,
+      });
+      return true;
+    };
+
+    const completeOfflineLocally = (): boolean => {
       const nextQ = enqueueOfflineOp(userId, {
         type: 'complete_lesson',
         lessonId: lesson.id,
@@ -834,11 +894,11 @@ export function App() {
       const { workspace: nextWs } = applyOfflineLessonCompletion(workspace, lesson, score);
       setWorkspace(nextWs);
       showToast(t.toastOfflineLessonSaved);
+      return triggerSectionCelebrationIfNeeded(nextWs.profile.total_xp);
     };
 
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
-      completeOfflineLocally();
-      return;
+      return completeOfflineLocally();
     }
 
     try {
@@ -867,10 +927,11 @@ export function App() {
         saveWorkspaceSnapshot(userId, nextWs);
         return nextWs;
       });
+
+      return triggerSectionCelebrationIfNeeded(profile.total_xp);
     } catch (err) {
       if (isNetworkOfflineError(err)) {
-        completeOfflineLocally();
-        return;
+        return completeOfflineLocally();
       }
       throw err;
     }
@@ -1191,6 +1252,7 @@ export function App() {
     if (!start || start.blocked || e.touches.length !== 1) return;
     if (
       activeLessonModal ||
+      sectionCelebration ||
       previewLessonModal ||
       addCourseOpen ||
       authModalOpen ||
@@ -1279,6 +1341,7 @@ export function App() {
     // Never hijack swipes while modals are open
     if (
       activeLessonModal ||
+      sectionCelebration ||
       previewLessonModal ||
       addCourseOpen ||
       authModalOpen ||
@@ -1722,6 +1785,14 @@ export function App() {
                 onCompleteLesson={async () => {}}
                 onOpenRelatedTutorial={handleOpenRelatedTutorial}
                 onAskPiExplain={(prompt) => setPiExplainPrompt(prompt)}
+              />
+            )}
+
+            {sectionCelebration && (
+              <SectionCelebrationModal
+                data={sectionCelebration}
+                theme={theme}
+                onClose={() => setSectionCelebration(null)}
               />
             )}
 

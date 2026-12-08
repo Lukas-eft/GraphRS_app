@@ -318,6 +318,101 @@ input[type='range'].ob-range-slider::-moz-range-thumb {
   background: #fafafa;
 }
 
+@keyframes section-ring-expand {
+  0% {
+    transform: scale(0.55);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(1.95);
+    opacity: 0;
+  }
+}
+
+@keyframes section-spark-burst {
+  0% {
+    transform: translate(-50%, -50%) translate(0px, 0px) scale(0.4) rotate(0deg);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translate(-50%, -50%) translate(var(--tx, 0px), var(--ty, 0px)) scale(1.05) rotate(var(--rot, 18deg));
+    opacity: 0;
+  }
+}
+
+@keyframes section-pi-pop {
+  0% {
+    transform: scale(0.55) translateY(20px);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.06) translateY(-4px);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) translateY(0px);
+    opacity: 1;
+  }
+}
+
+@keyframes section-pi-float {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes section-stagger-up {
+  0% {
+    transform: translateY(14px);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0px);
+    opacity: 1;
+  }
+}
+
+@keyframes section-check-draw {
+  0% {
+    stroke-dashoffset: 32;
+    opacity: 0.2;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+.animate-section-ring {
+  animation: section-ring-expand 1.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-section-spark {
+  animation: section-spark-burst 1.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-section-pi {
+  animation:
+    section-pi-pop 0.55s cubic-bezier(0.22, 1, 0.36, 1) both,
+    section-pi-float 3.2s ease-in-out 0.6s infinite;
+}
+
+.animate-section-up {
+  animation: section-stagger-up 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-section-check {
+  stroke-dasharray: 32;
+  stroke-dashoffset: 32;
+  animation: section-check-draw 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.25s forwards;
+}
+
 /* Live Light Mode override matching 10_einstellungen_light.png & design_tokens.css */
 .app-shell.phone-light {
   background: #fafafa !important;

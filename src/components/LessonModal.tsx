@@ -26,7 +26,7 @@ interface LessonModalProps {
   previewMode?: boolean;
   exitRequestSignal?: number;
   onClose: () => void;
-  onCompleteLesson: (lesson: Lesson, score: number) => Promise<void>;
+  onCompleteLesson: (lesson: Lesson, score: number) => Promise<boolean | void>;
   onRecordMistake?: (payload: LessonMistakePayload) => void;
   onOpenRelatedTutorial: (tutorialId: string | null) => void;
   onAskPiExplain?: (prompt: string) => void;
@@ -212,7 +212,10 @@ export const LessonModal: React.FC<LessonModalProps> = ({
         return;
       }
       try {
-        await onCompleteLesson(lesson, finalScore);
+        const triggeredSectionCelebration = await onCompleteLesson(lesson, finalScore);
+        if (triggeredSectionCelebration) {
+          return;
+        }
         playLessonCompleteSound();
         setFinished(true);
       } catch (err) {
