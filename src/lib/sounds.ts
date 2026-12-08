@@ -102,6 +102,23 @@ export function playLessonCompleteSound() {
   playTone(ctx, 440.0, 0.27, 0.45, 0.05, 'sine');
 }
 
+/** Multi-beat celebratory haptic & ascending major-7th/octave arpeggio on completing a full section */
+export function playSectionCompleteSound() {
+  vibrate([20, 45, 20, 45, 30, 50, 55]);
+  if (!globalSoundEnabled) return;
+  const ctx = getCtx();
+  if (!ctx) return;
+
+  // C5 -> E5 -> G5 -> B5 -> C6 with warm octave bass shimmer
+  playTone(ctx, 523.25, 0.0, 0.18, 0.09, 'sine');
+  playTone(ctx, 659.25, 0.09, 0.18, 0.095, 'sine');
+  playTone(ctx, 783.99, 0.18, 0.2, 0.1, 'sine');
+  playTone(ctx, 987.77, 0.27, 0.24, 0.1, 'sine');
+  playTone(ctx, 1046.5, 0.37, 0.65, 0.12, 'sine');
+  playTone(ctx, 523.25, 0.37, 0.65, 0.06, 'sine');
+  playTone(ctx, 261.63, 0.37, 0.65, 0.04, 'triangle');
+}
+
 /** Crisp tactile UI pop for tab switches & starting lessons */
 export function playTapSound() {
   vibrate(8);
