@@ -1,10 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import {
   createCourseAsAdmin,
+  deleteCourseAsAdmin,
   deleteLessonAsAdmin,
   upsertLessonAsAdmin,
 } from '../../lib/api';
 import { SCHOOL_CONFIGS, getSchoolConfig } from '../../lib/curriculum';
+import { useI18n } from '../../lib/i18n';
 import type { Course, Lesson, LessonQuestion, Tutorial } from '../../types/database';
 import { AppleWheelSelect } from '../AppleWheelSelect';
 import { MathFormula, SmartMath } from '../MathText';
@@ -141,9 +143,12 @@ export const AdminLessonEditor: React.FC<AdminLessonEditorProps> = ({
   onShowToast,
   onCatalogSynced,
 }) => {
+  const { t } = useI18n();
   const [selectedCourseId, setSelectedCourseId] = useState<string>(courses[0]?.id || 'math-1');
   const [courseSearch, setCourseSearch] = useState('');
   const [showNewCourse, setShowNewCourse] = useState(false);
+  const [confirmDeleteCourse, setConfirmDeleteCourse] = useState(false);
+  const [deletingCourse, setDeletingCourse] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [templateMenuOpen, setTemplateMenuOpen] = useState(false);
   const [mobilePane, setMobilePane] = useState<'list' | 'editor'>('list');
@@ -213,6 +218,39 @@ export const AdminLessonEditor: React.FC<AdminLessonEditorProps> = ({
     setActiveQIdx(0);
     setFormError(null);
     setConfirmDeleteActive(false);
+    setConfirmDeleteCourse(false);
+  };
+
+  const handleDeleteSelectedCourse = async () => {
+    const targetCourse = courses.find((c) => c.id === selectedCourseId);
+    if (!targetCourse) return;
+    if (!confirmDeleteCourse) {
+      setConfirmDeleteCourse(true);
+      return;
+    }
+    setDeletingCourse(true);
+    try {
+      await deleteCourseAsAdmin(targetCourse.id);
+      const nextCourses = courses.filter((c) => c.id !== targetCourse.id);
+      const nextLessons = lessons.filter((l) => l.course_id !== targetCourse.id);
+      onCoursesChange(nextCourses);
+      onLessonsChange(nextLessons);
+      const fallbackId = nextCourses[0]?.id || '';
+      setSelectedCourseId(fallbackId);
+      setDraft(
+        createEmptyLessonDraft(
+          fallbackId,
+          nextLessons.filter((l) => l.course_id === fallbackId)
+        )
+      );
+      setConfirmDeleteCourse(false);
+      await onCatalogSynced();
+      onShowToast(`${t.admCourseDeletedToast} ${targetCourse.title}`);
+    } catch (err) {
+      onShowToast(err instanceof Error ? err.message : 'Löschen fehlgeschlagen.');
+    } finally {
+      setDeletingCourse(false);
+    }
   };
 
   const handleLoadLesson = (l: Lesson, asDuplicate = false) => {
@@ -601,6 +639,29 @@ export const AdminLessonEditor: React.FC<AdminLessonEditorProps> = ({
               onChange={handleSelectCourse}
               placeholder="Kurs wählen..."
             />
+
+            {courses.length > 0 && selectedCourseId && (
+              <div className="flex items-center justify-end gap-2 pt-1">
+                {confirmDeleteCourse && (
+                  <button
+                    type="button"
+                    disabled={deletingCourse}
+                    onClick={() => setConfirmDeleteCourse(false)}
+                    className="rounded-lg border border-[#27272a] bg-[#09090b] hover:bg-[#18181b] px-2.5 py-1 text-[11px] font-medium text-[#a1a1aa] hover:text-[#fafafa] transition-colors cursor-pointer"
+                  >
+                    {t.setCancel}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={deletingCourse}
+                  onClick={() => void handleDeleteSelectedCourse()}
+                  className="rounded-lg border border-[#dc2626]/35 bg-[#dc2626]/10 hover:bg-[#dc2626]/20 disabled:opacity-50 px-2.5 py-1 text-[11px] font-semibold text-[#dc2626] transition-colors cursor-pointer"
+                >
+                  {confirmDeleteCourse ? t.admDeleteCourseConfirm : t.admDeleteCourse}
+                </button>
+              </div>
+            )}
           </div>
         </div>
 

@@ -129,6 +129,7 @@ export const TeacherStudioView: React.FC<TeacherStudioViewProps> = ({
   const [editCourseDesc, setEditCourseDesc] = useState('');
   const [savingCourse, setSavingCourse] = useState(false);
   const [confirmDeleteCourse, setConfirmDeleteCourse] = useState(false);
+  const [confirmDeleteCardId, setConfirmDeleteCardId] = useState<string | null>(null);
 
   // Lesson editor state
   const [lessonDraft, setLessonDraft] = useState<LessonDraftState | null>(null);
@@ -820,18 +821,56 @@ export const TeacherStudioView: React.FC<TeacherStudioViewProps> = ({
                               </span>
                             </div>
 
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setSelectedCourseId(course.id);
-                                setCourseTab('lessons');
-                                setLessonDraft(null);
-                                setVideoDraft(null);
-                              }}
-                              className="keep-dark-btn rounded-xl bg-[#fafafa] hover:bg-[#e4e4e7] px-3.5 py-1.5 text-[12px] font-semibold text-[#18181b] transition-colors cursor-pointer"
-                            >
-                              {t.tsEditCourse}
-                            </button>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                disabled={savingCourse}
+                                onClick={async () => {
+                                  if (confirmDeleteCardId !== course.id) {
+                                    setConfirmDeleteCardId(course.id);
+                                    return;
+                                  }
+                                  setSavingCourse(true);
+                                  try {
+                                    await deleteCourseAsTeacher(userId, course.id);
+                                    setCourses((prev) => prev.filter((c) => c.id !== course.id));
+                                    setLessons((prev) =>
+                                      prev.filter((l) => l.course_id !== course.id)
+                                    );
+                                    setTutorials((prev) =>
+                                      prev.filter((tut) => tut.course_id !== course.id)
+                                    );
+                                    setConfirmDeleteCardId(null);
+                                    onShowToast(t.tsCourseDeletedToast);
+                                    void onCatalogSynced();
+                                  } catch (err) {
+                                    onShowToast(
+                                      err instanceof Error ? err.message : t.toastSaveFailed
+                                    );
+                                  } finally {
+                                    setSavingCourse(false);
+                                  }
+                                }}
+                                className="rounded-xl border border-[#dc2626]/35 bg-[#dc2626]/10 hover:bg-[#dc2626]/20 disabled:opacity-50 px-2.5 py-1.5 text-[11.5px] font-semibold text-[#dc2626] transition-colors cursor-pointer"
+                              >
+                                {confirmDeleteCardId === course.id
+                                  ? t.tsDeleteCourseConfirm
+                                  : t.tsDeleteLesson}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedCourseId(course.id);
+                                  setCourseTab('lessons');
+                                  setLessonDraft(null);
+                                  setVideoDraft(null);
+                                  setConfirmDeleteCardId(null);
+                                }}
+                                className="keep-dark-btn rounded-xl bg-[#fafafa] hover:bg-[#e4e4e7] px-3.5 py-1.5 text-[12px] font-semibold text-[#18181b] transition-colors cursor-pointer"
+                              >
+                                {t.tsEditCourse}
+                              </button>
+                            </div>
                           </div>
                         </div>
                       );

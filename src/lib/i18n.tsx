@@ -611,6 +611,15 @@ const TRANSLATIONS = {
     courseSwitchWarnStay: 'Im aktuellen Kurs bleiben',
     addCourseWarnResetLesson:
       'Hinweis: Deine aktuell angefangene Lektion wird beim Kurswechsel beendet und auf 0 zurückgesetzt.',
+    topLeaveCourseAria: 'Aus Kurs austreten',
+    leaveCourseTitle: 'Aus Kurs austreten?',
+    leaveCourseSub:
+      'Möchtest du diesen Lehrerkurs wirklich verlassen? Du kannst ihm später jederzeit erneut über den Kurs-Code beitreten.',
+    leaveCourseConfirm: 'Aus Kurs austreten',
+    leaveCourseToast: 'Du bist aus dem Kurs ausgetreten:',
+    admDeleteCourse: 'Kurs löschen',
+    admDeleteCourseConfirm: 'Wirklich löschen?',
+    admCourseDeletedToast: 'Kurs gelöscht:',
   },
   en: {
     devicePhone: 'Phone',
@@ -1149,6 +1158,15 @@ const TRANSLATIONS = {
     courseSwitchWarnStay: 'Stay in current course',
     addCourseWarnResetLesson:
       'Note: Your currently started lesson will be ended and reset to 0 when switching courses.',
+    topLeaveCourseAria: 'Leave course',
+    leaveCourseTitle: 'Leave course?',
+    leaveCourseSub:
+      'Do you really want to leave this teacher course? You can rejoin anytime later using the course code.',
+    leaveCourseConfirm: 'Leave course',
+    leaveCourseToast: 'You left the course:',
+    admDeleteCourse: 'Delete course',
+    admDeleteCourseConfirm: 'Really delete?',
+    admCourseDeletedToast: 'Course deleted:',
   },
   ru: {
     devicePhone: 'Телефон',
@@ -1687,6 +1705,15 @@ const TRANSLATIONS = {
     courseSwitchWarnStay: 'Остаться в текущем курсе',
     addCourseWarnResetLesson:
       'Внимание: текущий начатый урок будет завершён и сброшен на 0 при смене курса.',
+    topLeaveCourseAria: 'Выйти из курса',
+    leaveCourseTitle: 'Выйти из курса?',
+    leaveCourseSub:
+      'Ты действительно хочешь покинуть этот курс учителя? Ты сможешь вернуться в любой момент по коду курса.',
+    leaveCourseConfirm: 'Выйти из курса',
+    leaveCourseToast: 'Ты вышел из курса:',
+    admDeleteCourse: 'Удалить курс',
+    admDeleteCourseConfirm: 'Точно удалить?',
+    admCourseDeletedToast: 'Курс удалён:',
   },
 } as const;
 

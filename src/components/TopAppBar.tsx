@@ -5,9 +5,11 @@ import type { Course } from '../types/database';
 interface TopAppBarProps {
   courses: Course[];
   activeCourse: Course | null;
+  currentUserId?: string | null;
   streakDays: number;
   streakActive?: boolean;
   onSelectCourse: (course: Course) => void;
+  onRequestLeaveCourse?: (course: Course) => void;
   onOpenAddCourse: () => void;
   onStreakClick: () => void;
 }
@@ -15,9 +17,11 @@ interface TopAppBarProps {
 export const TopAppBar: React.FC<TopAppBarProps> = ({
   courses,
   activeCourse,
+  currentUserId = null,
   streakDays,
   streakActive = false,
   onSelectCourse,
+  onRequestLeaveCourse,
   onOpenAddCourse,
   onStreakClick,
 }) => {
@@ -78,45 +82,80 @@ export const TopAppBar: React.FC<TopAppBarProps> = ({
             <div className="space-y-0.5">
               {courses.map((course) => {
                 const isSelected = course.id === activeCourse?.id;
+                const canLeaveCourse =
+                  Boolean(onRequestLeaveCourse) &&
+                  Boolean(course.is_teacher_course) &&
+                  !course.is_default &&
+                  course.created_by !== currentUserId;
                 return (
-                  <button
-                    key={course.id}
-                    type="button"
-                    onClick={() => {
-                      onSelectCourse(course);
-                      setMenuOpen(false);
-                    }}
-                    className={
-                      isSelected
-                        ? 'w-full text-left px-2.5 py-1.5 rounded-lg text-[11.5px] font-medium text-[#fafafa] bg-[#27272a]/70 flex items-center justify-between gap-2 cursor-pointer'
-                        : 'w-full text-left px-2.5 py-1.5 rounded-lg text-[11.5px] font-medium text-[#a1a1aa] hover:text-[#fafafa] hover:bg-[#18181b] flex items-center justify-between gap-2 cursor-pointer'
-                    }
-                  >
-                    <div className="min-w-0 flex items-center gap-1.5">
-                      <span className="truncate">{course.title}</span>
-                      {course.is_teacher_course && (
-                        <span className="shrink-0 rounded border border-[#27272a] bg-[#0e0e10] px-1 py-0 text-[9px] font-mono font-semibold text-[#a1a1aa]">
-                          {course.code || t.topTeacherTag}
-                        </span>
+                  <div key={course.id} className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSelectCourse(course);
+                        setMenuOpen(false);
+                      }}
+                      className={
+                        isSelected
+                          ? 'flex-1 min-w-0 text-left px-2.5 py-1.5 rounded-lg text-[11.5px] font-medium text-[#fafafa] bg-[#27272a]/70 flex items-center justify-between gap-2 cursor-pointer'
+                          : 'flex-1 min-w-0 text-left px-2.5 py-1.5 rounded-lg text-[11.5px] font-medium text-[#a1a1aa] hover:text-[#fafafa] hover:bg-[#18181b] flex items-center justify-between gap-2 cursor-pointer'
+                      }
+                    >
+                      <div className="min-w-0 flex items-center gap-1.5">
+                        <span className="truncate">{course.title}</span>
+                        {course.is_teacher_course && (
+                          <span className="shrink-0 rounded border border-[#27272a] bg-[#0e0e10] px-1 py-0 text-[9px] font-mono font-semibold text-[#a1a1aa]">
+                            {course.code || t.topTeacherTag}
+                          </span>
+                        )}
+                      </div>
+                      {isSelected && (
+                        <svg
+                          className="shrink-0 text-[#fafafa]"
+                          xmlns="http://www.w3.org/2000/svg"
+                          width="13"
+                          height="13"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2.4"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <polyline points="20 6 9 17 4 12" />
+                        </svg>
                       )}
-                    </div>
-                    {isSelected && (
-                      <svg
-                        className="shrink-0 text-[#fafafa]"
-                        xmlns="http://www.w3.org/2000/svg"
-                        width="13"
-                        height="13"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2.4"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
+                    </button>
+                    {canLeaveCourse && (
+                      <button
+                        type="button"
+                        aria-label={t.topLeaveCourseAria}
+                        title={t.topLeaveCourseAria}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setMenuOpen(false);
+                          onRequestLeaveCourse?.(course);
+                        }}
+                        className="shrink-0 w-7 h-7 rounded-lg flex items-center justify-center text-[#71717a] hover:text-[#dc2626] hover:bg-[#dc2626]/10 transition-colors cursor-pointer"
                       >
-                        <polyline points="20 6 9 17 4 12" />
-                      </svg>
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          width="13"
+                          height="13"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                          <polyline points="16 17 21 12 16 7" />
+                          <line x1="21" y1="12" x2="9" y2="12" />
+                        </svg>
+                      </button>
                     )}
-                  </button>
+                  </div>
                 );
               })}
             </div>
