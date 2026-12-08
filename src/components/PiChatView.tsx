@@ -1195,7 +1195,7 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
       const hist = await fetchPiChatHistory(userId, session.id);
       setMessages(hist);
     } catch {
-      onShowToast('Chat konnte nicht geladen werden.');
+      onShowToast(t.toastChatLoadFailed);
     } finally {
       setLoadingHistory(false);
     }
@@ -1222,7 +1222,7 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
       }
       onShowToast(t.piChatDeletedToast);
     } catch (err) {
-      onShowToast(err instanceof Error ? err.message : 'Chat konnte nicht gelöscht werden.');
+      onShowToast(err instanceof Error ? err.message : t.toastChatDeleteFailed);
     } finally {
       setDeletingSessionId(null);
     }
@@ -1249,7 +1249,7 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
       setSessions((prev) => prev.map((s) => (s.id === sessionId ? updated : s)));
       setRenamingSessionId(null);
     } catch (err) {
-      onShowToast(err instanceof Error ? err.message : 'Chat konnte nicht umbenannt werden.');
+      onShowToast(err instanceof Error ? err.message : t.toastChatRenameFailed);
     } finally {
       setSavingRename(false);
     }
@@ -1270,7 +1270,7 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
       setCreatingNotebook(false);
       playTapSound();
     } catch (err) {
-      onShowToast(err instanceof Error ? err.message : 'Notebook konnte nicht erstellt werden.');
+      onShowToast(err instanceof Error ? err.message : t.toastNotebookError);
     }
   };
 
@@ -1305,7 +1305,7 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
         setNotebookNotesDraft('');
       }
     } catch (err) {
-      onShowToast(err instanceof Error ? err.message : 'Notebook konnte nicht gelöscht werden.');
+      onShowToast(err instanceof Error ? err.message : t.toastNotebookError);
     }
   };
 
@@ -1321,7 +1321,7 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
       const updated = await assignPiSessionNotebook(userId, sessionId, notebookId);
       setSessions((prev) => prev.map((s) => (s.id === sessionId ? updated : s)));
     } catch (err) {
-      onShowToast(err instanceof Error ? err.message : 'Zuordnung fehlgeschlagen.');
+      onShowToast(err instanceof Error ? err.message : t.toastSaveFailed);
     }
   };
 
@@ -1350,7 +1350,7 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
         lang === 'en' ? 'Image deleted' : lang === 'ru' ? 'Изображение удалено' : 'Bild gelöscht'
       );
     } catch (err) {
-      onShowToast(err instanceof Error ? err.message : 'Bild konnte nicht gelöscht werden.');
+      onShowToast(err instanceof Error ? err.message : t.toastSaveFailed);
     } finally {
       setDeletingImageId(null);
     }

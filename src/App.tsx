@@ -23,6 +23,7 @@ import {
   deleteExerciseMistakesInDb,
   fetchRealLeaderboard,
   fetchTutorialsAndProgress,
+  flushOfflineQueue,
   joinCourseByCode,
   loadUserWorkspace,
   recordExerciseMistakeInDb,
@@ -35,9 +36,21 @@ import {
   verifyActiveSession,
   type WorkspaceData,
 } from './lib/api';
+import {
+  applyOfflineLessonCompletion,
+  enqueueOfflineOp,
+  getOfflineQueue,
+  isNetworkOfflineError,
+  saveWorkspaceSnapshot,
+} from './lib/offlineStore';
+import {
+  getLocalizedBranchShortLabel,
+  getLocalizedGradeLabel,
+  getLocalizedSchoolLabel,
+} from './lib/curriculum';
 import { playTabSwitchSound, playTapSound, playToggleSound, setAudioPreferences } from './lib/sounds';
 import { localizeCourse, localizeLesson } from './lib/localizeContent';
-import { useI18n } from './lib/i18n';
+import { pickLang, useI18n } from './lib/i18n';
 import { supabase } from './lib/supabase';
 import type { AppView, Course, Lesson, OnboardingDraft, Profile, Tutorial } from './types/database';
 
@@ -203,13 +216,13 @@ export function App() {
         if (err instanceof AccountRevokedError) {
           handleRevokedSession(err.message);
         } else {
-          showToast(err instanceof Error ? err.message : 'Fehler beim Laden der Daten.');
+          showToast(err instanceof Error ? err.message : t.toastLoadFailed);
         }
       } finally {
         setBooting(false);
       }
     },
-    [showToast, handleRevokedSession]
+    [showToast, handleRevokedSession, t.toastLoadFailed]
   );
 
   useEffect(() => {
@@ -497,7 +510,7 @@ export function App() {
     setAuthModalOpen(false);
     setBooting(true);
     await hydrateUser(uid, 'home');
-    showToast(isSignup ? 'Willkommen bei Graph.rs(a)!' : 'Erfolgreich angemeldet');
+    showToast(isSignup ? t.toastWelcomeSignup : t.toastLoggedIn);
   };
 
   const handleUpdateProfile = async (patch: Partial<Profile>, toast?: string) => {
@@ -543,7 +556,7 @@ export function App() {
       // Rollback optimistic update on failure
       setAudioPreferences(previousProfile.sound_effects, previousProfile.haptic_feedback);
       setWorkspace((prev) => (prev ? { ...prev, profile: previousProfile } : prev));
-      showToast(err instanceof Error ? err.message : 'Speichern fehlgeschlagen.');
+      showToast(err instanceof Error ? err.message : t.toastSaveFailed);
     }
   };
 
@@ -561,9 +574,9 @@ export function App() {
           ),
         };
       });
-      showToast('Profilbild aktualisiert!');
+      showToast(t.toastAvatarUpdated);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Profilbild konnte nicht hochgeladen werden.');
+      showToast(err instanceof Error ? err.message : t.toastAvatarUploadFailed);
     }
   };
 
@@ -581,16 +594,16 @@ export function App() {
           ),
         };
       });
-      showToast('Profilbild entfernt');
+      showToast(t.toastAvatarRemoved);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Profilbild konnte nicht entfernt werden.');
+      showToast(err instanceof Error ? err.message : t.toastAvatarRemoveFailed);
     }
   };
 
   const handleSelectCourse = async (course: Course) => {
     await handleUpdateProfile(
       { active_course_id: course.id },
-      `Kurs gewechselt: ${course.title}`
+      `${t.toastCourseSwitched} ${course.title}`
     );
   };
 
@@ -610,20 +623,74 @@ export function App() {
         lessons: [...prev.lessons, ...newLessons],
       };
     });
-    showToast(`Kurs „${course.title}“ hinzugefügt!`);
+    showToast(`${t.toastCourseAddedPrefix}${course.title}${t.toastCourseAddedSuffix}`);
   };
 
   const [isOffline, setIsOffline] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? !navigator.onLine : false
   );
+  const [pendingSyncCount, setPendingSyncCount] = useState<number>(0);
+  const syncingOfflineRef = useRef(false);
   const [mistakesPausedAfterPractice, setMistakesPausedAfterPractice] = useState(false);
   const practicedMistakeIdsRef = useRef<string[]>([]);
+
+  useEffect(() => {
+    setPendingSyncCount(userId ? getOfflineQueue(userId).length : 0);
+  }, [userId]);
+
+  const syncPendingOfflineData = useCallback(
+    async (uid: string, showResultToast = true) => {
+      if (!uid || syncingOfflineRef.current) return;
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+      const queued = getOfflineQueue(uid);
+      if (queued.length === 0) {
+        setPendingSyncCount(0);
+        return;
+      }
+      syncingOfflineRef.current = true;
+      try {
+        const res = await flushOfflineQueue(uid);
+        setPendingSyncCount(res.remaining);
+        if (res.syncedTotal > 0) {
+          try {
+            const fresh = await loadUserWorkspace(uid);
+            setWorkspace(fresh);
+          } catch {
+            // ignore transient reload error; state already optimistically updated
+          }
+          if (showResultToast) {
+            const suffix = t.toastSyncedSuffix ? ` ${t.toastSyncedSuffix}` : '';
+            showToast(`${t.toastSyncedPrefix} ${res.syncedTotal}${suffix}`);
+          }
+        }
+      } catch (err) {
+        if (err instanceof AccountRevokedError) {
+          handleRevokedSession(err.message);
+        }
+      } finally {
+        syncingOfflineRef.current = false;
+      }
+    },
+    [handleRevokedSession, showToast, t.toastSyncedPrefix, t.toastSyncedSuffix]
+  );
+
+  // Flush any buffered offline lessons whenever user loads workspace while online
+  useEffect(() => {
+    if (userId && !isOffline && getOfflineQueue(userId).length > 0) {
+      void syncPendingOfflineData(userId, true);
+    }
+  }, [userId, isOffline, syncPendingOfflineData]);
 
   useEffect(() => {
     const onOffline = () => setIsOffline(true);
     const onOnline = () => {
       setIsOffline(false);
-      showToast('Wieder online');
+      const uid = activeUserIdRef.current;
+      if (uid && getOfflineQueue(uid).length > 0) {
+        void syncPendingOfflineData(uid, true);
+      } else {
+        showToast(t.toastBackOnline);
+      }
     };
     window.addEventListener('offline', onOffline);
     window.addEventListener('online', onOnline);
@@ -631,7 +698,7 @@ export function App() {
       window.removeEventListener('offline', onOffline);
       window.removeEventListener('online', onOnline);
     };
-  }, [showToast]);
+  }, [showToast, syncPendingOfflineData, t.toastBackOnline]);
 
   const handleStartMistakesPractice = () => {
     if (!workspace || workspace.recentMistakes.length === 0) return;
@@ -712,60 +779,132 @@ export function App() {
   const handleCompleteLesson = async (lesson: Lesson, score: number) => {
     if (!userId || !workspace) return;
 
-    // Targeted Weaknesses Practice session: clear practiced mistakes from Supabase and advance to normal lessons
+    // Targeted Weaknesses Practice session: clear practiced mistakes (buffer offline if needed)
     if (lesson.id === '__mistakes_practice__') {
       const idsToClear = practicedMistakeIdsRef.current;
       practicedMistakeIdsRef.current = [];
       setMistakesPausedAfterPractice(true);
+
+      const applyClearedLocal = () => {
+        const clearedSet = new Set(idsToClear);
+        setWorkspace((prev) => {
+          if (!prev) return prev;
+          const next = {
+            ...prev,
+            recentMistakes: prev.recentMistakes.filter((m) => !clearedSet.has(m.id)),
+          };
+          saveWorkspaceSnapshot(userId, next);
+          return next;
+        });
+      };
+
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        if (idsToClear.length > 0) {
+          const nextQ = enqueueOfflineOp(userId, { type: 'delete_mistakes', mistakeIds: idsToClear });
+          setPendingSyncCount(nextQ.length);
+        }
+        applyClearedLocal();
+        showToast(t.toastMistakesDone);
+        return;
+      }
+
       try {
         await deleteExerciseMistakesInDb(userId, idsToClear);
-      } catch {
-        // non-fatal
+      } catch (err) {
+        if (isNetworkOfflineError(err) && idsToClear.length > 0) {
+          const nextQ = enqueueOfflineOp(userId, { type: 'delete_mistakes', mistakeIds: idsToClear });
+          setPendingSyncCount(nextQ.length);
+        }
       }
-      const clearedSet = new Set(idsToClear);
-      setWorkspace((prev) =>
-        prev
-          ? {
-              ...prev,
-              recentMistakes: prev.recentMistakes.filter((m) => !clearedSet.has(m.id)),
-            }
-          : prev
-      );
-      showToast('Schwächen erfolgreich trainiert! Weiter geht’s mit deinen Lektionen.');
+      applyClearedLocal();
+      showToast(t.toastMistakesDone);
       return;
     }
 
     // Completing a normal lesson re-enables weaknesses practice if new mistakes exist
     setMistakesPausedAfterPractice(false);
 
-    const { profile, lessonProgress, todayActivity, leaderboard } = await completeLessonInDb({
-      userId,
-      lesson,
-      score,
-      profile: workspace.profile,
-    });
+    const completeOfflineLocally = () => {
+      const nextQ = enqueueOfflineOp(userId, {
+        type: 'complete_lesson',
+        lessonId: lesson.id,
+        score,
+      });
+      setPendingSyncCount(nextQ.length);
+      const { workspace: nextWs } = applyOfflineLessonCompletion(workspace, lesson, score);
+      setWorkspace(nextWs);
+      showToast(t.toastOfflineLessonSaved);
+    };
 
-    setWorkspace((prev) => {
-      if (!prev) return prev;
-      const filteredAct = prev.dailyActivity.filter(
-        (a) => a.activity_date !== todayActivity.activity_date
-      );
-      return {
-        ...prev,
-        profile,
-        lessonProgress: {
-          ...prev.lessonProgress,
-          [lesson.id]: lessonProgress,
-        },
-        dailyActivity: [...filteredAct, todayActivity],
-        leaderboard,
-      };
-    });
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      completeOfflineLocally();
+      return;
+    }
+
+    try {
+      const { profile, lessonProgress, todayActivity, leaderboard } = await completeLessonInDb({
+        userId,
+        lesson,
+        score,
+        profile: workspace.profile,
+      });
+
+      setWorkspace((prev) => {
+        if (!prev) return prev;
+        const filteredAct = prev.dailyActivity.filter(
+          (a) => a.activity_date !== todayActivity.activity_date
+        );
+        const nextWs: WorkspaceData = {
+          ...prev,
+          profile,
+          lessonProgress: {
+            ...prev.lessonProgress,
+            [lesson.id]: lessonProgress,
+          },
+          dailyActivity: [...filteredAct, todayActivity],
+          leaderboard,
+        };
+        saveWorkspaceSnapshot(userId, nextWs);
+        return nextWs;
+      });
+    } catch (err) {
+      if (isNetworkOfflineError(err)) {
+        completeOfflineLocally();
+        return;
+      }
+      throw err;
+    }
   };
 
   const handleRecordMistake = useCallback(
     (payload: LessonMistakePayload) => {
       if (!userId || payload.lesson.id === '__mistakes_practice__') return;
+
+      const queueOfflineMistake = () => {
+        const nextQ = enqueueOfflineOp(userId, {
+          type: 'record_mistake',
+          payload: {
+            courseId: payload.lesson.course_id || null,
+            lessonId: payload.lesson.id,
+            lessonTitle: payload.lesson.title || '',
+            sectionTitle: payload.lesson.section_title || '',
+            questionIndex: payload.questionIndex,
+            questionPrompt: payload.question.prompt || '',
+            questionFormula: payload.question.formula || '',
+            selectedAnswer: payload.selectedAnswer,
+            correctAnswer: payload.question.correctAnswer || '',
+            explanation: payload.question.explanation || '',
+            isReview: payload.isReview,
+          },
+        });
+        setPendingSyncCount(nextQ.length);
+      };
+
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        queueOfflineMistake();
+        return;
+      }
+
       void recordExerciseMistakeInDb({
         userId,
         lesson: payload.lesson,
@@ -776,17 +915,20 @@ export function App() {
       })
         .then((saved) => {
           if (!saved) return;
-          setWorkspace((prev) =>
-            prev
-              ? {
-                  ...prev,
-                  recentMistakes: [saved, ...prev.recentMistakes].slice(0, 20),
-                }
-              : prev
-          );
+          setWorkspace((prev) => {
+            if (!prev) return prev;
+            const nextWs: WorkspaceData = {
+              ...prev,
+              recentMistakes: [saved, ...prev.recentMistakes].slice(0, 20),
+            };
+            saveWorkspaceSnapshot(userId, nextWs);
+            return nextWs;
+          });
         })
-        .catch(() => {
-          // non-fatal background sync
+        .catch((err) => {
+          if (isNetworkOfflineError(err)) {
+            queueOfflineMistake();
+          }
         });
     },
     [userId]
@@ -801,9 +943,12 @@ export function App() {
     try {
       const fresh = await updateCurriculumInDb(userId, schoolType, branch, gradeLevel);
       setWorkspace(fresh);
-      showToast(`Lehrplan aktualisiert: ${schoolType} · ${branch} · ${gradeLevel}`);
+      saveWorkspaceSnapshot(userId, fresh);
+      showToast(
+        `${t.toastCurriculumUpdated} ${getLocalizedSchoolLabel(schoolType, lang)} · ${getLocalizedBranchShortLabel(branch, lang)} · ${getLocalizedGradeLabel(gradeLevel, lang)}`
+      );
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Lehrplan konnte nicht aktualisiert werden.');
+      showToast(err instanceof Error ? err.message : t.toastCurriculumFailed);
     }
   };
 
@@ -811,29 +956,66 @@ export function App() {
     try {
       const leaderboard = await fetchRealLeaderboard();
       setWorkspace((prev) => (prev ? { ...prev, leaderboard } : prev));
-      showToast('Rangliste aktualisiert');
+      showToast(t.toastLeaderboardUpdated);
     } catch {
-      showToast('Rangliste konnte nicht aktualisiert werden.');
+      showToast(t.toastLeaderboardFailed);
     }
   };
 
   const handleSaveTutorialProgress = async (tutorialId: string, pct: number) => {
     if (!userId) return;
+    const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+    const localSaved = {
+      tutorial_id: tutorialId,
+      progress_percent: clamped,
+      status: (clamped >= 95 ? 'completed' : clamped > 0 ? 'in_progress' : 'new') as
+        | 'new'
+        | 'in_progress'
+        | 'completed',
+      updated_at: new Date().toISOString(),
+    };
+
+    const bufferTutOffline = () => {
+      const nextQ = enqueueOfflineOp(userId, {
+        type: 'tutorial_progress',
+        tutorialId,
+        progressPercent: clamped,
+      });
+      setPendingSyncCount(nextQ.length);
+      setWorkspace((prev) => {
+        if (!prev) return prev;
+        const nextWs: WorkspaceData = {
+          ...prev,
+          tutorialProgress: { ...prev.tutorialProgress, [tutorialId]: localSaved },
+        };
+        saveWorkspaceSnapshot(userId, nextWs);
+        return nextWs;
+      });
+    };
+
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      bufferTutOffline();
+      return;
+    }
+
     try {
       const saved = await saveTutorialProgressInDb(userId, tutorialId, pct);
-      setWorkspace((prev) =>
-        prev
-          ? {
-              ...prev,
-              tutorialProgress: {
-                ...prev.tutorialProgress,
-                [tutorialId]: saved,
-              },
-            }
-          : prev
-      );
-    } catch {
-      // ignore transient progress save errors
+      setWorkspace((prev) => {
+        if (!prev) return prev;
+        const nextWs: WorkspaceData = {
+          ...prev,
+          tutorialProgress: {
+            ...prev.tutorialProgress,
+            [tutorialId]: saved,
+          },
+        };
+        saveWorkspaceSnapshot(userId, nextWs);
+        return nextWs;
+      });
+    } catch (err) {
+      if (isNetworkOfflineError(err)) {
+        bufferTutOffline();
+      }
     }
   };
 
@@ -867,7 +1049,7 @@ export function App() {
     if (matchAnyCourse) {
       setActiveLessonModal(matchAnyCourse);
     } else {
-      showToast('Keine offene Lektion zu diesem Tutorial im aktuellen Kurs.');
+      showToast(t.toastNoOpenLesson);
     }
   };
 
@@ -887,7 +1069,7 @@ export function App() {
     a.download = `graph-rs-export-${workspace.profile.username || 'profil'}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    showToast('Datenexport heruntergeladen');
+    showToast(t.toastExportDone);
   };
 
   const handleLogout = async () => {
@@ -895,7 +1077,7 @@ export function App() {
     setUserId(null);
     setWorkspace(null);
     setView('welcome');
-    showToast('Erfolgreich abgemeldet');
+    showToast(t.toastLoggedOut);
   };
 
   const handleAdminCatalogSynced = async () => {
@@ -1276,10 +1458,18 @@ export function App() {
         ) : (
           <>
             {/* Top App Bar: ONLY visible on Lernen (Home) tab */}
-            {/* Subtle Offline Status Banner */}
-            {isOffline && (
+            {/* Subtle Offline / Pending Sync Status Banner */}
+            {(isOffline || pendingSyncCount > 0) && (
               <div className="shrink-0 px-4 py-1.5 bg-[#18181b] border-b border-[#27272a] text-center text-[11px] font-medium text-[#a1a1aa]">
-                Offline-Modus · Geladene Inhalte verfügbar
+                {isOffline
+                  ? `${t.offlineBanner}${
+                      pendingSyncCount > 0
+                        ? ` · ${pendingSyncCount} ${pendingSyncCount === 1 ? t.offlinePendingSingle : t.offlinePendingPlural}`
+                        : ''
+                    }`
+                  : `${pickLang('Synchronisiere…', 'Syncing…', 'Синхронизация…', lang)} · ${pendingSyncCount} ${
+                      pendingSyncCount === 1 ? t.offlinePendingSingle : t.offlinePendingPlural
+                    }`}
               </div>
             )}
 
@@ -1298,14 +1488,14 @@ export function App() {
                   onStreakClick={() => {
                     if (isStreakActiveToday) {
                       showToast(
-                        `${liveStreakDays} ${liveStreakDays === 1 ? t.ligaDay : t.ligaDays} ${t.topStreakSuffix} aktiv!`
+                        `${liveStreakDays} ${liveStreakDays === 1 ? t.ligaDay : t.ligaDays} ${t.topStreakSuffix} ${t.toastStreakActiveSuffix}`
                       );
                     } else if (liveStreakDays > 0) {
                       showToast(
-                        `${liveStreakDays} ${liveStreakDays === 1 ? t.ligaDay : t.ligaDays} — schließe heute eine Lektion ab, um deine Flamme zu entzünden!`
+                        `${liveStreakDays} ${liveStreakDays === 1 ? t.ligaDay : t.ligaDays} — ${t.toastStreakPending}`
                       );
                     } else {
-                      showToast('Starte heute deine Lernserie mit deiner ersten Lektion!');
+                      showToast(t.toastStreakStart);
                     }
                   }}
                 />
@@ -1428,9 +1618,7 @@ export function App() {
                   }
                   void handleUpdateProfile(
                     { daily_reminder: nextVal },
-                    nextVal
-                      ? 'Erinnerung aktiviert (18:00 Uhr)'
-                      : 'Erinnerung deaktiviert'
+                    nextVal ? t.toastReminderOn : t.toastReminderOff
                   );
                 }}
               />
@@ -1498,7 +1686,7 @@ export function App() {
                 const wasReset = authMode === 'reset' || isPasswordRecoveryRef.current;
                 isPasswordRecoveryRef.current = false;
                 if (wasReset) {
-                  showToast('Passwort erfolgreich geändert!');
+                  showToast(t.toastPasswordChanged);
                 }
                 handleAuthSuccess(uid, isSignup);
               }}

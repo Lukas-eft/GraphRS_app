@@ -1,5 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { getSchoolConfig, SCHOOL_CONFIGS } from '../lib/curriculum';
+import {
+  getLocalizedBranchLabel,
+  getLocalizedGradeLabel,
+  getLocalizedSchoolLabel,
+  getSchoolConfig,
+  SCHOOL_CONFIGS,
+} from '../lib/curriculum';
+import { useI18n } from '../lib/i18n';
 import type { OnboardingDraft } from '../types/database';
 
 interface OnboardingFlowProps {
@@ -12,8 +19,8 @@ interface OnboardingFlowProps {
 const OB_GOALS = [
   {
     id: 'exams',
-    title: 'Schulaufgaben meistern',
-    sub: 'Sicher in die nächste Prüfung',
+    titleKey: 'obGoalExamsTitle' as const,
+    subKey: 'obGoalExamsSub' as const,
     icon: (
       <>
         <circle cx="12" cy="12" r="10" />
@@ -24,8 +31,8 @@ const OB_GOALS = [
   },
   {
     id: 'basics',
-    title: 'Grundlagen auffrischen',
-    sub: 'Terme & Gleichungen verstehen',
+    titleKey: 'obGoalBasicsTitle' as const,
+    subKey: 'obGoalBasicsSub' as const,
     icon: (
       <>
         <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
@@ -35,8 +42,8 @@ const OB_GOALS = [
   },
   {
     id: 'grades',
-    title: 'Bessere Noten erreichen',
-    sub: 'Konstant im Unterricht glänzen',
+    titleKey: 'obGoalGradesTitle' as const,
+    subKey: 'obGoalGradesSub' as const,
     icon: (
       <>
         <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
@@ -46,8 +53,8 @@ const OB_GOALS = [
   },
   {
     id: 'videos',
-    title: 'Mit Videos lernen',
-    sub: 'Kompakte Schritt-für-Schritt-Tutorials',
+    titleKey: 'obGoalVideosTitle' as const,
+    subKey: 'obGoalVideosSub' as const,
     icon: (
       <>
         <path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z" />
@@ -58,8 +65,8 @@ const OB_GOALS = [
   },
   {
     id: 'routine',
-    title: 'Tägliche Routine aufbauen',
-    sub: 'Jeden Tag ein bisschen weiter',
+    titleKey: 'obGoalRoutineTitle' as const,
+    subKey: 'obGoalRoutineSub' as const,
     icon: (
       <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
     ),
@@ -67,12 +74,12 @@ const OB_GOALS = [
 ];
 
 const OB_MINUTES = [
-  { minutes: 5, label: '5 Min. / Tag', tag: 'Locker' },
-  { minutes: 10, label: '10 Min. / Tag', tag: 'Entspannt' },
-  { minutes: 15, label: '15 Min. / Tag', tag: 'Empfohlen' },
-  { minutes: 20, label: '20 Min. / Tag', tag: 'Fokussiert' },
-  { minutes: 30, label: '30 Min. / Tag', tag: 'Ambitioniert' },
-  { minutes: 45, label: '45 Min. / Tag', tag: 'Intensiv' },
+  { minutes: 5, tagKey: 'obTagRelaxed1' as const },
+  { minutes: 10, tagKey: 'obTagRelaxed2' as const },
+  { minutes: 15, tagKey: 'obTagRecommended' as const },
+  { minutes: 20, tagKey: 'obTagFocused' as const },
+  { minutes: 30, tagKey: 'obTagAmbitious' as const },
+  { minutes: 45, tagKey: 'obTagIntensive' as const },
 ];
 
 const WHEEL_H = 40;
@@ -83,6 +90,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
   onBackToWelcome,
   onComplete,
 }) => {
+  const { lang, t } = useI18n();
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const wheelRef = useRef<HTMLDivElement>(null);
   const isProgrammaticScrollRef = useRef(false);
@@ -169,7 +177,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
           <button
             type="button"
             onClick={handleBack}
-            aria-label="Zurück"
+            aria-label={t.obBackAria}
             className="w-9 h-9 -ml-1.5 rounded-full hover:bg-[#18181b] flex items-center justify-center text-[#fafafa] transition-colors cursor-pointer"
           >
             <svg
@@ -188,7 +196,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
           </button>
           {(step === 3 || step === 4) && (
             <span className="rounded-lg border border-[#27272a] bg-[#18181b] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#e4e4e7]">
-              {step === 3 ? 'Dein Lehrplan' : 'Dein Ziel'}
+              {step === 3 ? t.obBadgeCurriculum : t.obBadgeGoal}
             </span>
           )}
         </div>
@@ -211,11 +219,11 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
           <div className="space-y-4 overflow-y-auto no-scrollbar pb-3">
             <div>
               <h2 className="text-[24px] font-bold tracking-tight text-[#fafafa] leading-[1.2]">
-                Bevor wir starten –
+                {t.obStep1TitleLine1}
                 <br />
-                Was ist dein Ziel?
+                {t.obStep1TitleLine2}
               </h2>
-              <p className="text-[13px] text-[#a1a1aa] mt-1.5">Mehrfachauswahl möglich</p>
+              <p className="text-[13px] text-[#a1a1aa] mt-1.5">{t.obStep1Sub}</p>
             </div>
 
             <div className="space-y-2.5">
@@ -250,9 +258,9 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
                       </div>
                       <div className="min-w-0">
                         <p className="text-[14px] font-semibold text-[#fafafa] leading-snug truncate">
-                          {g.title}
+                          {t[g.titleKey]}
                         </p>
-                        <p className="text-[11.5px] text-[#a1a1aa] truncate mt-0.5">{g.sub}</p>
+                        <p className="text-[11.5px] text-[#a1a1aa] truncate mt-0.5">{t[g.subKey]}</p>
                       </div>
                     </div>
                     <div
@@ -287,7 +295,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
             onClick={() => setStep(2)}
             className="keep-dark-btn shrink-0 w-full rounded-full bg-[#fafafa] hover:bg-[#e4e4e7] text-[#09090b] py-3.5 text-[14px] font-semibold transition-colors cursor-pointer"
           >
-            Weiter
+            {t.obNext}
           </button>
         </div>
       )}
@@ -328,23 +336,22 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
               </svg>
 
               <div className="keep-dark-btn absolute right-2 top-[31px] rounded-full bg-[#fafafa] text-[#09090b] px-3 py-1 text-[10px] font-extrabold uppercase tracking-[0.08em] shadow-lg">
-                Mit Graph.rs
+                {t.obGraphWith}
               </div>
               <div className="absolute right-2 top-[94px] rounded-full border border-[#3f3f46] bg-[#18181b] text-[#a1a1aa] px-3 py-1 text-[10px] font-bold uppercase tracking-[0.08em]">
-                Ohne Graph.rs
+                {t.obGraphWithout}
               </div>
             </div>
 
             <div className="space-y-2.5">
               <h2 className="text-[26px] font-bold tracking-tight text-[#fafafa] leading-[1.18]">
-                Du erreichst dein Ziel{' '}
+                {t.obStep2TitlePrefix}{' '}
                 <span className="underline decoration-[#fafafa]/40 underline-offset-4">
-                  2× schneller
+                  {t.obStep2TitleHighlight}
                 </span>
               </h2>
               <p className="text-[13.5px] text-[#a1a1aa] leading-relaxed">
-                Ein auf dich abgestimmter Lernpfad nach dem offiziellen Lehrplan bringt dich doppelt
-                so sicher ans Ziel wie klassisches Auswendiglernen.
+                {t.obStep2Sub}
               </p>
             </div>
           </div>
@@ -366,7 +373,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
                   <polyline points="20 6 9 17 4 12" />
                 </svg>
               </span>
-              <span>Strukturiert nach dem offiziellen LehrplanPLUS</span>
+              <span>{t.obStep2Check}</span>
             </div>
 
             <button
@@ -374,7 +381,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
               onClick={() => setStep(3)}
               className="keep-dark-btn w-full rounded-full bg-[#fafafa] hover:bg-[#e4e4e7] text-[#09090b] py-3.5 text-[14px] font-semibold transition-colors cursor-pointer"
             >
-              Verstanden!
+              {t.obUnderstood}
             </button>
           </div>
         </div>
@@ -386,18 +393,17 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
           <div className="space-y-4 overflow-y-auto no-scrollbar pb-3">
             <div>
               <h2 className="text-[22px] font-bold tracking-tight text-[#fafafa] leading-[1.2]">
-                Schulform, Zweig &amp; Klasse
+                {t.obStep3Title}
               </h2>
               <p className="text-[12.5px] text-[#a1a1aa] mt-1 leading-relaxed">
-                Deine Übungen und Lektionen werden exakt nach deinem offiziellen Lehrplan aus dem
-                Backend geladen.
+                {t.obStep3Sub}
               </p>
             </div>
 
             {/* Schulform */}
             <div className="space-y-1.5">
               <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
-                Schulform
+                {t.obSchoolType}
               </p>
               <div className="grid grid-cols-2 gap-2">
                 {SCHOOL_CONFIGS.map((s) => {
@@ -413,7 +419,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
                           : 'rounded-xl border border-[#27272a] bg-[#141416] hover:border-[#3f3f46] text-[#e4e4e7] px-3 py-2.5 text-[12.5px] font-medium transition-all cursor-pointer'
                       }
                     >
-                      {s.label}
+                      {getLocalizedSchoolLabel(s.id, lang)}
                     </button>
                   );
                 })}
@@ -423,7 +429,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
             {/* Zweig */}
             <div className="space-y-1.5">
               <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
-                Zweig / Richtung
+                {t.obBranch}
               </p>
               <div className="space-y-2">
                 {schoolConfig.branches.map((b) => {
@@ -440,7 +446,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
                       }
                     >
                       <span className="text-[12.5px] font-medium text-[#fafafa] truncate">
-                        {b.label}
+                        {getLocalizedBranchLabel(b.id, lang)}
                       </span>
                       <span
                         className={`w-4 h-4 rounded-full shrink-0 flex items-center justify-center ${
@@ -472,7 +478,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
             {/* Klassenstufe Apple-Style Wheel Picker */}
             <div className="space-y-1.5">
               <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
-                Klassenstufe
+                {t.obGrade}
               </p>
               <div className="relative h-[156px] w-full overflow-hidden rounded-2xl border border-[#27272a] bg-[#141416]">
                 <div className="wheel-highlight pointer-events-none absolute left-2.5 right-2.5 top-1/2 -translate-y-1/2 h-[40px] rounded-xl bg-[#27272a]/70 border border-[#3f3f46] z-0" />
@@ -506,7 +512,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
                         }}
                         className={`h-[40px] snap-center flex items-center justify-center transition-all cursor-pointer ${cls}`}
                       >
-                        {label}
+                        {getLocalizedGradeLabel(label, lang)}
                       </div>
                     );
                   })}
@@ -520,7 +526,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
             onClick={() => setStep(4)}
             className="keep-dark-btn shrink-0 w-full rounded-full bg-[#fafafa] hover:bg-[#e4e4e7] text-[#09090b] py-3.5 text-[14px] font-semibold transition-colors cursor-pointer"
           >
-            Weiter
+            {t.obNext}
           </button>
         </div>
       )}
@@ -530,18 +536,17 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
         <div className="flex-1 flex flex-col justify-between pt-5">
           <div>
             <h2 className="text-[24px] font-bold tracking-tight text-[#fafafa] leading-[1.2]">
-              Wie viel möchtest du lernen?
+              {t.obStep4Title}
             </h2>
             <p className="text-[13px] text-[#a1a1aa] mt-2 leading-relaxed">
-              Dein tägliches Ziel bestimmt den Rhythmus deiner Lektionen und hilft dir, deine
-              Lernserie konstant zu halten.
+              {t.obStep4Sub}
             </p>
           </div>
 
           <div className="space-y-8 my-auto">
             <div className="rounded-2xl border border-[#27272a] bg-[#141416] px-4 py-3.5 flex items-center justify-between gap-4">
               <p className="text-[13px] font-medium text-[#e4e4e7] leading-snug">
-                Möchtest du täglich an dein Lernziel erinnert werden?
+                {t.obReminderQuestion}
               </p>
               <button
                 type="button"
@@ -565,9 +570,9 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
             <div className="space-y-4">
               <div className="flex items-baseline justify-between">
                 <p className="text-[26px] font-bold tracking-tight text-[#fafafa]">
-                  {activeMinute.label}
+                  {activeMinute.minutes} {t.obMinutesPerDay}
                 </p>
-                <span className="font-mono text-[11px] text-[#a1a1aa]">{activeMinute.tag}</span>
+                <span className="font-mono text-[11px] text-[#a1a1aa]">{t[activeMinute.tagKey]}</span>
               </div>
 
               <div className="relative h-6 flex items-center">
@@ -589,7 +594,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
                       dailyMinutes: OB_MINUTES[Number(e.target.value)].minutes,
                     })
                   }
-                  aria-label="Tägliche Lernzeit"
+                  aria-label={t.obDailyTimeAria}
                   className="ob-range-slider relative z-10 w-full h-6 m-0"
                 />
               </div>
@@ -601,7 +606,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
             onClick={onComplete}
             className="keep-dark-btn w-full rounded-full bg-[#fafafa] hover:bg-[#e4e4e7] text-[#09090b] py-3.5 text-[14px] font-semibold transition-colors cursor-pointer"
           >
-            Konto erstellen
+            {t.obCreateAccount}
           </button>
         </div>
       )}

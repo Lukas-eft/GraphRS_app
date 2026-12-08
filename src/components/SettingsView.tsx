@@ -1,7 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { computeInitials } from '../lib/api';
-import { getSchoolConfig, SCHOOL_CONFIGS } from '../lib/curriculum';
-import { LANGUAGE_OPTIONS, useI18n } from '../lib/i18n';
+import {
+  getLocalizedBranchShortLabel,
+  getLocalizedGradeLabel,
+  getLocalizedSchoolLabel,
+  getSchoolConfig,
+  SCHOOL_CONFIGS,
+} from '../lib/curriculum';
+import { LANGUAGE_OPTIONS, pickLang, useI18n } from '../lib/i18n';
 import type { Profile } from '../types/database';
 
 interface SettingsViewProps {
@@ -190,7 +196,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     e.preventDefault();
     const cleaned = nameInput.trim();
     if (cleaned.length < 2) {
-      setNameError('Bitte gib mindestens 2 Zeichen ein.');
+      setNameError(t.toastNameMinError);
       return;
     }
     setNameError(null);
@@ -199,7 +205,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         full_name: cleaned,
         avatar_initials: computeInitials(cleaned),
       },
-      'Name aktualisiert'
+      t.toastNameUpdated
     );
     setEditingName(false);
   };
@@ -259,7 +265,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
               <div className="flex items-center gap-2">
                 <span className="rounded-lg border border-[#27272a] bg-[#18181b] px-2.5 py-1 text-[12px] font-semibold text-[#fafafa]">
-                  {schoolCfg.label}
+                  {getLocalizedSchoolLabel(schoolCfg.id, lang)}
                 </span>
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
@@ -282,7 +288,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
             {openCurriculumPicker === 'school' && (
               <InlineWheelPicker
-                options={SCHOOL_CONFIGS.map((s) => ({ id: s.id, label: s.label }))}
+                options={SCHOOL_CONFIGS.map((s) => ({
+                  id: s.id,
+                  label: getLocalizedSchoolLabel(s.id, lang),
+                }))}
                 selectedId={schoolCfg.id}
                 disabled={savingCurriculum}
                 onSelect={(nextSchoolId) => {
@@ -310,7 +319,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
               <div className="flex items-center gap-2">
                 <span className="rounded-lg border border-[#27272a] bg-[#18181b] px-2.5 py-1 text-[12px] font-semibold text-[#fafafa]">
-                  {activeBranchObj.shortLabel}
+                  {getLocalizedBranchShortLabel(activeBranchObj.id, lang)}
                 </span>
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
@@ -333,7 +342,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
             {openCurriculumPicker === 'branch' && (
               <InlineWheelPicker
-                options={schoolCfg.branches.map((b) => ({ id: b.id, label: b.shortLabel }))}
+                options={schoolCfg.branches.map((b) => ({
+                  id: b.id,
+                  label: getLocalizedBranchShortLabel(b.id, lang),
+                }))}
                 selectedId={activeBranchObj.id}
                 disabled={savingCurriculum}
                 onSelect={(nextBranchId) =>
@@ -356,7 +368,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
               <div className="flex items-center gap-2">
                 <span className="rounded-lg border border-[#27272a] bg-[#18181b] px-2.5 py-1 text-[12px] font-semibold text-[#fafafa]">
-                  {profile.grade_level}
+                  {getLocalizedGradeLabel(profile.grade_level, lang)}
                 </span>
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
@@ -379,7 +391,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
             {openCurriculumPicker === 'grade' && (
               <InlineWheelPicker
-                options={schoolCfg.grades.map((g) => ({ id: g, label: g }))}
+                options={schoolCfg.grades.map((g) => ({
+                  id: g,
+                  label: getLocalizedGradeLabel(g, lang),
+                }))}
                 selectedId={profile.grade_level}
                 disabled={savingCurriculum}
                 onSelect={(nextGrade) =>
@@ -430,15 +445,21 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
             {goalWheelOpen && (
               <InlineWheelPicker
-                options={GOAL_ITEMS.map((g) => ({ id: g.id, label: g.label }))}
+                options={GOAL_ITEMS.map((g) => ({
+                  id: g.id,
+                  label: `${g.lessons} ${pickLang(g.lessons === 1 ? 'Lektion / Tag' : 'Lektionen / Tag', g.lessons === 1 ? 'lesson / day' : 'lessons / day', g.lessons === 1 ? 'урок / день' : 'ур. / день', lang)}`,
+                }))}
                 selectedId={activeGoalObj.id}
                 onSelect={(id) => {
                   const found = GOAL_ITEMS.find((g) => g.id === id);
                   if (found) {
-                    onUpdateProfile(
-                      { daily_lessons_goal: found.lessons },
-                      `Tagesziel: ${found.label}`
+                    const msg = pickLang(
+                      `Tagesziel: ${found.lessons} ${found.lessons === 1 ? 'Lektion / Tag' : 'Lektionen / Tag'}`,
+                      `Daily goal: ${found.lessons} ${found.lessons === 1 ? 'lesson / day' : 'lessons / day'}`,
+                      `Цель на день: ${found.lessons} ${found.lessons === 1 ? 'урок / день' : 'ур. / день'}`,
+                      lang
                     );
+                    onUpdateProfile({ daily_lessons_goal: found.lessons }, msg);
                   }
                 }}
               />
@@ -458,7 +479,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               onClick={() =>
                 onUpdateProfile(
                   { sound_effects: !profile.sound_effects },
-                  !profile.sound_effects ? 'Soundeffekte aktiviert' : 'Soundeffekte deaktiviert'
+                  !profile.sound_effects
+                    ? pickLang('Soundeffekte aktiviert', 'Sound effects enabled', 'Звуки включены', lang)
+                    : pickLang('Soundeffekte deaktiviert', 'Sound effects disabled', 'Звуки выключены', lang)
                 )
               }
               className={`relative w-10 h-6 rounded-full transition-colors cursor-pointer shrink-0 ${
@@ -487,8 +510,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 onUpdateProfile(
                   { haptic_feedback: !profile.haptic_feedback },
                   !profile.haptic_feedback
-                    ? 'Haptisches Feedback aktiviert'
-                    : 'Haptisches Feedback deaktiviert'
+                    ? pickLang('Haptisches Feedback aktiviert', 'Haptic feedback enabled', 'Тактильный отклик включён', lang)
+                    : pickLang('Haptisches Feedback deaktiviert', 'Haptic feedback disabled', 'Тактильный отклик выключен', lang)
                 )
               }
               className={`relative w-10 h-6 rounded-full transition-colors cursor-pointer shrink-0 ${
@@ -532,7 +555,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 role="radio"
                 aria-checked={!isDark}
                 onClick={() => {
-                  if (isDark) onUpdateProfile({ theme: 'light' }, 'Helles Design aktiviert');
+                  if (isDark)
+                    onUpdateProfile(
+                      { theme: 'light' },
+                      pickLang('Helles Design aktiviert', 'Light theme enabled', 'Светлая тема включена', lang)
+                    );
                 }}
                 style={{ color: !isDark ? '#09090b' : '#a1a1aa' }}
                 className="relative z-10 flex items-center justify-center gap-1.5 py-1.5 text-[11.5px] font-semibold transition-colors cursor-pointer"
@@ -565,7 +592,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 role="radio"
                 aria-checked={isDark}
                 onClick={() => {
-                  if (!isDark) onUpdateProfile({ theme: 'dark' }, 'Dunkles Design aktiviert');
+                  if (!isDark)
+                    onUpdateProfile(
+                      { theme: 'dark' },
+                      pickLang('Dunkles Design aktiviert', 'Dark theme enabled', 'Тёмная тема включена', lang)
+                    );
                 }}
                 style={{ color: isDark ? '#18181b' : '#71717a' }}
                 className="relative z-10 flex items-center justify-center gap-1.5 py-1.5 text-[11.5px] font-semibold transition-colors cursor-pointer"

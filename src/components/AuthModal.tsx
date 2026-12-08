@@ -7,6 +7,7 @@ import {
   tryCompleteConfirmedLogin,
   updateUserPassword,
 } from '../lib/api';
+import { useI18n } from '../lib/i18n';
 import type { OnboardingDraft } from '../types/database';
 
 export type AuthModalMode = 'login' | 'signup' | 'forgot' | 'reset';
@@ -66,6 +67,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onClose,
   onSuccess,
 }) => {
+  const { t } = useI18n();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -133,13 +135,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           completedRef.current = true;
           onSuccess(res.userId, mode === 'signup');
         } else if (manual) {
-          setInfoMsg('Noch nicht bestätigt — bitte klicke zuerst auf den Link in deiner E-Mail.');
+          setInfoMsg(t.authConfirmNotYet);
         }
       } finally {
         if (manual) setCheckingConfirm(false);
       }
     },
-    [email, password, mode, onSuccess]
+    [email, password, mode, onSuccess, t.authConfirmNotYet]
   );
 
   // Automatic polling + focus/visibility check while waiting for email confirmation
@@ -182,9 +184,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     try {
       await requestPasswordReset(email);
       setResendCooldown(30);
-      setInfoMsg('Link zum Zurücksetzen wurde erneut gesendet.');
+      setInfoMsg(t.authResetSentInfo);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'E-Mail konnte nicht gesendet werden.');
+      setError(err instanceof Error ? err.message : t.authEmailSendError);
     }
   };
 
@@ -195,9 +197,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     try {
       await resendConfirmationEmail(email);
       setResendCooldown(30);
-      setInfoMsg('Bestätigungslink wurde erneut gesendet.');
+      setInfoMsg(t.authConfirmSentInfo);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'E-Mail konnte nicht gesendet werden.');
+      setError(err instanceof Error ? err.message : t.authEmailSendError);
     }
   };
 
@@ -208,9 +210,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setOauthLoading(true);
     window.setTimeout(() => {
       setOauthLoading(false);
-      setError(
-        'Die Anmeldung über Google ist derzeit aufgrund einer ausstehenden Google-Verifizierung vorübergehend nicht verfügbar. Bitte nutze stattdessen die Anmeldung mit E-Mail und Passwort.'
-      );
+      setError(t.authGoogleUnavailable);
     }, 350);
   };
 
@@ -222,7 +222,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     if (isForgot) {
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
       if (!emailRegex.test(email.trim())) {
-        setError('Bitte gib eine gültige E-Mail-Adresse ein.');
+        setError(t.authInvalidEmail);
         return;
       }
       setSubmitting(true);
@@ -231,7 +231,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         setResetEmailSent(true);
         setResendCooldown(30);
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'E-Mail konnte nicht gesendet werden.');
+        setError(err instanceof Error ? err.message : t.authEmailSendError);
       } finally {
         setSubmitting(false);
       }
@@ -240,11 +240,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
     if (isReset) {
       if (password.length < 6) {
-        setError('Das neue Passwort muss mindestens 6 Zeichen lang sein.');
+        setError(t.authNewPasswordMin);
         return;
       }
       if (password !== confirmPassword) {
-        setError('Die Passwörter stimmen nicht überein.');
+        setError(t.authPasswordMismatch);
         return;
       }
       setSubmitting(true);
@@ -260,7 +260,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         completedRef.current = true;
         onSuccess(uid, false);
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Passwort konnte nicht geändert werden.');
+        setError(err instanceof Error ? err.message : t.authPasswordChangeFailed);
       } finally {
         setSubmitting(false);
       }
@@ -268,16 +268,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
 
     if (isSignup && fullName.trim().length < 2) {
-      setError('Bitte gib deinen Namen ein.');
+      setError(t.authNameRequired);
       return;
     }
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(email.trim())) {
-      setError('Bitte gib eine gültige E-Mail-Adresse ein.');
+      setError(t.authInvalidEmail);
       return;
     }
     if (password.length < 6) {
-      setError('Das Passwort muss mindestens 6 Zeichen lang sein.');
+      setError(t.authPasswordMin);
       return;
     }
 
@@ -303,10 +303,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         onSuccess(res.userId, false);
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Ein Fehler ist aufgetreten.';
-      if (msg.toLowerCase().includes('bestätige zuerst deine e-mail')) {
+      const msg = err instanceof Error ? err.message : t.authGenericError;
+      const lower = msg.toLowerCase();
+      if (
+        lower.includes('bestätige zuerst') ||
+        lower.includes('confirm your email') ||
+        lower.includes('подтверди свой email')
+      ) {
         setAwaitingConfirmation(true);
-        setInfoMsg('Deine E-Mail ist noch nicht bestätigt. Klicke einfach auf den Link in deinem Postfach.');
+        setInfoMsg(t.authEmailUnconfirmedBanner);
       } else {
         setError(msg);
       }
@@ -344,7 +349,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              aria-label="Schließen"
+              aria-label={t.authCloseAria}
               className="w-8 h-8 -mt-1 -mr-1 rounded-lg hover:bg-[#1e1e22] flex items-center justify-center text-[#a1a1aa] hover:text-[#fafafa] transition-colors cursor-pointer shrink-0"
             >
               <svg
@@ -366,12 +371,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
           <div className="space-y-1.5">
             <h3 className="text-[20px] font-bold tracking-tight text-[#fafafa]">
-              E-Mail bestätigen
+              {t.authConfirmTitle}
             </h3>
             <p className="text-[13px] text-[#a1a1aa] leading-relaxed">
-              Wir haben einen Bestätigungslink an{' '}
+              {t.authConfirmBodyPrefix}{' '}
               <span className="font-semibold text-[#fafafa] break-all">{email.trim()}</span>{' '}
-              gesendet. Öffne dein Postfach (auch Spam) und klicke auf den Link.
+              {t.authConfirmBodySuffix}
             </p>
           </div>
 
@@ -382,7 +387,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <span className="status-dot-accent relative inline-flex rounded-full h-2.5 w-2.5 bg-[#fafafa]" />
             </span>
             <span className="text-[12px] text-[#e4e4e7]">
-              Warte auf Bestätigung — du wirst automatisch eingeloggt...
+              {t.authWaitingConfirm}
             </span>
           </div>
 
@@ -405,7 +410,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               onClick={() => void checkConfirmedNow(true)}
               className="keep-dark-btn w-full rounded-xl bg-[#fafafa] hover:bg-[#e4e4e7] disabled:opacity-60 text-[#18181b] py-3 text-[13px] font-semibold transition-colors cursor-pointer"
             >
-              {checkingConfirm ? 'Prüfe Bestätigung...' : 'Ich habe bestätigt'}
+              {checkingConfirm ? t.authCheckingConfirm : t.authConfirmedBtn}
             </button>
 
             <button
@@ -415,8 +420,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               className="w-full rounded-xl border border-[#27272a] bg-[#09090b] hover:bg-[#18181b] disabled:opacity-50 text-[#e4e4e7] py-2.5 text-[12.5px] font-medium transition-colors cursor-pointer"
             >
               {resendCooldown > 0
-                ? `Erneut senden in ${resendCooldown}s`
-                : 'Bestätigungslink erneut senden'}
+                ? `${t.authResendCooldownPrefix} ${resendCooldown}s`
+                : t.authResendConfirmBtn}
             </button>
           </div>
 
@@ -429,7 +434,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             }}
             className="w-full text-center text-[11.5px] text-[#a1a1aa] hover:text-[#fafafa] transition-colors cursor-pointer"
           >
-            Andere E-Mail-Adresse verwenden
+            {t.authUseOtherEmail}
           </button>
         </div>
       ) : isForgot && resetEmailSent ? (
@@ -454,7 +459,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              aria-label="Schließen"
+              aria-label={t.authCloseAria}
               className="w-8 h-8 -mt-1 -mr-1 rounded-lg hover:bg-[#1e1e22] flex items-center justify-center text-[#a1a1aa] hover:text-[#fafafa] transition-colors cursor-pointer shrink-0"
             >
               <svg
@@ -476,12 +481,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
           <div className="space-y-1.5">
             <h3 className="text-[20px] font-bold tracking-tight text-[#fafafa]">
-              Reset-Link gesendet
+              {t.authResetSentTitle}
             </h3>
             <p className="text-[13px] text-[#a1a1aa] leading-relaxed">
-              Wir haben dir einen Link zum Zurücksetzen deines Passworts an{' '}
+              {t.authResetSentPrefix}{' '}
               <span className="font-semibold text-[#fafafa] break-all">{email.trim()}</span>{' '}
-              gesendet. Öffne dein Postfach (auch Spam) und klicke auf den Link.
+              {t.authResetSentSuffix}
             </p>
           </div>
 
@@ -505,8 +510,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               className="w-full rounded-xl border border-[#27272a] bg-[#09090b] hover:bg-[#18181b] disabled:opacity-50 text-[#e4e4e7] py-2.5 text-[12.5px] font-medium transition-colors cursor-pointer"
             >
               {resendCooldown > 0
-                ? `Erneut senden in ${resendCooldown}s`
-                : 'Reset-Link erneut senden'}
+                ? `${t.authResendCooldownPrefix} ${resendCooldown}s`
+                : t.authResendResetBtn}
             </button>
             <button
               type="button"
@@ -516,7 +521,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               }}
               className="keep-dark-btn w-full rounded-xl bg-[#fafafa] hover:bg-[#e4e4e7] text-[#18181b] py-3 text-[13px] font-semibold transition-colors cursor-pointer"
             >
-              Zurück zur Anmeldung
+              {t.authBackToLogin}
             </button>
           </div>
         </div>
@@ -528,17 +533,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <div className="flex items-start justify-between gap-3">
             <div>
               <h3 className="text-[20px] font-bold tracking-tight text-[#fafafa]">
-                Passwort vergessen?
+                {t.authForgotTitle}
               </h3>
               <p className="text-[12.5px] text-[#a1a1aa] mt-1">
-                Gib deine E-Mail-Adresse ein — wir senden dir einen Link zum Zurücksetzen.
+                {t.authForgotSub}
               </p>
             </div>
             <button
               type="button"
               onClick={onClose}
               disabled={submitting}
-              aria-label="Schließen"
+              aria-label={t.authCloseAria}
               className="w-8 h-8 -mt-1 -mr-1 rounded-lg hover:bg-[#1e1e22] flex items-center justify-center text-[#a1a1aa] hover:text-[#fafafa] transition-colors cursor-pointer shrink-0"
             >
               <svg
@@ -563,14 +568,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               htmlFor="authForgotEmailInput"
               className="block text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]"
             >
-              E-Mail
+              {t.authEmailLabel}
             </label>
             <input
               id="authForgotEmailInput"
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="name@schule.de"
+              placeholder={t.authEmailPlaceholder}
               autoComplete="email"
               autoFocus
               className="w-full rounded-xl border border-[#27272a] bg-[#0e0e10] px-3.5 py-2.5 text-[13px] text-[#fafafa] placeholder-[#52525b] focus:outline-none focus:border-[#52525b]"
@@ -588,7 +593,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             disabled={submitting}
             className="keep-dark-btn w-full rounded-xl bg-[#fafafa] hover:bg-[#e4e4e7] disabled:opacity-60 text-[#18181b] py-3 text-[13px] font-semibold transition-colors cursor-pointer"
           >
-            {submitting ? 'Link wird gesendet...' : 'Reset-Link senden'}
+            {submitting ? t.authSendingLink : t.authSendResetBtn}
           </button>
 
           <p className="text-center text-[11.5px] text-[#a1a1aa]">
@@ -598,7 +603,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               onClick={() => onModeChange('login')}
               className="text-[#fafafa] font-semibold hover:underline cursor-pointer"
             >
-              Zurück zur Anmeldung
+              {t.authBackToLogin}
             </button>
           </p>
         </form>
@@ -610,17 +615,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <div className="flex items-start justify-between gap-3">
             <div>
               <h3 className="text-[20px] font-bold tracking-tight text-[#fafafa]">
-                Neues Passwort setzen
+                {t.authSetPassTitle}
               </h3>
               <p className="text-[12.5px] text-[#a1a1aa] mt-1">
-                Wähle ein neues Passwort mit mindestens 6 Zeichen.
+                {t.authSetPassSub}
               </p>
             </div>
             <button
               type="button"
               onClick={onClose}
               disabled={submitting}
-              aria-label="Schließen"
+              aria-label={t.authCloseAria}
               className="w-8 h-8 -mt-1 -mr-1 rounded-lg hover:bg-[#1e1e22] flex items-center justify-center text-[#a1a1aa] hover:text-[#fafafa] transition-colors cursor-pointer shrink-0"
             >
               <svg
@@ -646,7 +651,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 htmlFor="authNewPassInput"
                 className="block text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]"
               >
-                Neues Passwort
+                {t.authNewPassLabel}
               </label>
               <div className="relative">
                 <input
@@ -662,7 +667,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
-                  aria-label={showPassword ? 'Passwort verstecken' : 'Passwort anzeigen'}
+                  aria-label={showPassword ? t.authHidePassAria : t.authShowPassAria}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-[#71717a] hover:text-[#fafafa] transition-colors cursor-pointer"
                 >
                   <EyeIcon visible={showPassword} />
@@ -675,7 +680,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 htmlFor="authConfirmPassInput"
                 className="block text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]"
               >
-                Passwort bestätigen
+                {t.authConfirmPassLabel}
               </label>
               <div className="relative">
                 <input
@@ -690,7 +695,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowConfirmPassword((v) => !v)}
-                  aria-label={showConfirmPassword ? 'Passwort verstecken' : 'Passwort anzeigen'}
+                  aria-label={showConfirmPassword ? t.authHidePassAria : t.authShowPassAria}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-[#71717a] hover:text-[#fafafa] transition-colors cursor-pointer"
                 >
                   <EyeIcon visible={showConfirmPassword} />
@@ -710,7 +715,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             disabled={submitting}
             className="keep-dark-btn w-full rounded-xl bg-[#fafafa] hover:bg-[#e4e4e7] disabled:opacity-60 text-[#18181b] py-3 text-[13px] font-semibold transition-colors cursor-pointer"
           >
-            {submitting ? 'Speichere...' : 'Passwort speichern'}
+            {submitting ? t.authSaving : t.authSavePassBtn}
           </button>
         </form>
       ) : (
@@ -721,19 +726,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <div className="flex items-start justify-between gap-3">
             <div>
               <h3 className="text-[20px] font-bold tracking-tight text-[#fafafa]">
-                {isSignup ? 'Konto erstellen' : 'Willkommen zurück'}
+                {isSignup ? t.authSignupTitle : t.authLoginTitle}
               </h3>
               <p className="text-[12.5px] text-[#a1a1aa] mt-1">
-                {isSignup
-                  ? 'Starte kostenlos mit deinem persönlichen Mathe-Lernpfad.'
-                  : 'Melde dich mit deinem Graph.rs-Konto an.'}
+                {isSignup ? t.authSignupSub : t.authLoginSub}
               </p>
             </div>
             <button
               type="button"
               onClick={onClose}
               disabled={submitting || oauthLoading}
-              aria-label="Schließen"
+              aria-label={t.authCloseAria}
               className="w-8 h-8 -mt-1 -mr-1 rounded-lg hover:bg-[#1e1e22] flex items-center justify-center text-[#a1a1aa] hover:text-[#fafafa] transition-colors cursor-pointer shrink-0"
             >
               <svg
@@ -786,17 +789,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               </svg>
               <span>
                 {oauthLoading
-                  ? 'Weiterleitung zu Google...'
+                  ? t.authGoogleRedirecting
                   : isSignup
-                  ? 'Mit Google fortfahren'
-                  : 'Mit Google anmelden'}
+                  ? t.authGoogleContinue
+                  : t.authGoogleSignIn}
               </span>
             </button>
 
             <div className="flex items-center gap-3 py-0.5">
               <div className="h-px flex-1 bg-[#27272a]" />
               <span className="text-[10.5px] font-medium uppercase tracking-[0.1em] text-[#71717a]">
-                oder
+                {t.authOr}
               </span>
               <div className="h-px flex-1 bg-[#27272a]" />
             </div>
@@ -807,14 +810,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   htmlFor="authNameInput"
                   className="block text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]"
                 >
-                  Name
+                  {t.authNameLabel}
                 </label>
                 <input
                   id="authNameInput"
                   type="text"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  placeholder="Dein Name"
+                  placeholder={t.authNamePlaceholder}
                   autoComplete="name"
                   className="w-full rounded-xl border border-[#27272a] bg-[#0e0e10] px-3.5 py-2.5 text-[13px] text-[#fafafa] placeholder-[#52525b] focus:outline-none focus:border-[#52525b]"
                 />
@@ -826,14 +829,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 htmlFor="authEmailInput"
                 className="block text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]"
               >
-                E-Mail
+                {t.authEmailLabel}
               </label>
               <input
                 id="authEmailInput"
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="name@schule.de"
+                placeholder={t.authEmailPlaceholder}
                 autoComplete="email"
                 className="w-full rounded-xl border border-[#27272a] bg-[#0e0e10] px-3.5 py-2.5 text-[13px] text-[#fafafa] placeholder-[#52525b] focus:outline-none focus:border-[#52525b]"
               />
@@ -845,7 +848,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   htmlFor="authPassInput"
                   className="block text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]"
                 >
-                  Passwort
+                  {t.authPassLabel}
                 </label>
                 {!isSignup && (
                   <button
@@ -854,7 +857,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     onClick={() => onModeChange('forgot')}
                     className="text-[11px] font-medium text-[#a1a1aa] hover:text-[#fafafa] transition-colors cursor-pointer"
                   >
-                    Passwort vergessen?
+                    {t.authForgotLink}
                   </button>
                 )}
               </div>
@@ -871,8 +874,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
-                  aria-label={showPassword ? 'Passwort verstecken' : 'Passwort anzeigen'}
-                  title={showPassword ? 'Passwort verstecken' : 'Passwort anzeigen'}
+                  aria-label={showPassword ? t.authHidePassAria : t.authShowPassAria}
+                  title={showPassword ? t.authHidePassAria : t.authShowPassAria}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-[#71717a] hover:text-[#fafafa] transition-colors cursor-pointer"
                 >
                   <EyeIcon visible={showPassword} />
@@ -894,15 +897,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           >
             {submitting
               ? isSignup
-                ? 'Konto wird erstellt...'
-                : 'Anmelden...'
+                ? t.authCreatingAccount
+                : t.authLoggingIn
               : isSignup
-              ? 'Kostenlos registrieren'
-              : 'Anmelden'}
+              ? t.authRegisterFreeBtn
+              : t.authLoginBtn}
           </button>
 
           <p className="text-center text-[11.5px] text-[#a1a1aa]">
-            <span>{isSignup ? 'Schon ein Konto?' : 'Noch kein Konto?'}</span>
+            <span>{isSignup ? t.authHaveAccount : t.authNoAccount}</span>
             <button
               type="button"
               disabled={submitting || oauthLoading}
@@ -916,7 +919,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               }}
               className="text-[#fafafa] font-semibold hover:underline ml-1 cursor-pointer"
             >
-              {isSignup ? 'Anmelden' : 'Registrieren'}
+              {isSignup ? t.authLoginBtn : t.authRegisterLink}
             </button>
           </p>
         </form>

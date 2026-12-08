@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useI18n } from '../lib/i18n';
 
 interface AddCourseModalProps {
   open: boolean;
@@ -11,6 +12,7 @@ export const AddCourseModal: React.FC<AddCourseModalProps> = ({
   onClose,
   onSubmitCode,
 }) => {
+  const { t } = useI18n();
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -30,7 +32,7 @@ export const AddCourseModal: React.FC<AddCourseModalProps> = ({
     e.preventDefault();
     const trimmed = code.trim();
     if (trimmed.length < 4) {
-      setError('Bitte gib einen gültigen Code ein (mind. 4 Zeichen).');
+      setError(t.addCourseInvalidCode);
       return;
     }
     setError(null);
@@ -39,7 +41,7 @@ export const AddCourseModal: React.FC<AddCourseModalProps> = ({
       await onSubmitCode(trimmed);
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Kurs konnte nicht hinzugefügt werden.');
+      setError(err instanceof Error ? err.message : t.addCourseError);
     } finally {
       setSubmitting(false);
     }
@@ -59,17 +61,17 @@ export const AddCourseModal: React.FC<AddCourseModalProps> = ({
         <div className="flex items-start justify-between gap-3">
           <div>
             <h3 className="text-[18px] font-bold tracking-tight text-[#fafafa]">
-              Kurs hinzufügen
+              {t.addCourseTitle}
             </h3>
             <p className="text-[12.5px] text-[#a1a1aa] mt-1 leading-relaxed">
-              Gib den Kurs-Code ein, den du von deiner Lehrkraft erhalten hast.
+              {t.addCourseSub}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             disabled={submitting}
-            aria-label="Schließen"
+            aria-label={t.authCloseAria}
             className="w-8 h-8 -mt-1 -mr-1 rounded-lg hover:bg-[#1e1e22] flex items-center justify-center text-[#a1a1aa] hover:text-[#fafafa] transition-colors cursor-pointer shrink-0"
           >
             <svg
@@ -94,7 +96,7 @@ export const AddCourseModal: React.FC<AddCourseModalProps> = ({
             htmlFor="courseCodeInput"
             className="block text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]"
           >
-            Kurs-Code
+            {t.addCourseCodeLabel}
           </label>
           <input
             ref={inputRef}
@@ -103,7 +105,7 @@ export const AddCourseModal: React.FC<AddCourseModalProps> = ({
             maxLength={16}
             value={code}
             onChange={(e) => setCode(e.target.value)}
-            placeholder="z. B. MATH-8492"
+            placeholder={t.addCoursePlaceholder}
             autoComplete="off"
             className="w-full rounded-xl border border-[#27272a] bg-[#0e0e10] px-3.5 py-2.5 font-mono text-[13px] font-medium tracking-wider text-[#fafafa] placeholder-[#52525b] placeholder:normal-case placeholder:tracking-normal focus:outline-none focus:border-[#52525b] transition-colors"
           />
@@ -117,14 +119,14 @@ export const AddCourseModal: React.FC<AddCourseModalProps> = ({
             disabled={submitting}
             className="rounded-xl border border-[#27272a] bg-[#18181b] hover:bg-[#27272a] py-2.5 text-xs font-semibold text-[#fafafa] transition-colors cursor-pointer"
           >
-            Abbrechen
+            {t.setCancel}
           </button>
           <button
             type="submit"
             disabled={submitting}
             className="keep-dark-btn rounded-xl bg-[#fafafa] hover:bg-[#e4e4e7] disabled:opacity-60 py-2.5 text-xs font-semibold text-[#18181b] transition-colors cursor-pointer"
           >
-            {submitting ? 'Beitritt...' : 'Beitreten'}
+            {submitting ? t.addCourseJoining : t.addCourseJoin}
           </button>
         </div>
       </form>
