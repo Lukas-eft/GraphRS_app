@@ -132,7 +132,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
     const nextGoals = exists
       ? draft.goals.filter((g) => g !== goalId)
       : [...draft.goals, goalId];
-    onChangeDraft({ ...draft, goals: nextGoals.length > 0 ? nextGoals : [goalId] });
+    onChangeDraft({ ...draft, goals: nextGoals });
   };
 
   const handleSelectSchool = (schoolId: string) => {
@@ -292,8 +292,9 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
 
           <button
             type="button"
+            disabled={draft.goals.length === 0}
             onClick={() => setStep(2)}
-            className="keep-dark-btn shrink-0 w-full rounded-full bg-[#fafafa] hover:bg-[#e4e4e7] text-[#09090b] py-3.5 text-[14px] font-semibold transition-colors cursor-pointer"
+            className="keep-dark-btn shrink-0 w-full rounded-full bg-[#fafafa] hover:bg-[#e4e4e7] disabled:opacity-40 disabled:cursor-not-allowed text-[#09090b] py-3.5 text-[14px] font-semibold transition-colors cursor-pointer"
           >
             {t.obNext}
           </button>

@@ -73,7 +73,7 @@ import type {
 } from './types/database';
 
 const DEFAULT_ONBOARDING: OnboardingDraft = {
-  goals: ['exams', 'videos'],
+  goals: [],
   schoolType: 'Gymnasium',
   branch: 'NTG',
   gradeLevel: '10. Klasse',
