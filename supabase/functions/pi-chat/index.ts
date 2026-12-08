@@ -40,6 +40,7 @@ interface RateLimitResult {
   used: number;
   remaining: number;
   limit: number;
+  unlimited?: boolean;
   reset_at: string | null;
   log_id: string | null;
 }
@@ -60,6 +61,8 @@ interface ProfileRow {
   weekly_xp: number;
   total_xp: number;
   total_minutes_week: number;
+  is_admin?: boolean;
+  is_teacher?: boolean;
 }
 
 interface MistakeRow {
@@ -770,7 +773,7 @@ Deno.serve(async (req: Request) => {
   const { data: profileData, error: profileErr } = await adminClient
     .from("profiles")
     .select(
-      "id, full_name, username, school_type, branch, grade_level, learning_goals, daily_minutes_goal, daily_lessons_goal, active_course_id, streak_days, best_streak_days, weekly_xp, total_xp, total_minutes_week"
+      "id, full_name, username, school_type, branch, grade_level, learning_goals, daily_minutes_goal, daily_lessons_goal, active_course_id, streak_days, best_streak_days, weekly_xp, total_xp, total_minutes_week, is_admin, is_teacher"
     )
     .eq("id", userId)
     .maybeSingle();
@@ -785,33 +788,48 @@ Deno.serve(async (req: Request) => {
   const profile = profileData as ProfileRow;
 
   // 3. Enforce strict atomic 30 requests / rolling hour rate limit per user
-  const { data: rlData, error: rlErr } = await adminClient.rpc("consume_pi_rate_limit", {
-    p_user_id: userId,
-    p_limit: HOURLY_LIMIT,
-  });
+  //    (Admins & verified teachers have unlimited AI usage)
+  let rateLimit: RateLimitResult;
+  if (profile.is_admin || profile.is_teacher) {
+    rateLimit = {
+      allowed: true,
+      used: 0,
+      remaining: 999999,
+      limit: 999999,
+      unlimited: true,
+      reset_at: null,
+      log_id: null,
+    };
+  } else {
+    const { data: rlData, error: rlErr } = await adminClient.rpc("consume_pi_rate_limit", {
+      p_user_id: userId,
+      p_limit: HOURLY_LIMIT,
+    });
 
-  if (rlErr || !rlData) {
-    return jsonResponse(
-      { error: "RATE_LIMIT_ERROR", message: getLocalizedError("AI_BUSY", lang) },
-      500
-    );
-  }
+    if (rlErr || !rlData) {
+      return jsonResponse(
+        { error: "RATE_LIMIT_ERROR", message: getLocalizedError("AI_BUSY", lang) },
+        500
+      );
+    }
 
-  const rateLimit = rlData as RateLimitResult;
-  if (!rateLimit.allowed) {
-    return jsonResponse(
-      {
-        error: "RATE_LIMIT_EXCEEDED",
-        message: getLocalizedError("RATE_LIMIT", lang, rateLimit.reset_at),
-        rateLimit: {
-          used: rateLimit.used,
-          remaining: 0,
-          limit: rateLimit.limit,
-          resetAt: rateLimit.reset_at,
+    rateLimit = rlData as RateLimitResult;
+    if (!rateLimit.allowed) {
+      return jsonResponse(
+        {
+          error: "RATE_LIMIT_EXCEEDED",
+          message: getLocalizedError("RATE_LIMIT", lang, rateLimit.reset_at),
+          rateLimit: {
+            used: rateLimit.used,
+            remaining: 0,
+            limit: rateLimit.limit,
+            unlimited: false,
+            resetAt: rateLimit.reset_at,
+          },
         },
-      },
-      429
-    );
+        429
+      );
+    }
   }
 
   // 4. Load personalized user learning context + recent mistakes + chat history server-side
@@ -933,9 +951,12 @@ Deno.serve(async (req: Request) => {
         error: "AI_UNAVAILABLE",
         message: getLocalizedError("AI_BUSY", lang),
         rateLimit: {
-          used: Math.max(0, rateLimit.used - 1),
-          remaining: Math.min(rateLimit.limit, rateLimit.remaining + 1),
+          used: rateLimit.unlimited ? 0 : Math.max(0, rateLimit.used - 1),
+          remaining: rateLimit.unlimited
+            ? 999999
+            : Math.min(rateLimit.limit, rateLimit.remaining + 1),
           limit: rateLimit.limit,
+          unlimited: Boolean(rateLimit.unlimited),
           resetAt: rateLimit.reset_at,
         },
       },
@@ -1099,6 +1120,7 @@ Deno.serve(async (req: Request) => {
             used: rateLimit.used,
             remaining: rateLimit.remaining,
             limit: rateLimit.limit,
+            unlimited: Boolean(rateLimit.unlimited),
             resetAt: rateLimit.reset_at,
           },
         });

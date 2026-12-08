@@ -239,6 +239,7 @@ export interface PiRateLimitStatus {
   used: number;
   remaining: number;
   limit: number;
+  unlimited?: boolean;
   resetAt: string | null;
 }
 

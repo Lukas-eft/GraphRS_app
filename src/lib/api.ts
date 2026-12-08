@@ -1641,6 +1641,60 @@ export async function createCourseAsAdmin(payload: {
   return data as Course;
 }
 
+export async function deleteCourseAsAdmin(courseId: string): Promise<void> {
+  const { data: courseRow } = await supabase
+    .from('courses')
+    .select('id, is_teacher_course')
+    .eq('id', courseId)
+    .maybeSingle();
+
+  if ((courseRow as { is_teacher_course?: boolean } | null)?.is_teacher_course) {
+    const { data: courseTutorials } = await supabase
+      .from('tutorials')
+      .select('id, video_storage_path, thumbnail_storage_path')
+      .eq('course_id', courseId);
+
+    if (courseTutorials && courseTutorials.length > 0) {
+      for (const tut of courseTutorials) {
+        if (tut.video_storage_path) {
+          await deleteTutorialVideoFromStorage(tut.video_storage_path);
+        }
+        if (tut.thumbnail_storage_path) {
+          await deleteTutorialThumbnailFromStorage(tut.thumbnail_storage_path);
+        }
+      }
+      await supabase.from('tutorials').delete().eq('course_id', courseId);
+    }
+  }
+
+  const { error } = await supabase.from('courses').delete().eq('id', courseId);
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
+export async function leaveTeacherCourse(userId: string, course: Course): Promise<void> {
+  if (!course.is_teacher_course || course.is_default || course.created_by === userId) {
+    throw new Error(
+      pickLang(
+        'Standardkurse können nicht verlassen werden.',
+        'Default curriculum courses cannot be left.',
+        'Обычные школьные курсы нельзя покинуть.'
+      )
+    );
+  }
+
+  const { error } = await supabase
+    .from('user_courses')
+    .delete()
+    .eq('user_id', userId)
+    .eq('course_id', course.id);
+
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
 // ============================================================================
 // TEACHER REQUESTS & ADMIN APPROVAL / BLOCKING APIs
 // ============================================================================
@@ -2531,18 +2585,20 @@ export async function clearPiChatHistory(userId: string): Promise<void> {
 export async function fetchPiRateLimitStatus(): Promise<PiRateLimitStatus> {
   const { data, error } = await supabase.rpc('get_pi_rate_limit_status');
   if (error || !data) {
-    return { used: 0, remaining: 30, limit: 30, resetAt: null };
+    return { used: 0, remaining: 30, limit: 30, unlimited: false, resetAt: null };
   }
   const obj = data as {
     used?: number;
     remaining?: number;
     limit?: number;
+    unlimited?: boolean;
     reset_at?: string | null;
   };
   return {
     used: obj.used ?? 0,
     remaining: obj.remaining ?? 30,
     limit: obj.limit ?? 30,
+    unlimited: Boolean(obj.unlimited),
     resetAt: obj.reset_at ?? null,
   };
 }

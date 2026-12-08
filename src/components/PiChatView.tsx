@@ -993,7 +993,8 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
         ? 'Прочитай задачу по математике на этом изображении и объясни её шаг за шагом.'
         : 'Bitte lies die Mathe-Aufgabe auf diesem Bild und erkläre sie mir Schritt für Schritt.');
 
-    if (rateLimit.remaining <= 0) {
+    const isUnlimited = Boolean(profile.is_admin || profile.is_teacher || rateLimit.unlimited);
+    if (!isUnlimited && rateLimit.remaining <= 0) {
       scheduleMoodReset('sad', 2400);
       setErrorMsg(t.piRateLimitBanner);
       return;
@@ -1449,7 +1450,8 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
     }
   };
 
-  const isLimitReached = rateLimit.remaining <= 0;
+  const isUnlimited = Boolean(profile.is_admin || profile.is_teacher || rateLimit.unlimited);
+  const isLimitReached = !isUnlimited && rateLimit.remaining <= 0;
   const activeSession = useMemo(
     () => sessions.find((s) => s.id === activeSessionId) || null,
     [sessions, activeSessionId]

@@ -34,6 +34,7 @@ import {
   fetchTutorialsAndProgress,
   flushOfflineQueue,
   joinCourseByCode,
+  leaveTeacherCourse,
   loadUserWorkspace,
   recordExerciseMistakeInDb,
   removeUserAvatar,
@@ -118,6 +119,8 @@ export function App() {
   const [addCourseOpen, setAddCourseOpen] = useState(false);
   const [teacherAppOpen, setTeacherAppOpen] = useState(false);
   const [pendingCourseSwitch, setPendingCourseSwitch] = useState<Course | null>(null);
+  const [pendingLeaveCourse, setPendingLeaveCourse] = useState<Course | null>(null);
+  const [leavingCourse, setLeavingCourse] = useState(false);
   const [startedLessonInCourse, setStartedLessonInCourse] = useState<{
     courseId: string;
     lessonId: string;
@@ -142,6 +145,7 @@ export function App() {
   const addCourseOpenRef = useRef(false);
   const teacherAppOpenRef = useRef(false);
   const pendingCourseSwitchRef = useRef<Course | null>(null);
+  const pendingLeaveCourseRef = useRef<Course | null>(null);
   const authModalOpenRef = useRef(false);
   const isAdminRef = useRef(false);
   const isTeacherRef = useRef(false);
@@ -155,6 +159,7 @@ export function App() {
   addCourseOpenRef.current = addCourseOpen;
   teacherAppOpenRef.current = teacherAppOpen;
   pendingCourseSwitchRef.current = pendingCourseSwitch;
+  pendingLeaveCourseRef.current = pendingLeaveCourse;
   authModalOpenRef.current = authModalOpen;
   isAdminRef.current = Boolean(workspace?.profile.is_admin);
   isTeacherRef.current = Boolean(workspace?.profile.is_teacher);
@@ -228,6 +233,7 @@ export function App() {
       setAddCourseOpen(false);
       setTeacherAppOpen(false);
       setPendingCourseSwitch(null);
+      setPendingLeaveCourse(null);
       setStartedLessonInCourse(null);
       setMyTeacherRequest(null);
       setPendingTeacherRequestsCount(0);
@@ -414,6 +420,11 @@ export function App() {
       if (pendingCourseSwitchRef.current) {
         playTapSound();
         setPendingCourseSwitch(null);
+        return;
+      }
+      if (pendingLeaveCourseRef.current) {
+        playTapSound();
+        setPendingLeaveCourse(null);
         return;
       }
       if (addCourseOpenRef.current) {
@@ -784,6 +795,48 @@ export function App() {
       return nextWs;
     });
     showToast(`${t.toastCourseAddedPrefix}${course.title}${t.toastCourseAddedSuffix}`);
+  };
+
+  const handleConfirmLeaveCourse = async (course: Course) => {
+    if (!userId || !workspace) return;
+    setLeavingCourse(true);
+    try {
+      await leaveTeacherCourse(userId, course);
+      await clearUnfinishedLessonForCourse(course.id);
+
+      const remainingCourses = workspace.courses.filter((c) => c.id !== course.id);
+      const fallbackCourse =
+        remainingCourses.find((c) => !c.is_teacher_course) || remainingCourses[0] || null;
+      const nextActiveId =
+        workspace.profile.active_course_id === course.id && fallbackCourse
+          ? fallbackCourse.id
+          : workspace.profile.active_course_id;
+
+      if (nextActiveId !== workspace.profile.active_course_id) {
+        await updateProfileInDb(userId, { active_course_id: nextActiveId });
+      }
+
+      setWorkspace((prev) => {
+        if (!prev) return prev;
+        const nextWs: WorkspaceData = {
+          ...prev,
+          profile: { ...prev.profile, active_course_id: nextActiveId },
+          courses: prev.courses.filter((c) => c.id !== course.id),
+          lessons: prev.lessons.filter((l) => l.course_id !== course.id),
+          tutorials: prev.tutorials.filter((tut) => tut.course_id !== course.id),
+          recentMistakes: prev.recentMistakes.filter((m) => m.course_id !== course.id),
+        };
+        saveWorkspaceSnapshot(userId, nextWs);
+        return nextWs;
+      });
+
+      setPendingLeaveCourse(null);
+      showToast(`${t.leaveCourseToast} ${course.title}`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : t.toastSaveFailed);
+    } finally {
+      setLeavingCourse(false);
+    }
   };
 
   const [isOffline, setIsOffline] = useState<boolean>(() =>
@@ -1286,6 +1339,7 @@ export function App() {
     setUserId(null);
     setWorkspace(null);
     setPendingCourseSwitch(null);
+    setPendingLeaveCourse(null);
     setStartedLessonInCourse(null);
     setMyTeacherRequest(null);
     setPendingTeacherRequestsCount(0);
@@ -1414,6 +1468,7 @@ export function App() {
       sectionCelebration ||
       previewLessonModal ||
       pendingCourseSwitch ||
+      pendingLeaveCourse ||
       addCourseOpen ||
       teacherAppOpen ||
       authModalOpen ||
@@ -1505,6 +1560,7 @@ export function App() {
       sectionCelebration ||
       previewLessonModal ||
       pendingCourseSwitch ||
+      pendingLeaveCourse ||
       addCourseOpen ||
       teacherAppOpen ||
       authModalOpen ||
@@ -1707,9 +1763,14 @@ export function App() {
                 <TopAppBar
                   courses={localizedCourses}
                   activeCourse={activeCourse}
+                  currentUserId={userId}
                   streakDays={liveStreakDays}
                   streakActive={isStreakActiveToday}
                   onSelectCourse={handleSelectCourse}
+                  onRequestLeaveCourse={(course) => {
+                    playTapSound();
+                    setPendingLeaveCourse(course);
+                  }}
                   onOpenAddCourse={() => setAddCourseOpen(true)}
                   onStreakClick={() => {
                     if (isStreakActiveToday) {
@@ -1953,6 +2014,59 @@ export function App() {
               onClose={() => setAddCourseOpen(false)}
               onSubmitCode={handleJoinCourse}
             />
+
+            {pendingLeaveCourse && (
+              <div
+                onClick={(e) => {
+                  if (e.target === e.currentTarget && !leavingCourse) {
+                    playTapSound();
+                    setPendingLeaveCourse(null);
+                  }
+                }}
+                className="absolute inset-0 z-[65] bg-[#09090b]/85 backdrop-blur-sm flex items-center justify-center p-5"
+              >
+                <div className="animate-modal-enter w-full max-w-[330px] rounded-[24px] border border-[#27272a] bg-[#141416] p-5 shadow-2xl space-y-4 text-center">
+                  <div className="mx-auto w-14 h-14 rounded-2xl border border-[#27272a] bg-[#09090b] flex items-center justify-center">
+                    <PiMascot state="sad" theme={theme} size={42} />
+                  </div>
+                  <div className="space-y-1.5">
+                    <h4 className="text-[17px] font-bold tracking-tight text-[#fafafa]">
+                      {t.leaveCourseTitle}
+                    </h4>
+                    <p className="text-[12px] font-semibold text-[#fafafa]">
+                      {pendingLeaveCourse.title}
+                    </p>
+                    <p className="text-[12.5px] text-[#a1a1aa] leading-relaxed">
+                      {t.leaveCourseSub}
+                    </p>
+                  </div>
+                  <div className="space-y-2 pt-1">
+                    <button
+                      type="button"
+                      disabled={leavingCourse}
+                      onClick={() => {
+                        playTapSound();
+                        setPendingLeaveCourse(null);
+                      }}
+                      className="keep-dark-btn w-full rounded-xl bg-[#fafafa] hover:bg-[#e4e4e7] text-[#18181b] py-2.5 text-[13px] font-semibold transition-colors cursor-pointer"
+                    >
+                      {t.setCancel}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={leavingCourse}
+                      onClick={() => {
+                        playTapSound();
+                        void handleConfirmLeaveCourse(pendingLeaveCourse);
+                      }}
+                      className="w-full rounded-xl border border-[#dc2626]/40 bg-[#dc2626]/10 hover:bg-[#dc2626]/20 disabled:opacity-50 text-[#dc2626] py-2.5 text-[13px] font-semibold transition-colors cursor-pointer"
+                    >
+                      {leavingCourse ? t.tsSaving : t.leaveCourseConfirm}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {pendingCourseSwitch && (
               <div
