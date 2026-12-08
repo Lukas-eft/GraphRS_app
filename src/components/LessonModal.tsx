@@ -446,24 +446,28 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                         <button
                           type="button"
                           onClick={handleAskPiExplain}
-                          className="keep-dark-btn rounded-xl bg-[#fafafa] hover:bg-[#e4e4e7] text-[#18181b] py-2 px-3 flex items-center justify-center gap-1.5 text-[12px] font-semibold transition-all active:scale-[0.985] cursor-pointer"
+                          className="group keep-dark-btn rounded-xl bg-[#fafafa] hover:bg-[#e4e4e7] text-[#18181b] py-2 px-3.5 flex items-center justify-center gap-2 text-[12.5px] font-semibold shadow-sm transition-all active:scale-[0.98] cursor-pointer"
                         >
-                          <span className="font-serif text-[15px] font-bold leading-none">π</span>
+                          <PiMascot
+                            state="thinking"
+                            theme="currentColor"
+                            size={19}
+                            className="shrink-0"
+                          />
                           <span>{t.navAskPi}</span>
                           <svg
                             xmlns="http://www.w3.org/2000/svg"
-                            width="13"
-                            height="13"
+                            width="14"
+                            height="14"
                             viewBox="0 0 24 24"
                             fill="none"
                             stroke="currentColor"
-                            strokeWidth="2.2"
+                            strokeWidth="2.4"
                             strokeLinecap="round"
                             strokeLinejoin="round"
-                            className="shrink-0"
+                            className="shrink-0 opacity-75 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all"
                           >
-                            <path d="M5 12h14" />
-                            <path d="m12 5 7 7-7 7" />
+                            <path d="m9 18 6-6-6-6" />
                           </svg>
                         </button>
                       )}
