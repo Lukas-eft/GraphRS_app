@@ -23,6 +23,8 @@ export const SCHOOL_CONFIGS: SchoolTypeConfig[] = [
       { id: 'SG/WSG', label: 'Sprachlich / Wirtschaftlich (SG / WSG)', shortLabel: 'SG / WSG' },
     ],
     grades: [
+      '5. Klasse',
+      '6. Klasse',
       '7. Klasse',
       '8. Klasse',
       '9. Klasse',
@@ -39,7 +41,7 @@ export const SCHOOL_CONFIGS: SchoolTypeConfig[] = [
       { id: 'Zweig I', label: 'Zweig I (Mathe-Naturwissenschaftlich)', shortLabel: 'Zweig I' },
       { id: 'Zweig II/III', label: 'Zweig II / III (Wirtschaft / Sprachen)', shortLabel: 'Zweig II/III' },
     ],
-    grades: ['7. Klasse', '8. Klasse', '9. Klasse', '10. Klasse'],
+    grades: ['5. Klasse', '6. Klasse', '7. Klasse', '8. Klasse', '9. Klasse', '10. Klasse'],
     defaultGrade: '9. Klasse',
   },
   {
@@ -54,12 +56,12 @@ export const SCHOOL_CONFIGS: SchoolTypeConfig[] = [
   },
   {
     id: 'Mittelschule',
-    label: 'Mittelschule',
+    label: 'Hauptschule / Mittelschule',
     branches: [
       { id: 'M-Zug', label: 'M-Zug (Mittlerer Schulabschluss)', shortLabel: 'M-Zug' },
       { id: 'Regelklasse', label: 'Regelklasse (Quali)', shortLabel: 'Regelklasse' },
     ],
-    grades: ['7. Klasse', '8. Klasse', '9. Klasse', '10. Klasse'],
+    grades: ['5. Klasse', '6. Klasse', '7. Klasse', '8. Klasse', '9. Klasse', '10. Klasse'],
     defaultGrade: '9. Klasse',
   },
 ];

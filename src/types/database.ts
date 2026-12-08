@@ -17,6 +17,7 @@ export interface Profile {
   active_course_id: string;
   streak_days: number;
   best_streak_days: number;
+  streak_freezes?: number;
   weekly_xp: number;
   total_xp: number;
   total_minutes_week: number;
@@ -24,6 +25,12 @@ export interface Profile {
   is_admin?: boolean;
   created_at: string;
   updated_at: string;
+}
+
+export interface CourseTranslation {
+  title?: string;
+  section_label?: string;
+  unit_title?: string;
 }
 
 export interface Course {
@@ -38,6 +45,7 @@ export interface Course {
   school_type?: string | null;
   branch?: string | null;
   grade_level?: string | null;
+  translations?: Partial<Record<'de' | 'en' | 'ru', CourseTranslation>>;
 }
 
 export interface LessonQuestion {
@@ -50,6 +58,14 @@ export interface LessonQuestion {
   options: string[];
   correctAnswer: string;
   explanation: string;
+}
+
+export interface LessonTranslation {
+  section_title?: string;
+  unit_label?: string;
+  title?: string;
+  subtitle?: string;
+  questions?: LessonQuestion[];
 }
 
 export interface Lesson {
@@ -67,6 +83,7 @@ export interface Lesson {
   related_tutorial_id: string | null;
   curriculum_ref?: string;
   questions: LessonQuestion[];
+  translations?: Partial<Record<'de' | 'en' | 'ru', LessonTranslation>>;
 }
 
 export interface UserLessonProgress {

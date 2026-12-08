@@ -21,41 +21,80 @@ export function computeStreakFromActivity(dailyActivity: DailyActivity[]): {
   streakDays: number;
   learnedToday: boolean;
 } {
-  const activeDates = new Set<string>();
-  for (const row of dailyActivity) {
-    if ((row.lessons_completed || 0) > 0 || (row.minutes_learned || 0) > 0) {
-      activeDates.add(row.activity_date);
-    }
-  }
-
   const toLocalIso = (d: Date) =>
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
       d.getDate()
     ).padStart(2, '0')}`;
 
-  const today = new Date();
-  const todayIso = toLocalIso(today);
-  const yesterday = new Date(today);
-  yesterday.setDate(today.getDate() - 1);
-  const yesterdayIso = toLocalIso(yesterday);
+  const toDayNumber = (iso: string): number | null => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+    if (!m) return null;
+    return Math.floor(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) / 86_400_000);
+  };
 
-  const learnedToday = activeDates.has(todayIso);
-  let cursor: Date;
-  if (learnedToday) {
-    cursor = new Date(today);
-  } else if (activeDates.has(yesterdayIso)) {
-    cursor = new Date(yesterday);
-  } else {
+  const todayIso = toLocalIso(new Date());
+  const todayNum = toDayNumber(todayIso);
+  if (todayNum === null) {
     return { streakDays: 0, learnedToday: false };
   }
 
-  let streakDays = 0;
-  while (activeDates.has(toLocalIso(cursor))) {
-    streakDays += 1;
-    cursor.setDate(cursor.getDate() - 1);
+  const uniqueDates = new Set<string>();
+  for (const row of dailyActivity) {
+    if (
+      ((row.lessons_completed || 0) > 0 || (row.minutes_learned || 0) > 0) &&
+      row.activity_date <= todayIso
+    ) {
+      uniqueDates.add(row.activity_date);
+    }
   }
 
-  return { streakDays, learnedToday };
+  const dayNums = Array.from(uniqueDates)
+    .map(toDayNumber)
+    .filter((n): n is number => n !== null)
+    .sort((a, b) => a - b);
+
+  if (dayNums.length === 0) {
+    return { streakDays: 0, learnedToday: false };
+  }
+
+  // Chronological replay matching public.compute_user_streak_state():
+  // every 7 consecutive active days silently grants 1 streak freeze; missed days spend freezes automatically.
+  let prev = dayNums[0];
+  let streak = 1;
+  let consec = 1;
+  let freezes = 0;
+
+  for (let i = 1; i < dayNums.length; i++) {
+    const curr = dayNums[i];
+    const gap = curr - prev - 1;
+
+    if (gap === 0) {
+      streak += 1;
+      consec += 1;
+      if (consec >= 7) {
+        freezes += 1;
+        consec -= 7;
+      }
+    } else if (gap > 0 && gap <= freezes) {
+      freezes -= gap;
+      streak += 1;
+      consec = 1;
+    } else {
+      streak = 1;
+      consec = 1;
+      freezes = 0;
+    }
+
+    prev = curr;
+  }
+
+  const learnedToday = prev === todayNum;
+  const tailGap = todayNum - 1 - prev;
+  if (tailGap > 0 && tailGap > freezes) {
+    streak = 0;
+  }
+
+  return { streakDays: streak, learnedToday };
 }
 
 export class AccountRevokedError extends Error {
