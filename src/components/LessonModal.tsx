@@ -374,88 +374,98 @@ export const LessonModal: React.FC<LessonModalProps> = ({
               />
             </div>
 
-            {/* Top Explanation / Hint Banner (compact, never causes page scroll) */}
+            {/* Top Feedback Card (clean monochrome layout, no UI shifting) */}
             {selectedOption !== null && currentQ && (
-              <div
-                className={`animate-accordion-open rounded-2xl border px-3 py-2.5 space-y-2 ${
-                  isCorrect
-                    ? 'border-[#27272a] bg-[#141416]'
-                    : 'border-[#dc2626]/40 bg-[#dc2626]/10'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <p
-                    className={`text-[12px] font-semibold ${
-                      isCorrect ? 'text-[#fafafa]' : 'text-[#dc2626]'
-                    }`}
-                  >
-                    {isCorrect ? t.lesCorrectTitle : t.lesWrongTitle}
-                  </p>
-                  {!isCorrect && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        playTapSound();
-                        setHintRevealed(true);
-                      }}
-                      className="inline-flex items-center gap-1 rounded-full border border-[#3f3f46] bg-[#18181b] hover:bg-[#27272a] px-2.5 py-1 text-[10.5px] font-semibold text-[#fafafa] transition-colors cursor-pointer shrink-0"
-                    >
+              <div className="animate-accordion-open rounded-2xl border border-[#27272a] bg-[#141416] px-3.5 py-3 space-y-2.5">
+                {isCorrect ? (
+                  <>
+                    <div className="flex items-center gap-2">
                       <svg
                         xmlns="http://www.w3.org/2000/svg"
-                        width="11"
-                        height="11"
+                        width="13"
+                        height="13"
                         viewBox="0 0 24 24"
                         fill="none"
                         stroke="currentColor"
-                        strokeWidth="2.1"
+                        strokeWidth="2.5"
                         strokeLinecap="round"
                         strokeLinejoin="round"
+                        className="text-[#fafafa] shrink-0"
                       >
-                        <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" />
-                        <path d="M9 18h6" />
-                        <path d="M10 22h4" />
+                        <polyline points="20 6 9 17 4 12" />
                       </svg>
-                      <span>{t.lesHintShow}</span>
-                    </button>
-                  )}
-                </div>
+                      <p className="text-[12.5px] font-semibold text-[#fafafa]">
+                        {t.lesCorrectTitle}
+                      </p>
+                    </div>
+                    <p className="text-[11.5px] text-[#a1a1aa] leading-snug line-clamp-2">
+                      <SmartMath text={currentQ.explanation} />
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <div className="flex items-center gap-2">
+                      <span className="w-2 h-2 rounded-full bg-[#dc2626] shrink-0" />
+                      <p className="text-[12.5px] font-semibold text-[#fafafa]">
+                        {t.lesWrongTitle}
+                      </p>
+                    </div>
 
-                {isCorrect && (
-                  <p className="text-[11.5px] text-[#e4e4e7] leading-snug line-clamp-2">
-                    <SmartMath text={currentQ.explanation} />
-                  </p>
-                )}
+                    <div className={`grid gap-2 ${onAskPiExplain ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playTapSound();
+                          setHintRevealed(true);
+                        }}
+                        className="rounded-xl border border-[#27272a] bg-[#0e0e10] hover:bg-[#18181b] hover:border-[#3f3f46] py-2 px-3 flex items-center justify-center gap-1.5 text-[12px] font-semibold text-[#fafafa] transition-all active:scale-[0.985] cursor-pointer"
+                      >
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          width="13"
+                          height="13"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2.1"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          className="shrink-0"
+                        >
+                          <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" />
+                          <path d="M9 18h6" />
+                          <path d="M10 22h4" />
+                        </svg>
+                        <span>{t.lesHintLabel}</span>
+                      </button>
 
-                {!isCorrect && onAskPiExplain && (
-                  <button
-                    type="button"
-                    onClick={handleAskPiExplain}
-                    className="keep-dark-btn w-full rounded-xl bg-[#fafafa] hover:bg-[#e4e4e7] text-[#18181b] px-3 py-2 flex items-center justify-between gap-2.5 transition-all active:scale-[0.985] shadow-sm cursor-pointer"
-                  >
-                    <span className="flex items-center gap-2 min-w-0">
-                      <span className="w-6 h-6 rounded-lg bg-[#18181b] flex items-center justify-center shrink-0">
-                        <PiMascot state="thinking" theme="dark" color="#FFFFFF" size={18} />
-                      </span>
-                      <span className="text-[12px] font-semibold truncate">
-                        {t.lesAskPiExplainCta}
-                      </span>
-                    </span>
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      width="14"
-                      height="14"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2.3"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      className="shrink-0"
-                    >
-                      <path d="M5 12h14" />
-                      <path d="m12 5 7 7-7 7" />
-                    </svg>
-                  </button>
+                      {onAskPiExplain && (
+                        <button
+                          type="button"
+                          onClick={handleAskPiExplain}
+                          className="keep-dark-btn rounded-xl bg-[#fafafa] hover:bg-[#e4e4e7] text-[#18181b] py-2 px-3 flex items-center justify-center gap-1.5 text-[12px] font-semibold transition-all active:scale-[0.985] cursor-pointer"
+                        >
+                          <span className="font-serif text-[15px] font-bold leading-none">π</span>
+                          <span>{t.navAskPi}</span>
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="13"
+                            height="13"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2.2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            className="shrink-0"
+                          >
+                            <path d="M5 12h14" />
+                            <path d="m12 5 7 7-7 7" />
+                          </svg>
+                        </button>
+                      )}
+                    </div>
+                  </>
                 )}
               </div>
             )}
