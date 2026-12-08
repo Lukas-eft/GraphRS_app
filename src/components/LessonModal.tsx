@@ -47,6 +47,65 @@ function deduplicateOptions(options: string[], correctAnswer: string): string[] 
   return unique;
 }
 
+/**
+ * Checks whether a question's correctAnswer can be cleanly typed by a student
+ * (plain numbers, decimals, simple fractions, or simple `x = 5` assignments)
+ * and returns normalized accepted answers if eligible.
+ */
+function extractCleanTypedAnswers(rawAnswer: string): string[] | null {
+  const stripped = rawAnswer.replace(/^\$+|\$+$/g, '').trim();
+  if (!stripped || stripped.length > 24) return null;
+
+  // 1. Plain integer, decimal, or simple fraction: e.g. -4, 12.5, 3,5, 3/4, -7/2
+  if (/^[+-]?\d+(?:[.,]\d+)?(?:\/[+-]?\d+)?$/.test(stripped)) {
+    return [stripped];
+  }
+
+  // 2. Simple LaTeX fraction: \frac{a}{b} or -\frac{a}{b}
+  const latexFrac = stripped.match(/^([+-]?)\\frac\{([+-]?\d+)\}\{([+-]?\d+)\}$/);
+  if (latexFrac) {
+    const sign = latexFrac[1] || '';
+    return [stripped, `${sign}${latexFrac[2]}/${latexFrac[3]}`];
+  }
+
+  // 3. Simple variable assignment with scalar value: e.g. x = 5, m = -2,5, y = 3/4
+  const assignMatch = stripped.match(
+    /^[a-zA-Z](?:\([^)]{1,6}\))?\s*=\s*([+-]?\d+(?:[.,]\d+)?(?:\/[+-]?\d+)?)$/
+  );
+  if (assignMatch) {
+    return [stripped, assignMatch[1]];
+  }
+
+  return null;
+}
+
+/**
+ * Converts a balanced subset (~35-40%) of eligible multiple-choice questions
+ * into free-text input tasks so lessons mix MC and self-entered answers naturally.
+ */
+function mixInTypedQuestions(questions: LessonQuestion[]): LessonQuestion[] {
+  let eligibleSeen = 0;
+  return questions.map((q, idx) => {
+    if (q.inputType === 'text' || q.isBonusStep) return q;
+    const accepted = extractCleanTypedAnswers(q.correctAnswer || '');
+    if (!accepted) return q;
+
+    eligibleSeen += 1;
+    // Keep the first question as MC for a quick warm-up, then convert every 2nd eligible question
+    const shouldType = idx > 0 && eligibleSeen % 2 === 0;
+    if (!shouldType) return q;
+
+    return {
+      ...q,
+      inputType: 'text',
+      acceptedAnswers:
+        q.acceptedAnswers && q.acceptedAnswers.length > 0
+          ? Array.from(new Set([...q.acceptedAnswers, ...accepted]))
+          : accepted,
+    };
+  });
+}
+
 export const LessonModal: React.FC<LessonModalProps> = ({
   lesson,
   theme,
@@ -61,10 +120,11 @@ export const LessonModal: React.FC<LessonModalProps> = ({
   const { lang, t } = useI18n();
   const baseQuestions = useMemo(() => {
     if (!lesson || lesson.questions.length === 0) return [];
-    if (lesson.id === '__mistakes_practice__' || lesson.questions.some((q) => q.isBonusStep)) {
-      return lesson.questions;
+    const mixed = mixInTypedQuestions(lesson.questions);
+    if (lesson.id === '__mistakes_practice__' || mixed.some((q) => q.isBonusStep)) {
+      return mixed;
     }
-    return [...lesson.questions, generateLessonBonusQuestion(lesson, lang)];
+    return [...mixed, generateLessonBonusQuestion(lesson, lang)];
   }, [lesson, lang]);
 
   const [queue, setQueue] = useState<{ origIdx: number; isReview: boolean }[]>(() =>
@@ -483,16 +543,9 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                 <PiMascot state={mascotMood} theme={theme} size={40} />
               </div>
               <div className="min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa] truncate">
-                    {lesson.title}
-                  </p>
-                  {currentItem?.isReview && (
-                    <span className="shrink-0 rounded-full border border-[#3f3f46] bg-[#18181b] px-2 py-0.5 text-[9.5px] font-semibold text-[#fafafa]">
-                      {t.lesReview}
-                    </span>
-                  )}
-                </div>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa] truncate">
+                  {lesson.title}
+                </p>
                 <h3 className="text-[15.5px] font-bold text-[#fafafa] leading-snug mt-0.5">
                   {currentQ ? <SmartMath text={currentQ.prompt} /> : null}
                 </h3>
