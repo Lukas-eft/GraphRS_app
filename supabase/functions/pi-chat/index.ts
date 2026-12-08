@@ -13,13 +13,16 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 
 const GEMINI_INTERACTIONS_URL = "https://generativelanguage.googleapis.com/v1/interactions";
+const GEMINI_GENERATE_CONTENT_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
 const GROQ_CHAT_COMPLETIONS_URL = "https://api.groq.com/openai/v1/chat/completions";
 const MISTRAL_CHAT_COMPLETIONS_URL = "https://api.mistral.ai/v1/chat/completions";
 const LOCKED_MODEL = "gemini-4-hydrogen";
+const LOCKED_GEMINI_FALLBACK_MODEL = "gemini-2.5-flash";
 const LOCKED_THINKING_LEVEL = "low";
 const LOCKED_GROQ_MODEL = "openai/gpt-oss-20b";
-const LOCKED_GROQ_VISION_MODEL = "meta-llama/llama-4-scout-17b-16e-instruct";
+const LOCKED_GROQ_BACKUP_MODEL = "llama-3.3-70b-versatile";
 const LOCKED_MISTRAL_MODEL = "ministral-3b-latest";
+const UPSTREAM_TIMEOUT_MS = 12_000;
 const HOURLY_LIMIT = 30;
 const MAX_MESSAGE_LENGTH = 2000;
 const MAX_HISTORY_TURNS = 12;
@@ -357,6 +360,23 @@ function extractGeminiStreamText(event: Record<string, unknown>): string {
     }
   }
 
+  if (Array.isArray(event.candidates) && event.candidates.length > 0) {
+    const first = event.candidates[0] as Record<string, unknown> | undefined;
+    const content = first?.content as Record<string, unknown> | undefined;
+    const parts = Array.isArray(content?.parts) ? content.parts : [];
+    let out = "";
+    for (const part of parts) {
+      if (part && typeof part === "object") {
+        const p = part as Record<string, unknown>;
+        if (p.thought === true) continue;
+        if (typeof p.text === "string") {
+          out += p.text;
+        }
+      }
+    }
+    return out;
+  }
+
   return "";
 }
 
@@ -368,6 +388,23 @@ function extractOpenAiStreamText(event: Record<string, unknown>): string {
   if (delta && typeof delta.content === "string") {
     return delta.content;
   }
+  if (Array.isArray(event.candidates) && event.candidates.length > 0) {
+    const first = event.candidates[0] as Record<string, unknown> | undefined;
+    const content = first?.content as Record<string, unknown> | undefined;
+    const parts = Array.isArray(content?.parts) ? content.parts : [];
+    let out = "";
+    for (const part of parts) {
+      if (part && typeof part === "object") {
+        const p = part as Record<string, unknown>;
+        if (p.thought === true) continue;
+        if (typeof p.text === "string") {
+          out += p.text;
+        }
+      }
+    }
+    return out;
+  }
+
   return "";
 }
 
@@ -444,6 +481,92 @@ async function openGeminiStreamForKey(params: {
         "Api-Revision": "2026-05-20",
       },
       body: JSON.stringify(requestBody),
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+    });
+
+    if (res.ok && res.body) {
+      return { ok: true, response: res };
+    }
+
+    const details = await res.text();
+    return { ok: false, status: res.status, details };
+  } catch (err) {
+    return {
+      ok: false,
+      status: 502,
+      details: err instanceof Error ? err.message : "Network error",
+    };
+  }
+}
+
+async function openGeminiGenerateContentStream(params: {
+  apiKey: string;
+  model: string;
+  systemInstruction: string;
+  history: ChatHistoryRow[];
+  userMessage: string;
+  imageBase64?: string | null;
+  imageMimeType?: string | null;
+}): Promise<{ ok: true; response: Response } | { ok: false; status: number; details: string }> {
+  const { apiKey, model, systemInstruction, history, userMessage, imageBase64, imageMimeType } = params;
+
+  const contents: Array<{ role: "user" | "model"; parts: Array<Record<string, unknown>> }> = [];
+
+  for (const turn of history.slice(-MAX_HISTORY_TURNS)) {
+    const text = (turn.content || "").trim();
+    if (!text && !turn.imageBase64) continue;
+    const parts: Array<Record<string, unknown>> = [];
+    if (turn.role !== "assistant" && turn.imageBase64 && turn.imageMimeType) {
+      parts.push({
+        inlineData: {
+          mimeType: turn.imageMimeType,
+          data: turn.imageBase64,
+        },
+      });
+    }
+    if (text) {
+      parts.push({ text });
+    }
+    contents.push({
+      role: turn.role === "assistant" ? "model" : "user",
+      parts,
+    });
+  }
+
+  const userParts: Array<Record<string, unknown>> = [];
+  if (imageBase64 && imageMimeType) {
+    userParts.push({
+      inlineData: {
+        mimeType: imageMimeType,
+        data: imageBase64,
+      },
+    });
+  }
+  userParts.push({ text: userMessage });
+  contents.push({ role: "user", parts: userParts });
+
+  const requestBody = {
+    systemInstruction: {
+      parts: [{ text: systemInstruction }],
+    },
+    contents,
+    generationConfig: {
+      maxOutputTokens: MAX_RESPONSE_TOKENS,
+      temperature: 0.4,
+    },
+  };
+
+  try {
+    const url = `${GEMINI_GENERATE_CONTENT_BASE}/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`;
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        "x-goog-api-key": apiKey,
+        "Content-Type": "application/json",
+        "Accept": "text/event-stream",
+      },
+      body: JSON.stringify(requestBody),
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
     });
 
     if (res.ok && res.body) {
@@ -465,6 +588,7 @@ async function openOpenAiCompatibleStream(params: {
   endpointUrl: string;
   model: string;
   visionModel?: string;
+  stripImages?: boolean;
   apiKey: string;
   systemInstruction: string;
   history: ChatHistoryRow[];
@@ -476,6 +600,7 @@ async function openOpenAiCompatibleStream(params: {
     endpointUrl,
     model,
     visionModel,
+    stripImages = false,
     apiKey,
     systemInstruction,
     history,
@@ -491,11 +616,11 @@ async function openOpenAiCompatibleStream(params: {
     { role: "system", content: systemInstruction },
   ];
 
-  let hasAnyImage = Boolean(imageBase64 && imageMimeType);
+  let hasAnyImage = !stripImages && Boolean(imageBase64 && imageMimeType);
   for (const turn of history.slice(-MAX_HISTORY_TURNS)) {
     const text = (turn.content || "").trim();
-    if (!text && !turn.imageBase64) continue;
-    if (turn.role !== "assistant" && turn.imageBase64 && turn.imageMimeType) {
+    if (!text && (stripImages || !turn.imageBase64)) continue;
+    if (!stripImages && turn.role !== "assistant" && turn.imageBase64 && turn.imageMimeType) {
       hasAnyImage = true;
       messages.push({
         role: "user",
@@ -507,7 +632,7 @@ async function openOpenAiCompatibleStream(params: {
           },
         ],
       });
-    } else {
+    } else if (text) {
       messages.push({
         role: turn.role === "assistant" ? "assistant" : "user",
         content: text,
@@ -515,7 +640,7 @@ async function openOpenAiCompatibleStream(params: {
     }
   }
 
-  if (imageBase64 && imageMimeType) {
+  if (!stripImages && imageBase64 && imageMimeType) {
     messages.push({
       role: "user",
       content: [
@@ -545,6 +670,7 @@ async function openOpenAiCompatibleStream(params: {
         max_tokens: MAX_RESPONSE_TOKENS,
         temperature: 0.4,
       }),
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
     });
 
     if (res.ok && res.body) {
@@ -589,7 +715,8 @@ async function openFailoverStream(params: {
   let lastStatus = 503;
   let lastDetails = "No upstream keys configured";
 
-  // 1. Try primary + fallback Gemini API keys in order (gemini-4-hydrogen, thinking_level: low)
+  // 1. Try primary Gemini model (gemini-4-hydrogen, thinking_level: low)
+  //    Rotate keys on 429/401/403; fast-fail to gemini-2.5-flash on model-wide 503/400/502
   for (let i = 0; i < geminiKeys.length; i++) {
     const res = await openGeminiStreamForKey({
       apiKey: geminiKeys[i],
@@ -605,32 +732,67 @@ async function openFailoverStream(params: {
     lastStatus = res.status;
     lastDetails = res.details;
     console.warn(
-      `Gemini key #${i + 1} failed (${res.status}): ${res.details.slice(0, 200)}`
+      `Gemini primary key #${i + 1} failed (${res.status}): ${res.details.slice(0, 200)}`
     );
+    if (res.status === 503 || res.status === 400 || res.status === 502) {
+      break;
+    }
   }
 
-  // 2. Try Groq keys in order (lightest active chat/vision model)
-  for (let i = 0; i < groqKeys.length; i++) {
-    const groqRes = await openOpenAiCompatibleStream({
-      endpointUrl: GROQ_CHAT_COMPLETIONS_URL,
-      model: LOCKED_GROQ_MODEL,
-      visionModel: LOCKED_GROQ_VISION_MODEL,
-      apiKey: groqKeys[i],
+  // 2. Reliable Gemini fallback (gemini-2.5-flash via generateContent — supports full Vision + fast SSE)
+  for (let i = 0; i < geminiKeys.length; i++) {
+    const res = await openGeminiGenerateContentStream({
+      apiKey: geminiKeys[i],
+      model: LOCKED_GEMINI_FALLBACK_MODEL,
       systemInstruction,
       history,
       userMessage,
       imageBase64,
       imageMimeType,
     });
-    if (groqRes.ok) {
-      return { ok: true, provider: "openai", response: groqRes.response };
+    if (res.ok) {
+      return { ok: true, provider: "gemini", response: res.response };
     }
-    lastStatus = groqRes.status;
-    lastDetails = groqRes.details;
-    console.warn(`Groq key #${i + 1} failed (${groqRes.status}): ${groqRes.details.slice(0, 200)}`);
+    lastStatus = res.status;
+    lastDetails = res.details;
+    console.warn(
+      `Gemini fallback (${LOCKED_GEMINI_FALLBACK_MODEL}) key #${i + 1} failed (${res.status}): ${res.details.slice(0, 200)}`
+    );
+    if (res.status === 400) {
+      break;
+    }
   }
 
-  // 3. Final fallback: Mistral's cheapest active model (ministral-3b-latest, also supports vision)
+  // 3. Try Groq keys in order (text-safe fallback: openai/gpt-oss-20b, then llama-3.3-70b-versatile)
+  const groqModels = [LOCKED_GROQ_MODEL, LOCKED_GROQ_BACKUP_MODEL];
+  for (const groqModel of groqModels) {
+    for (let i = 0; i < groqKeys.length; i++) {
+      const groqRes = await openOpenAiCompatibleStream({
+        endpointUrl: GROQ_CHAT_COMPLETIONS_URL,
+        model: groqModel,
+        stripImages: true,
+        apiKey: groqKeys[i],
+        systemInstruction,
+        history,
+        userMessage,
+        imageBase64,
+        imageMimeType,
+      });
+      if (groqRes.ok) {
+        return { ok: true, provider: "openai", response: groqRes.response };
+      }
+      lastStatus = groqRes.status;
+      lastDetails = groqRes.details;
+      console.warn(
+        `Groq (${groqModel}) key #${i + 1} failed (${groqRes.status}): ${groqRes.details.slice(0, 200)}`
+      );
+      if (groqRes.status === 404 || groqRes.status === 400) {
+        break;
+      }
+    }
+  }
+
+  // 4. Final fallback: Mistral's cheapest active model (ministral-3b-latest, also supports vision)
   for (let i = 0; i < mistralKeys.length; i++) {
     const mistralRes = await openOpenAiCompatibleStream({
       endpointUrl: MISTRAL_CHAT_COMPLETIONS_URL,
