@@ -112,6 +112,16 @@ export function playTapSound() {
   playTone(ctx, 520, 0, 0.045, 0.06, 'sine', 680);
 }
 
+/** Crisp 20ms keyboard-like haptic tick + subtle tap sound on tab switches (Android Vibration API) */
+export function playTabSwitchSound() {
+  vibrate(20);
+  if (!globalSoundEnabled) return;
+  const ctx = getCtx();
+  if (!ctx) return;
+
+  playTone(ctx, 520, 0, 0.045, 0.06, 'sine', 680);
+}
+
 /** Subtle toggle click (higher pitch when enabling, lower when disabling) */
 export function playToggleSound(enabled: boolean, forcePlay = false) {
   vibrate(10);

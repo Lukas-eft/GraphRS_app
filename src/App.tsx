@@ -35,7 +35,7 @@ import {
   verifyActiveSession,
   type WorkspaceData,
 } from './lib/api';
-import { playTapSound, playToggleSound, setAudioPreferences } from './lib/sounds';
+import { playTabSwitchSound, playTapSound, playToggleSound, setAudioPreferences } from './lib/sounds';
 import { useI18n } from './lib/i18n';
 import { supabase } from './lib/supabase';
 import type { AppView, Course, Lesson, OnboardingDraft, Profile, Tutorial } from './types/database';
@@ -359,7 +359,7 @@ export function App() {
         currView === 'liga' ||
         currView === 'profil'
       ) {
-        playTapSound();
+        playTabSwitchSound();
         setSwipeAnimDir('from-left');
         setHomeScrollTrigger((n) => n + 1);
         setView('home');
@@ -1089,7 +1089,7 @@ export function App() {
     const nextIdx = dx < 0 ? currentIdx + 1 : currentIdx - 1;
     if (nextIdx >= 0 && nextIdx < MAIN_TABS.length) {
       const nextTab = MAIN_TABS[nextIdx];
-      playTapSound();
+      playTabSwitchSound();
       setSwipeDragX(0);
       setSwipeAnimDir(dx < 0 ? 'from-right' : 'from-left');
       if (nextTab === 'home') {
@@ -1434,7 +1434,7 @@ export function App() {
                 activeView={view}
                 theme={theme}
                 onSelectTab={(tab) => {
-                  if (tab !== view) playTapSound();
+                  if (tab !== view) playTabSwitchSound();
                   setSwipeAnimDir(null);
                   if (tab === 'home') {
                     setHomeScrollTrigger((c) => c + 1);
