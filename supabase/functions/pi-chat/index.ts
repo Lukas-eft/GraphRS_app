@@ -1,7 +1,7 @@
 // Graph.rs(a) — Secure Pi AI Math Tutor Edge Function (SSE Token Streaming + Multi-Key Fallback)
 // - API keys stored exclusively in Supabase Edge Function Secrets:
 //   GEMINI_API_KEY, GEMINI_API_KEY_FALLBACK_1, GEMINI_API_KEY_FALLBACK_2,
-//   GROQ_API_KEY, GROQ_API_KEY_FALLBACK_1, MISTRAL_API_KEY
+//   GROQ_API_KEY, GROQ_API_KEY_FALLBACK_1, MISTRAL_API_KEY, MISTRAL_API_KEY_FALLBACK_1
 // - Gemini model strictly locked server-side to: gemini-4-hydrogen (thinking_level: low)
 // - Groq fallback model strictly locked server-side to lightest active model: openai/gpt-oss-20b
 // - Mistral fallback model strictly locked server-side to cheapest model: ministral-3b-latest
@@ -562,7 +562,7 @@ async function openOpenAiCompatibleStream(params: {
 async function openFailoverStream(params: {
   geminiKeys: string[];
   groqKeys: string[];
-  mistralApiKey: string | null;
+  mistralKeys: string[];
   systemInstruction: string;
   history: ChatHistoryRow[];
   userMessage: string;
@@ -575,7 +575,7 @@ async function openFailoverStream(params: {
   const {
     geminiKeys,
     groqKeys,
-    mistralApiKey,
+    mistralKeys,
     systemInstruction,
     history,
     userMessage,
@@ -628,11 +628,11 @@ async function openFailoverStream(params: {
   }
 
   // 3. Final fallback: Mistral's cheapest active model (ministral-3b-latest, also supports vision)
-  if (mistralApiKey) {
+  for (let i = 0; i < mistralKeys.length; i++) {
     const mistralRes = await openOpenAiCompatibleStream({
       endpointUrl: MISTRAL_CHAT_COMPLETIONS_URL,
       model: LOCKED_MISTRAL_MODEL,
-      apiKey: mistralApiKey,
+      apiKey: mistralKeys[i],
       systemInstruction,
       history,
       userMessage,
@@ -644,7 +644,7 @@ async function openFailoverStream(params: {
     }
     lastStatus = mistralRes.status;
     lastDetails = mistralRes.details;
-    console.error(`Mistral fallback failed (${mistralRes.status}): ${mistralRes.details.slice(0, 200)}`);
+    console.warn(`Mistral key #${i + 1} failed (${mistralRes.status}): ${mistralRes.details.slice(0, 200)}`);
   }
 
   return { ok: false, status: lastStatus, details: lastDetails };
@@ -677,7 +677,12 @@ Deno.serve(async (req: Request) => {
     .map((k) => (k || "").trim())
     .filter((k, idx, arr) => Boolean(k) && arr.indexOf(k) === idx);
 
-  const mistralApiKey = (Deno.env.get("MISTRAL_API_KEY") || "").trim() || null;
+  const mistralKeys = [
+    Deno.env.get("MISTRAL_API_KEY"),
+    Deno.env.get("MISTRAL_API_KEY_FALLBACK_1"),
+  ]
+    .map((k) => (k || "").trim())
+    .filter((k, idx, arr) => Boolean(k) && arr.indexOf(k) === idx);
 
   let parsedBody: Record<string, unknown> = {};
   try {
@@ -719,7 +724,7 @@ Deno.serve(async (req: Request) => {
       ? fallbackImagePrompt
       : "";
 
-  if (!supabaseUrl || !serviceRoleKey || (geminiKeys.length === 0 && groqKeys.length === 0 && !mistralApiKey)) {
+  if (!supabaseUrl || !serviceRoleKey || (geminiKeys.length === 0 && groqKeys.length === 0 && mistralKeys.length === 0)) {
     return jsonResponse(
       { error: "SERVER_NOT_CONFIGURED", message: getLocalizedError("SERVER_CONFIG", lang) },
       500
@@ -906,11 +911,11 @@ Deno.serve(async (req: Request) => {
     recentTutorials,
   });
 
-  // 5. Open live SSE stream with Gemini multi-key -> Groq multi-key -> Mistral fallback
+  // 5. Open live SSE stream with Gemini multi-key -> Groq multi-key -> Mistral multi-key fallback
   const aiStream = await openFailoverStream({
     geminiKeys,
     groqKeys,
-    mistralApiKey,
+    mistralKeys,
     systemInstruction,
     history,
     userMessage: rawMessage,
