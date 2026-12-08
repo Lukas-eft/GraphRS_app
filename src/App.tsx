@@ -15,6 +15,8 @@ import {
   type SectionCelebrationData,
 } from './components/SectionCelebrationModal';
 import { SettingsView } from './components/SettingsView';
+import { TeacherApplicationModal } from './components/TeacherApplicationModal';
+import { TeacherStudioView } from './components/teacher/TeacherStudioView';
 import { TopAppBar } from './components/TopAppBar';
 import { TutorialsView } from './components/TutorialsView';
 import { VideoPlayerModal } from './components/VideoPlayerModal';
@@ -25,6 +27,8 @@ import {
   completeLessonInDb,
   computeStreakFromActivity,
   deleteExerciseMistakesInDb,
+  fetchAdminTeacherRequests,
+  fetchMyTeacherRequests,
   fetchRealLeaderboard,
   fetchTutorialsAndProgress,
   flushOfflineQueue,
@@ -34,6 +38,7 @@ import {
   removeUserAvatar,
   saveTutorialProgressInDb,
   signOutUser,
+  submitTeacherRequest,
   updateCurriculumInDb,
   updateProfileInDb,
   uploadUserAvatar,
@@ -56,7 +61,15 @@ import { playTabSwitchSound, playTapSound, playToggleSound, setAudioPreferences 
 import { localizeCourse, localizeLesson } from './lib/localizeContent';
 import { pickLang, useI18n } from './lib/i18n';
 import { supabase } from './lib/supabase';
-import type { AppView, Course, Lesson, OnboardingDraft, Profile, Tutorial } from './types/database';
+import type {
+  AppView,
+  Course,
+  Lesson,
+  OnboardingDraft,
+  Profile,
+  TeacherRequest,
+  Tutorial,
+} from './types/database';
 
 const DEFAULT_ONBOARDING: OnboardingDraft = {
   goals: ['exams', 'videos'],
@@ -102,6 +115,9 @@ export function App() {
   const [authMode, setAuthMode] = useState<AuthModalMode>('login');
   const isPasswordRecoveryRef = useRef(false);
   const [addCourseOpen, setAddCourseOpen] = useState(false);
+  const [teacherAppOpen, setTeacherAppOpen] = useState(false);
+  const [myTeacherRequest, setMyTeacherRequest] = useState<TeacherRequest | null>(null);
+  const [pendingTeacherRequestsCount, setPendingTeacherRequestsCount] = useState(0);
   const [activeLessonModal, setActiveLessonModal] = useState<Lesson | null>(null);
   const [previewLessonModal, setPreviewLessonModal] = useState<Lesson | null>(null);
   const [sectionCelebration, setSectionCelebration] = useState<SectionCelebrationData | null>(null);
@@ -117,8 +133,10 @@ export function App() {
   const sectionCelebrationRef = useRef<SectionCelebrationData | null>(null);
   const activeVideoRef = useRef<Tutorial | null>(null);
   const addCourseOpenRef = useRef(false);
+  const teacherAppOpenRef = useRef(false);
   const authModalOpenRef = useRef(false);
   const isAdminRef = useRef(false);
+  const isTeacherRef = useRef(false);
 
   activeUserIdRef.current = userId;
   viewRef.current = view;
@@ -127,8 +145,10 @@ export function App() {
   sectionCelebrationRef.current = sectionCelebration;
   activeVideoRef.current = activeVideoModal;
   addCourseOpenRef.current = addCourseOpen;
+  teacherAppOpenRef.current = teacherAppOpen;
   authModalOpenRef.current = authModalOpen;
   isAdminRef.current = Boolean(workspace?.profile.is_admin);
+  isTeacherRef.current = Boolean(workspace?.profile.is_teacher);
   const [deviceMode, setDeviceMode] = useState<'phone' | 'ipad'>(() => {
     try {
       return localStorage.getItem('graphrs_device_mode') === 'ipad' ? 'ipad' : 'phone';
@@ -197,6 +217,9 @@ export function App() {
       setPreviewLessonModal(null);
       setActiveVideoModal(null);
       setAddCourseOpen(false);
+      setTeacherAppOpen(false);
+      setMyTeacherRequest(null);
+      setPendingTeacherRequestsCount(0);
       setView('welcome');
       showToast(msg);
     },
@@ -218,6 +241,25 @@ export function App() {
         setWorkspace(data);
         if (!isAlreadyActiveSameUser || currentView === 'welcome' || currentView === 'onboarding') {
           setView(targetView);
+        }
+
+        if (typeof navigator === 'undefined' || navigator.onLine) {
+          if (!data.profile.is_teacher) {
+            fetchMyTeacherRequests(uid)
+              .then((rows) => setMyTeacherRequest(rows[0] ?? null))
+              .catch(() => {});
+          } else {
+            setMyTeacherRequest(null);
+          }
+          if (data.profile.is_admin) {
+            fetchAdminTeacherRequests()
+              .then((rows) =>
+                setPendingTeacherRequestsCount(rows.filter((r) => r.status === 'pending').length)
+              )
+              .catch(() => {});
+          } else {
+            setPendingTeacherRequestsCount(0);
+          }
         }
       } catch (err) {
         if (err instanceof AccountRevokedError) {
@@ -363,6 +405,11 @@ export function App() {
         setAddCourseOpen(false);
         return;
       }
+      if (teacherAppOpenRef.current) {
+        playTapSound();
+        setTeacherAppOpen(false);
+        return;
+      }
       if (authModalOpenRef.current) {
         playTapSound();
         setAuthModalOpen(false);
@@ -370,9 +417,12 @@ export function App() {
       }
 
       const currView =
-        viewRef.current === 'admin' && !isAdminRef.current ? 'home' : viewRef.current;
+        (viewRef.current === 'admin' && !isAdminRef.current) ||
+        (viewRef.current === 'teacher' && !isTeacherRef.current)
+          ? 'home'
+          : viewRef.current;
 
-      if (currView === 'settings' || currView === 'admin') {
+      if (currView === 'settings' || currView === 'admin' || currView === 'teacher') {
         playTapSound();
         setSwipeAnimDir('from-left');
         setView('profil');
@@ -621,19 +671,24 @@ export function App() {
 
   const handleJoinCourse = async (code: string) => {
     if (!userId) return;
-    const { course, lessons } = await joinCourseByCode(userId, code);
+    const { course, lessons, tutorials } = await joinCourseByCode(userId, code);
     setWorkspace((prev) => {
       if (!prev) return prev;
       const hasCourse = prev.courses.some((c) => c.id === course.id);
       const nextCourses = hasCourse ? prev.courses : [...prev.courses, course];
       const existingLessonIds = new Set(prev.lessons.map((l) => l.id));
       const newLessons = lessons.filter((l) => !existingLessonIds.has(l.id));
-      return {
+      const existingTutIds = new Set(prev.tutorials.map((tut) => tut.id));
+      const newTuts = tutorials.filter((tut) => !existingTutIds.has(tut.id));
+      const nextWs: WorkspaceData = {
         ...prev,
         profile: { ...prev.profile, active_course_id: course.id },
         courses: nextCourses,
         lessons: [...prev.lessons, ...newLessons],
+        tutorials: [...prev.tutorials, ...newTuts],
       };
+      saveWorkspaceSnapshot(userId, nextWs);
+      return nextWs;
     });
     showToast(`${t.toastCourseAddedPrefix}${course.title}${t.toastCourseAddedSuffix}`);
   };
@@ -1137,6 +1192,8 @@ export function App() {
     await signOutUser();
     setUserId(null);
     setWorkspace(null);
+    setMyTeacherRequest(null);
+    setPendingTeacherRequestsCount(0);
     setView('welcome');
     showToast(t.toastLoggedOut);
   };
@@ -1169,11 +1226,15 @@ export function App() {
   }, [view, userId]);
 
   const effectiveView: AppView =
-    view === 'admin' && !workspace?.profile.is_admin ? 'home' : view;
+    (view === 'admin' && !workspace?.profile.is_admin) ||
+    (view === 'teacher' && !workspace?.profile.is_teacher)
+      ? 'home'
+      : view;
   const hideNav =
     effectiveView === 'welcome' ||
     effectiveView === 'onboarding' ||
     effectiveView === 'admin' ||
+    effectiveView === 'teacher' ||
     !workspace;
 
   const isCompactAdmin = isDesktopViewport
@@ -1230,7 +1291,10 @@ export function App() {
     const t = e.touches[0];
     // Avoid colliding with iOS Safari / Android system edge-back gestures on main tabs
     const isEdgeBackView =
-      effectiveView === 'settings' || effectiveView === 'admin' || Boolean(activeVideoModal);
+      effectiveView === 'settings' ||
+      effectiveView === 'admin' ||
+      effectiveView === 'teacher' ||
+      Boolean(activeVideoModal);
     const screenW = typeof window !== 'undefined' ? window.innerWidth : 390;
     if (!isEdgeBackView && (t.clientX < 18 || t.clientX > screenW - 18)) {
       blocked = true;
@@ -1255,6 +1319,7 @@ export function App() {
       sectionCelebration ||
       previewLessonModal ||
       addCourseOpen ||
+      teacherAppOpen ||
       authModalOpen ||
       piExplainPrompt
     ) {
@@ -1344,6 +1409,7 @@ export function App() {
       sectionCelebration ||
       previewLessonModal ||
       addCourseOpen ||
+      teacherAppOpen ||
       authModalOpen ||
       piExplainPrompt
     ) {
@@ -1508,7 +1574,7 @@ export function App() {
         className={`app-shell flex flex-col select-none ${
           deviceMode === 'ipad' ? 'app-shell-ipad' : ''
         } ${orientation === 'landscape' ? 'app-shell-landscape' : ''} ${
-          effectiveView === 'admin' ? 'app-shell-admin' : ''
+          effectiveView === 'admin' || effectiveView === 'teacher' ? 'app-shell-admin' : ''
         } ${isLight ? 'phone-light' : ''}`}
       >
         {booting ? (
@@ -1663,11 +1729,15 @@ export function App() {
               <ProfilView
                 profile={workspace.profile}
                 dailyActivity={workspace.dailyActivity}
+                myTeacherRequest={myTeacherRequest}
+                pendingTeacherRequestsCount={pendingTeacherRequestsCount}
                 onOpenSettings={(focusGoal) => {
                   setSettingsFocusGoal(Boolean(focusGoal));
                   setView('settings');
                 }}
                 onOpenAdmin={() => setView('admin')}
+                onOpenTeacherStudio={() => setView('teacher')}
+                onOpenTeacherApplication={() => setTeacherAppOpen(true)}
                 onUploadAvatar={handleUploadAvatar}
                 onToggleReminder={() => {
                   const nextVal = !workspace.profile.daily_reminder;
@@ -1691,8 +1761,12 @@ export function App() {
               <SettingsView
                 profile={workspace.profile}
                 initialGoalExpanded={settingsFocusGoal}
+                myTeacherRequest={myTeacherRequest}
+                pendingTeacherRequestsCount={pendingTeacherRequestsCount}
                 onBack={() => setView('profil')}
                 onOpenAdmin={() => setView('admin')}
+                onOpenTeacherStudio={() => setView('teacher')}
+                onOpenTeacherApplication={() => setTeacherAppOpen(true)}
                 onUpdateProfile={handleUpdateProfile}
                 onUpdateCurriculum={handleUpdateCurriculum}
                 onUploadAvatar={handleUploadAvatar}
@@ -1709,9 +1783,25 @@ export function App() {
                 onPreviewLesson={(lesson) => setPreviewLessonModal(lesson)}
                 onPreviewTutorial={(tut) => setActiveVideoModal(tut)}
                 onCatalogSynced={handleAdminCatalogSynced}
+                onPendingTeacherCountChange={setPendingTeacherRequestsCount}
                 onShowToast={showToast}
               />
             )}
+
+            {effectiveView === 'teacher' &&
+              workspace &&
+              userId &&
+              workspace.profile.is_teacher && (
+                <TeacherStudioView
+                  userId={userId}
+                  compact={isCompactAdmin}
+                  onBack={() => setView('profil')}
+                  onPreviewLesson={(lesson) => setPreviewLessonModal(lesson)}
+                  onPreviewTutorial={(tut) => setActiveVideoModal(tut)}
+                  onCatalogSynced={handleAdminCatalogSynced}
+                  onShowToast={showToast}
+                />
+              )}
               </div>
             </div>
 
@@ -1759,6 +1849,16 @@ export function App() {
               open={addCourseOpen}
               onClose={() => setAddCourseOpen(false)}
               onSubmitCode={handleJoinCourse}
+            />
+
+            <TeacherApplicationModal
+              open={teacherAppOpen}
+              onClose={() => setTeacherAppOpen(false)}
+              onSubmit={async (schoolName, note) => {
+                const req = await submitTeacherRequest(schoolName, note);
+                setMyTeacherRequest(req);
+                showToast(t.tAppSentToast);
+              }}
             />
 
             {localizedActiveLessonModal && (

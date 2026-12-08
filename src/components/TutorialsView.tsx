@@ -264,7 +264,7 @@ export const TutorialsView: React.FC<TutorialsViewProps> = ({
 
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return tutorials.filter((t) => {
+    const list = tutorials.filter((t) => {
       const matchesCat = activeCategory === 'Alle' || t.category === activeCategory;
       const matchesQuery =
         !q ||
@@ -273,7 +273,13 @@ export const TutorialsView: React.FC<TutorialsViewProps> = ({
         t.category.toLowerCase().includes(q);
       return matchesCat && matchesQuery;
     });
-  }, [tutorials, activeCategory, searchQuery]);
+    if (!activeCourseId) return list;
+    return [...list].sort((a, b) => {
+      const aMatch = a.course_id === activeCourseId ? 0 : 1;
+      const bMatch = b.course_id === activeCourseId ? 0 : 1;
+      return aMatch - bMatch;
+    });
+  }, [tutorials, activeCategory, searchQuery, activeCourseId]);
 
   const featuredProgress = featured
     ? tutorialProgress[featured.id]?.progress_percent ?? 0

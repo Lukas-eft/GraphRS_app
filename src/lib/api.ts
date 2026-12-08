@@ -24,6 +24,7 @@ import type {
   PiNotebook,
   PiRateLimitStatus,
   Profile,
+  TeacherRequest,
   Tutorial,
   UserLessonProgress,
   UserTutorialProgress,
@@ -281,6 +282,7 @@ async function fetchCurriculumCourses(
     .from('courses')
     .select('*')
     .eq('school_type', schoolType)
+    .eq('is_teacher_course', false)
     .order('sort_order', { ascending: true });
 
   const allMatchingSchool = (data || []) as Course[];
@@ -307,6 +309,7 @@ async function fetchCurriculumCourses(
       .from('courses')
       .select('*')
       .eq('is_default', true)
+      .eq('is_teacher_course', false)
       .order('sort_order', { ascending: true })
       .limit(1);
     const fb = (fallback || []) as Course[];
@@ -685,10 +688,22 @@ export async function loadUserWorkspace(userId: string): Promise<WorkspaceData> 
     customJoinedCourses = (joinedCourseData || []) as Course[];
   }
 
-  // Merge curriculum courses + joined teacher courses (deduplicated)
+  // Merge curriculum courses + joined teacher courses + teacher's own created courses
+  let ownTeacherCourses: Course[] = [];
+  if (profile.is_teacher) {
+    const { data: ownCourseData } = await supabase
+      .from('courses')
+      .select('*')
+      .eq('created_by', userId)
+      .eq('is_teacher_course', true)
+      .order('created_at', { ascending: false });
+    ownTeacherCourses = (ownCourseData || []) as Course[];
+  }
+
   const courseMap = new Map<string, Course>();
   matchedCourses.forEach((c) => courseMap.set(c.id, c));
   customJoinedCourses.forEach((c) => courseMap.set(c.id, c));
+  ownTeacherCourses.forEach((c) => courseMap.set(c.id, c));
   const courses = Array.from(courseMap.values());
 
   // If user's active_course_id isn't in their curriculum/joined list yet, switch to primary curriculum course
@@ -899,8 +914,13 @@ export async function updateProfileInDb(
   userId: string,
   patch: Partial<Profile>
 ): Promise<Profile> {
-  // Never allow client-side updates to modify is_admin
-  const { is_admin: _ignoredAdmin, ...safePatch } = patch;
+  // Never allow client-side updates to modify server-managed role flags
+  const {
+    is_admin: _ignoredAdmin,
+    is_teacher: _ignoredTeacher,
+    teacher_request_blocked: _ignoredBlocked,
+    ...safePatch
+  } = patch;
   const { data, error } = await supabase
     .from('profiles')
     .update({ ...safePatch, updated_at: new Date().toISOString() })
@@ -1047,11 +1067,11 @@ export async function removeUserAvatar(userId: string): Promise<Profile> {
 }
 
 export async function joinCourseByCode(
-  userId: string,
+  _userId: string,
   rawCode: string
-): Promise<{ course: Course; lessons: Lesson[] }> {
+): Promise<{ course: Course; lessons: Lesson[]; tutorials: Tutorial[] }> {
   const cleanCode = rawCode.trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
-  if (cleanCode.length < 4) {
+  if (cleanCode.replace(/-/g, '').length < 4) {
     throw new Error(
       pickLang(
         'Bitte gib einen gültigen Code ein (mind. 4 Zeichen, nur Buchstaben/Zahlen/-).',
@@ -1061,53 +1081,61 @@ export async function joinCourseByCode(
     );
   }
 
-  const { data: existingCourse, error: lookupErr } = await supabase
-    .from('courses')
-    .select('*')
-    .eq('code', cleanCode)
-    .maybeSingle();
+  const { data: joinedCourseId, error: rpcErr } = await supabase.rpc(
+    'join_course_by_code_secure',
+    { p_code: cleanCode }
+  );
 
-  if (lookupErr) {
-    throw new Error(lookupErr.message);
+  if (rpcErr || !joinedCourseId) {
+    const msg = rpcErr?.message || '';
+    if (msg.includes('COURSE_NOT_FOUND')) {
+      throw new Error(
+        pickLang(
+          'Kein Kurs mit diesem Code gefunden. Bitte prüfe den Code deiner Lehrkraft.',
+          'No course found with this code. Please check the code from your teacher.',
+          'Курс с таким кодом не найден. Проверь код, полученный от учителя.'
+        )
+      );
+    }
+    if (msg.includes('ACCOUNT_REVOKED')) {
+      await forceLocalSignOut();
+      throw new AccountRevokedError();
+    }
+    throw new Error(msg || 'Kurs konnte nicht hinzugefügt werden.');
   }
 
-  if (!existingCourse) {
+  const courseId = String(joinedCourseId);
+  const [courseRes, lessonsRes, tutorialsRes] = await Promise.all([
+    supabase.from('courses').select('*').eq('id', courseId).single(),
+    supabase
+      .from('lessons')
+      .select('*')
+      .eq('course_id', courseId)
+      .order('section_index', { ascending: true })
+      .order('sort_order', { ascending: true }),
+    supabase
+      .from('tutorials')
+      .select('*')
+      .eq('course_id', courseId)
+      .order('sort_order', { ascending: true }),
+  ]);
+
+  if (courseRes.error || !courseRes.data) {
     throw new Error(
-      pickLang(
-        'Kein Kurs mit diesem Code gefunden. Bitte prüfe den Code deiner Lehrkraft.',
-        'No course found with this code. Please check the code from your teacher.',
-        'Курс с таким кодом не найден. Проверь код, полученный от учителя.'
-      )
+      courseRes.error?.message ||
+        pickLang(
+          'Kurs konnte nicht geladen werden.',
+          'Could not load course.',
+          'Не удалось загрузить курс.'
+        )
     );
   }
 
-  const course = existingCourse as Course;
-
-  const { error: enrollErr } = await supabase
-    .from('user_courses')
-    .upsert({ user_id: userId, course_id: course.id }, { onConflict: 'user_id,course_id' });
-
-  if (enrollErr) {
-    throw new Error(enrollErr.message);
-  }
-
-  const { error: profErr } = await supabase
-    .from('profiles')
-    .update({ active_course_id: course.id, updated_at: new Date().toISOString() })
-    .eq('id', userId);
-
-  if (profErr) {
-    throw new Error(profErr.message);
-  }
-
-  const { data: courseLessons } = await supabase
-    .from('lessons')
-    .select('*')
-    .eq('course_id', course.id)
-    .order('section_index', { ascending: true })
-    .order('sort_order', { ascending: true });
-
-  return { course, lessons: (courseLessons || []) as Lesson[] };
+  return {
+    course: courseRes.data as Course,
+    lessons: (lessonsRes.data || []) as Lesson[],
+    tutorials: (tutorialsRes.data || []) as Tutorial[],
+  };
 }
 
 export async function completeLessonInDb(params: {
@@ -1611,6 +1639,481 @@ export async function createCourseAsAdmin(payload: {
   }
 
   return data as Course;
+}
+
+// ============================================================================
+// TEACHER REQUESTS & ADMIN APPROVAL / BLOCKING APIs
+// ============================================================================
+
+export async function fetchMyTeacherRequests(userId: string): Promise<TeacherRequest[]> {
+  const { data, error } = await supabase
+    .from('teacher_requests')
+    .select('*')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false })
+    .limit(5);
+
+  if (error || !data) {
+    return [];
+  }
+  return data as TeacherRequest[];
+}
+
+export async function submitTeacherRequest(
+  schoolName: string,
+  note: string
+): Promise<TeacherRequest> {
+  const { data, error } = await supabase.rpc('submit_teacher_request', {
+    p_school_name: schoolName.trim(),
+    p_note: note.trim(),
+  });
+
+  if (error || !data) {
+    const msg = error?.message || '';
+    if (msg.includes('ALREADY_TEACHER')) {
+      throw new Error(
+        pickLang(
+          'Dein Konto ist bereits als Lehrer-Account freigeschaltet.',
+          'Your account is already unlocked as a teacher account.',
+          'Твой аккаунт уже подтверждён как аккаунт учителя.'
+        )
+      );
+    }
+    if (msg.includes('TEACHER_REQUEST_BLOCKED')) {
+      throw new Error(
+        pickLang(
+          'Du wurdest für weitere Lehrer-Anfragen gesperrt.',
+          'You have been blocked from submitting further teacher requests.',
+          'Тебе заблокирована отправка новых заявок на статус учителя.'
+        )
+      );
+    }
+    if (msg.includes('TEACHER_REQUEST_ALREADY_PENDING')) {
+      throw new Error(
+        pickLang(
+          'Deine Anfrage wird bereits von einem Admin geprüft.',
+          'Your request is already pending admin review.',
+          'Твоя заявка уже находится на рассмотрении администратора.'
+        )
+      );
+    }
+    if (msg.includes('ACCOUNT_REVOKED')) {
+      await forceLocalSignOut();
+      throw new AccountRevokedError();
+    }
+    throw new Error(
+      msg ||
+        pickLang(
+          'Anfrage konnte nicht gesendet werden.',
+          'Could not submit request.',
+          'Не удалось отправить заявку.'
+        )
+    );
+  }
+
+  return data as TeacherRequest;
+}
+
+export async function fetchAdminTeacherRequests(): Promise<TeacherRequest[]> {
+  const { data, error } = await supabase.rpc('admin_list_teacher_requests');
+  if (error) {
+    throw new Error(error.message);
+  }
+  return (data || []) as TeacherRequest[];
+}
+
+export async function reviewTeacherRequestAsAdmin(
+  requestId: string,
+  action: 'approve' | 'reject' | 'block'
+): Promise<void> {
+  const { error } = await supabase.rpc('admin_review_teacher_request', {
+    p_request_id: requestId,
+    p_action: action,
+  });
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
+export async function setTeacherUserFlagsAsAdmin(
+  targetUserId: string,
+  isTeacher: boolean,
+  blocked: boolean
+): Promise<void> {
+  const { error } = await supabase.rpc('admin_set_teacher_user_flags', {
+    p_target_user_id: targetUserId,
+    p_is_teacher: isTeacher,
+    p_blocked: blocked,
+  });
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
+// ============================================================================
+// TEACHER STUDIO APIs (Strictly scoped to own courses, lessons & videos)
+// ============================================================================
+
+const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+export function generateTeacherCourseCode(): string {
+  const pick = () => CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)];
+  return `${pick()}${pick()}${pick()}-${pick()}${pick()}${pick()}`;
+}
+
+export async function fetchTeacherStudioData(userId: string): Promise<{
+  courses: Course[];
+  lessons: Lesson[];
+  tutorials: Tutorial[];
+  studentCounts: Record<string, number>;
+}> {
+  const { data: courseData, error: courseErr } = await supabase
+    .from('courses')
+    .select('*')
+    .eq('created_by', userId)
+    .eq('is_teacher_course', true)
+    .order('created_at', { ascending: false });
+
+  if (courseErr) {
+    throw new Error(courseErr.message);
+  }
+
+  const courses = (courseData || []) as Course[];
+  const courseIds = courses.map((c) => c.id);
+
+  if (courseIds.length === 0) {
+    return { courses: [], lessons: [], tutorials: [], studentCounts: {} };
+  }
+
+  const [lessonsRes, tutorialsRes, countsRes] = await Promise.all([
+    supabase
+      .from('lessons')
+      .select('*')
+      .in('course_id', courseIds)
+      .order('section_index', { ascending: true })
+      .order('sort_order', { ascending: true }),
+    supabase
+      .from('tutorials')
+      .select('*')
+      .in('course_id', courseIds)
+      .order('sort_order', { ascending: true }),
+    supabase.rpc('get_teacher_course_student_counts'),
+  ]);
+
+  if (lessonsRes.error) throw new Error(lessonsRes.error.message);
+  if (tutorialsRes.error) throw new Error(tutorialsRes.error.message);
+
+  const studentCounts: Record<string, number> = {};
+  ((countsRes.data || []) as Array<{ course_id: string; student_count: number }>).forEach((row) => {
+    studentCounts[row.course_id] = Number(row.student_count) || 0;
+  });
+
+  return {
+    courses,
+    lessons: (lessonsRes.data || []) as Lesson[],
+    tutorials: (tutorialsRes.data || []) as Tutorial[],
+    studentCounts,
+  };
+}
+
+export async function createCourseAsTeacher(
+  userId: string,
+  payload: { title: string; unit_title?: string; description?: string }
+): Promise<Course> {
+  const cleanTitle = payload.title.trim();
+  const cleanUnit = payload.unit_title?.trim() || cleanTitle;
+  const cleanDesc = payload.description?.trim() || '';
+
+  let lastErr: Error | null = null;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const code = generateTeacherCourseCode();
+    const id = `tc-${code.toLowerCase().replace(/[^a-z0-9]/g, '')}-${Date.now().toString(36).slice(-4)}`;
+
+    const { data, error } = await supabase
+      .from('courses')
+      .insert({
+        id,
+        title: cleanTitle,
+        code,
+        section_label: cleanUnit,
+        unit_title: cleanUnit,
+        description: cleanDesc,
+        is_default: false,
+        is_teacher_course: true,
+        sort_order: 200,
+        created_by: userId,
+        school_type: null,
+        branch: null,
+        grade_level: null,
+      })
+      .select('*')
+      .single();
+
+    if (!error && data) {
+      return data as Course;
+    }
+    lastErr = new Error(error?.message || 'Kurs konnte nicht erstellt werden.');
+    if (!error?.message?.toLowerCase().includes('duplicate')) {
+      break;
+    }
+  }
+
+  throw lastErr || new Error('Kurs konnte nicht erstellt werden.');
+}
+
+export async function updateCourseAsTeacher(
+  userId: string,
+  courseId: string,
+  patch: { title: string; unit_title: string; description: string }
+): Promise<Course> {
+  const cleanTitle = patch.title.trim();
+  const cleanUnit = patch.unit_title.trim() || cleanTitle;
+  const { data, error } = await supabase
+    .from('courses')
+    .update({
+      title: cleanTitle,
+      unit_title: cleanUnit,
+      section_label: cleanUnit,
+      description: patch.description.trim(),
+    })
+    .eq('id', courseId)
+    .eq('created_by', userId)
+    .eq('is_teacher_course', true)
+    .select('*')
+    .single();
+
+  if (error || !data) {
+    throw new Error(error?.message || 'Kurs konnte nicht gespeichert werden.');
+  }
+  return data as Course;
+}
+
+export async function deleteCourseAsTeacher(userId: string, courseId: string): Promise<void> {
+  // Clean up teacher's tutorials and uploaded media for this course first
+  const { data: courseTutorials } = await supabase
+    .from('tutorials')
+    .select('id, video_storage_path, thumbnail_storage_path')
+    .eq('course_id', courseId)
+    .eq('created_by', userId);
+
+  if (courseTutorials && courseTutorials.length > 0) {
+    for (const tut of courseTutorials) {
+      if (tut.video_storage_path) {
+        await deleteTutorialVideoFromStorage(tut.video_storage_path);
+      }
+      if (tut.thumbnail_storage_path) {
+        await deleteTutorialThumbnailFromStorage(tut.thumbnail_storage_path);
+      }
+    }
+    await supabase
+      .from('tutorials')
+      .delete()
+      .eq('course_id', courseId)
+      .eq('created_by', userId);
+  }
+
+  const { error } = await supabase
+    .from('courses')
+    .delete()
+    .eq('id', courseId)
+    .eq('created_by', userId)
+    .eq('is_teacher_course', true);
+
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
+export async function upsertLessonAsTeacher(
+  payload: Omit<Lesson, 'id'> & { id?: string }
+): Promise<Lesson> {
+  const id =
+    payload.id ||
+    `tles-${payload.course_id.slice(0, 10)}-s${payload.section_index ?? 1}-${Date.now().toString(36)}`;
+
+  const row = {
+    id,
+    course_id: payload.course_id,
+    section_index: payload.section_index ?? 1,
+    section_title: payload.section_title || 'Grundlagen',
+    sort_order: payload.sort_order,
+    unit_label: payload.unit_label,
+    title: payload.title,
+    subtitle: payload.subtitle,
+    duration_minutes: payload.duration_minutes,
+    xp_reward: payload.xp_reward,
+    node_type: payload.node_type,
+    related_tutorial_id: payload.related_tutorial_id || null,
+    curriculum_ref: payload.curriculum_ref || '',
+    questions: payload.questions,
+  };
+
+  const { data, error } = await supabase
+    .from('lessons')
+    .upsert(row, { onConflict: 'id' })
+    .select('*')
+    .single();
+
+  if (error || !data) {
+    throw new Error(error?.message || 'Lektion konnte nicht gespeichert werden.');
+  }
+  return data as Lesson;
+}
+
+export async function deleteLessonAsTeacher(lessonId: string): Promise<void> {
+  const { error } = await supabase.from('lessons').delete().eq('id', lessonId);
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
+export async function uploadTeacherTutorialVideo(
+  userId: string,
+  file: File
+): Promise<{ publicUrl: string; storagePath: string }> {
+  const ext = (file.name.split('.').pop() || 'mp4').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const baseName =
+    file.name
+      .replace(/\.[^.]+$/, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 48) || 'video';
+  const storagePath = `teacher/${userId}/${Date.now()}-${baseName}.${ext || 'mp4'}`;
+
+  const { error: uploadErr } = await supabase.storage
+    .from('tutorial-videos')
+    .upload(storagePath, file, {
+      cacheControl: '3600',
+      upsert: false,
+      contentType: file.type || 'video/mp4',
+    });
+
+  if (uploadErr) {
+    throw new Error(`Video-Upload fehlgeschlagen: ${uploadErr.message}`);
+  }
+
+  const { data } = supabase.storage.from('tutorial-videos').getPublicUrl(storagePath);
+  return {
+    publicUrl: data.publicUrl,
+    storagePath,
+  };
+}
+
+export async function uploadTeacherTutorialThumbnail(
+  userId: string,
+  file: File
+): Promise<{ publicUrl: string; storagePath: string }> {
+  if (!file.type.startsWith('image/')) {
+    throw new Error('Bitte wähle eine gültige Bilddatei (JPG, PNG, WebP oder GIF).');
+  }
+  if (file.size > MAX_AVATAR_BYTES) {
+    throw new Error('Das Thumbnail darf maximal 5 MB groß sein.');
+  }
+
+  const { blob, ext, contentType } = await compressThumbnailToBlob(file);
+  const baseName =
+    file.name
+      .replace(/\.[^.]+$/, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 40) || 'thumb';
+  const storagePath = `teacher/${userId}/${Date.now()}-${baseName}.${ext}`;
+
+  const { error: uploadErr } = await supabase.storage
+    .from('tutorial-thumbnails')
+    .upload(storagePath, blob, {
+      cacheControl: '3600',
+      upsert: false,
+      contentType,
+    });
+
+  if (uploadErr) {
+    throw new Error(`Thumbnail-Upload fehlgeschlagen: ${uploadErr.message}`);
+  }
+
+  const { data } = supabase.storage.from('tutorial-thumbnails').getPublicUrl(storagePath);
+  return {
+    publicUrl: data.publicUrl,
+    storagePath,
+  };
+}
+
+export async function upsertTutorialAsTeacher(
+  userId: string,
+  payload: Omit<Tutorial, 'id'> & { id?: string }
+): Promise<Tutorial> {
+  if (!payload.course_id) {
+    throw new Error('Bitte wähle einen Kurs für das Erklärvideo aus.');
+  }
+  const safeVideoUrl = payload.video_url?.trim() || null;
+  if (safeVideoUrl && !/^https:\/\/.+/i.test(safeVideoUrl)) {
+    throw new Error('Ungültige Video-URL: Nur sichere HTTPS-Links sind erlaubt.');
+  }
+  const safeThumbUrl = payload.thumbnail_url?.trim() || null;
+  if (safeThumbUrl && !/^https:\/\/.+/i.test(safeThumbUrl)) {
+    throw new Error('Ungültige Thumbnail-URL: Nur sichere HTTPS-Links sind erlaubt.');
+  }
+
+  const id =
+    payload.id ||
+    `ttut-${payload.title
+      .toLowerCase()
+      .replace(/ä/g, 'ae')
+      .replace(/ö/g, 'oe')
+      .replace(/ü/g, 'ue')
+      .replace(/ß/g, 'ss')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 22)}-${Date.now().toString(36).slice(-4)}`;
+
+  const row = {
+    id,
+    course_id: payload.course_id,
+    created_by: userId,
+    unit_label: payload.unit_label,
+    section_label: payload.section_label,
+    category: payload.category,
+    title: payload.title,
+    subtitle: payload.subtitle,
+    description: payload.description,
+    duration: payload.duration,
+    duration_seconds: payload.duration_seconds,
+    formula: payload.formula,
+    thumb_type: payload.thumb_type,
+    is_featured: false,
+    sort_order: payload.sort_order,
+    chapters: payload.chapters,
+    video_url: safeVideoUrl,
+    video_storage_path: payload.video_storage_path || null,
+    thumbnail_url: safeThumbUrl,
+    thumbnail_storage_path: payload.thumbnail_storage_path || null,
+  };
+
+  const { data, error } = await supabase
+    .from('tutorials')
+    .upsert(row, { onConflict: 'id' })
+    .select('*')
+    .single();
+
+  if (error || !data) {
+    throw new Error(error?.message || 'Erklärvideo konnte nicht gespeichert werden.');
+  }
+  return data as Tutorial;
+}
+
+export async function deleteTutorialAsTeacher(tutorial: Tutorial): Promise<void> {
+  const { error } = await supabase.from('tutorials').delete().eq('id', tutorial.id);
+  if (error) {
+    throw new Error(error.message);
+  }
+  if (tutorial.video_storage_path) {
+    await deleteTutorialVideoFromStorage(tutorial.video_storage_path);
+  }
+  if (tutorial.thumbnail_storage_path) {
+    await deleteTutorialThumbnailFromStorage(tutorial.thumbnail_storage_path);
+  }
 }
 
 // ============================================================================

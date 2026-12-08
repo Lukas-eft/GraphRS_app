@@ -74,7 +74,7 @@ export const TopAppBar: React.FC<TopAppBarProps> = ({
         </button>
 
         {menuOpen && (
-          <div className="absolute left-0 mt-1.5 w-44 rounded-xl border border-[#27272a] bg-[#141416] p-1 shadow-2xl z-40">
+          <div className="absolute left-0 mt-1.5 w-56 rounded-xl border border-[#27272a] bg-[#141416] p-1 shadow-2xl z-40">
             <div className="space-y-0.5">
               {courses.map((course) => {
                 const isSelected = course.id === activeCourse?.id;
@@ -92,7 +92,14 @@ export const TopAppBar: React.FC<TopAppBarProps> = ({
                         : 'w-full text-left px-2.5 py-1.5 rounded-lg text-[11.5px] font-medium text-[#a1a1aa] hover:text-[#fafafa] hover:bg-[#18181b] flex items-center justify-between gap-2 cursor-pointer'
                     }
                   >
-                    <span className="truncate">{course.title}</span>
+                    <div className="min-w-0 flex items-center gap-1.5">
+                      <span className="truncate">{course.title}</span>
+                      {course.is_teacher_course && (
+                        <span className="shrink-0 rounded border border-[#27272a] bg-[#0e0e10] px-1 py-0 text-[9px] font-mono font-semibold text-[#a1a1aa]">
+                          {course.code || t.topTeacherTag}
+                        </span>
+                      )}
+                    </div>
                     {isSelected && (
                       <svg
                         className="shrink-0 text-[#fafafa]"
