@@ -542,11 +542,8 @@ export const LessonModal: React.FC<LessonModalProps> = ({
               <div className="w-12 h-12 rounded-2xl border border-[#27272a] bg-[#141416] flex items-center justify-center shrink-0">
                 <PiMascot state={mascotMood} theme={theme} size={40} />
               </div>
-              <div className="min-w-0">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa] truncate">
-                  {lesson.title}
-                </p>
-                <h3 className="text-[15.5px] font-bold text-[#fafafa] leading-snug mt-0.5">
+              <div className="min-w-0 flex-1">
+                <h3 className="text-[15.5px] font-bold text-[#fafafa] leading-snug">
                   {currentQ ? <SmartMath text={currentQ.prompt} /> : null}
                 </h3>
               </div>
@@ -613,83 +610,65 @@ export const LessonModal: React.FC<LessonModalProps> = ({
               </div>
             )}
 
-            {/* Answer Input (for Bonusaufgabe) or Answer Choices (LaTeX rendered) */}
+            {/* Answer Input (clean Zinc field with integrated checkmark submit button) or Answer Choices */}
             {currentQ?.inputType === 'text' ? (
-              <form onSubmit={handleSubmitTypedAnswer} className="space-y-2">
-                <div className="flex items-center gap-2">
-                  <div
-                    className={`flex-1 flex items-center rounded-xl border px-3 py-2 transition-colors ${
-                      selectedOption !== null
-                        ? isCorrect
-                          ? 'border-[#fafafa] bg-[#fafafa]/10'
-                          : 'border-[#dc2626] bg-[#dc2626]/10'
-                        : 'border-[#27272a] bg-[#141416] focus-within:border-[#52525b]'
-                    }`}
-                  >
-                    <input
-                      type="text"
-                      inputMode="text"
-                      autoComplete="off"
-                      disabled={selectedOption !== null}
-                      value={typedAnswer}
-                      onChange={(e) => {
-                        setTypedAnswer(e.target.value);
-                        if (typedError) setTypedError(null);
-                      }}
-                      placeholder={t.lesInputPlaceholder}
-                      className="flex-1 min-w-0 bg-transparent font-mono text-[15px] font-semibold text-[#fafafa] placeholder-[#52525b] focus:outline-none"
-                    />
-                    {currentQ.answerUnit && (
-                      <span className="ml-2 shrink-0 rounded-md border border-[#27272a] bg-[#0e0e10] px-2 py-0.5 font-mono text-[11.5px] font-semibold text-[#a1a1aa]">
-                        {currentQ.answerUnit}
-                      </span>
-                    )}
-                  </div>
-
+              <form onSubmit={handleSubmitTypedAnswer} className="space-y-1.5">
+                <div
+                  className={`flex items-center gap-2 rounded-2xl border pl-3.5 pr-1.5 py-1.5 transition-colors ${
+                    selectedOption !== null
+                      ? isCorrect
+                        ? 'border-[#fafafa] bg-[#141416]'
+                        : 'border-[#dc2626] bg-[#dc2626]/10'
+                      : 'border-[#27272a] bg-[#141416] focus-within:border-[#3f3f46]'
+                  }`}
+                >
+                  <input
+                    type="text"
+                    inputMode="text"
+                    autoComplete="off"
+                    disabled={selectedOption !== null}
+                    value={typedAnswer}
+                    onChange={(e) => {
+                      setTypedAnswer(e.target.value);
+                      if (typedError) setTypedError(null);
+                    }}
+                    placeholder={t.lesInputPlaceholder}
+                    className="flex-1 min-w-0 bg-transparent text-[14px] font-medium text-[#fafafa] placeholder:text-[#71717a] focus:outline-none py-1 select-text"
+                  />
+                  {currentQ.answerUnit && (
+                    <span className="shrink-0 rounded-lg border border-[#27272a] bg-[#0e0e10] px-2 py-0.5 font-mono text-[11.5px] font-semibold text-[#a1a1aa]">
+                      {currentQ.answerUnit}
+                    </span>
+                  )}
                   {selectedOption === null && (
                     <button
                       type="submit"
-                      className="keep-dark-btn shrink-0 rounded-xl bg-[#fafafa] hover:bg-[#e4e4e7] text-[#18181b] px-4 py-2.5 text-[13px] font-semibold transition-colors cursor-pointer"
+                      disabled={!typedAnswer.trim()}
+                      aria-label={t.lesCheckAnswer}
+                      title={t.lesCheckAnswer}
+                      className="keep-dark-btn w-9 h-9 rounded-xl bg-[#fafafa] hover:bg-[#e4e4e7] text-[#18181b] disabled:opacity-35 flex items-center justify-center shrink-0 transition-all active:scale-95 cursor-pointer"
                     >
-                      {t.lesCheckAnswer}
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
                     </button>
                   )}
                 </div>
 
-                {selectedOption === null && (
-                  <div className="flex items-center justify-between gap-1.5">
-                    <div className="flex items-center gap-1.5">
-                      {['-', ',', '/'].map((sym) => (
-                        <button
-                          key={sym}
-                          type="button"
-                          onClick={() => {
-                            playTapSound();
-                            setTypedAnswer((prev) => `${prev}${sym}`);
-                          }}
-                          className="w-9 h-8 rounded-lg border border-[#27272a] bg-[#141416] hover:border-[#3f3f46] font-mono text-[14px] font-semibold text-[#fafafa] transition-colors cursor-pointer"
-                        >
-                          {sym}
-                        </button>
-                      ))}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          playTapSound();
-                          setTypedAnswer((prev) => prev.slice(0, -1));
-                        }}
-                        aria-label="Backspace"
-                        className="px-2.5 h-8 rounded-lg border border-[#27272a] bg-[#141416] hover:border-[#3f3f46] font-mono text-[12px] font-semibold text-[#a1a1aa] hover:text-[#fafafa] transition-colors cursor-pointer"
-                      >
-                        ⌫
-                      </button>
-                    </div>
-                    {typedError && (
-                      <span className="text-[11px] font-medium text-[#dc2626] truncate">
-                        {typedError}
-                      </span>
-                    )}
-                  </div>
+                {selectedOption === null && typedError && (
+                  <p className="text-[11px] font-medium text-[#dc2626] px-1">
+                    {typedError}
+                  </p>
                 )}
               </form>
             ) : (
