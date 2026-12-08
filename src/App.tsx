@@ -9,6 +9,7 @@ import { LessonModal, type LessonMistakePayload } from './components/LessonModal
 import { LigaView } from './components/LigaView';
 import { OnboardingFlow } from './components/OnboardingFlow';
 import { PiChatView } from './components/PiChatView';
+import { PiMascot } from './components/mascot/PiMascot';
 import { ProfilView } from './components/ProfilView';
 import {
   SectionCelebrationModal,
@@ -116,6 +117,12 @@ export function App() {
   const isPasswordRecoveryRef = useRef(false);
   const [addCourseOpen, setAddCourseOpen] = useState(false);
   const [teacherAppOpen, setTeacherAppOpen] = useState(false);
+  const [pendingCourseSwitch, setPendingCourseSwitch] = useState<Course | null>(null);
+  const [startedLessonInCourse, setStartedLessonInCourse] = useState<{
+    courseId: string;
+    lessonId: string;
+    title: string;
+  } | null>(null);
   const [myTeacherRequest, setMyTeacherRequest] = useState<TeacherRequest | null>(null);
   const [pendingTeacherRequestsCount, setPendingTeacherRequestsCount] = useState(0);
   const [activeLessonModal, setActiveLessonModal] = useState<Lesson | null>(null);
@@ -134,6 +141,7 @@ export function App() {
   const activeVideoRef = useRef<Tutorial | null>(null);
   const addCourseOpenRef = useRef(false);
   const teacherAppOpenRef = useRef(false);
+  const pendingCourseSwitchRef = useRef<Course | null>(null);
   const authModalOpenRef = useRef(false);
   const isAdminRef = useRef(false);
   const isTeacherRef = useRef(false);
@@ -146,6 +154,7 @@ export function App() {
   activeVideoRef.current = activeVideoModal;
   addCourseOpenRef.current = addCourseOpen;
   teacherAppOpenRef.current = teacherAppOpen;
+  pendingCourseSwitchRef.current = pendingCourseSwitch;
   authModalOpenRef.current = authModalOpen;
   isAdminRef.current = Boolean(workspace?.profile.is_admin);
   isTeacherRef.current = Boolean(workspace?.profile.is_teacher);
@@ -218,6 +227,8 @@ export function App() {
       setActiveVideoModal(null);
       setAddCourseOpen(false);
       setTeacherAppOpen(false);
+      setPendingCourseSwitch(null);
+      setStartedLessonInCourse(null);
       setMyTeacherRequest(null);
       setPendingTeacherRequestsCount(0);
       setView('welcome');
@@ -398,6 +409,11 @@ export function App() {
       if (activeVideoRef.current) {
         playTapSound();
         setActiveVideoModal(null);
+        return;
+      }
+      if (pendingCourseSwitchRef.current) {
+        playTapSound();
+        setPendingCourseSwitch(null);
         return;
       }
       if (addCourseOpenRef.current) {
@@ -662,16 +678,93 @@ export function App() {
     }
   };
 
-  const handleSelectCourse = async (course: Course) => {
+  const [mistakesPausedAfterPractice, setMistakesPausedAfterPractice] = useState(false);
+  const practicedMistakeIdsRef = useRef<string[]>([]);
+
+  const activeCourseMistakes = useMemo(() => {
+    if (!workspace || !activeCourse) return [];
+    return workspace.recentMistakes.filter((m) => m.course_id === activeCourse.id);
+  }, [workspace, activeCourse]);
+
+  const hasUnfinishedLessonInCurrentCourse = Boolean(
+    activeLessonModal ||
+      (startedLessonInCourse &&
+        activeCourse &&
+        startedLessonInCourse.courseId === activeCourse.id) ||
+      (!mistakesPausedAfterPractice && activeCourseMistakes.length > 0)
+  );
+
+  const clearUnfinishedLessonForCourse = async (courseId: string | null) => {
+    setActiveLessonModal(null);
+    setPiExplainPrompt(null);
+    setSectionCelebration(null);
+    setStartedLessonInCourse(null);
+    setMistakesPausedAfterPractice(false);
+    practicedMistakeIdsRef.current = [];
+
+    if (!userId || !workspace || !courseId) return;
+    const idsToClear = workspace.recentMistakes
+      .filter((m) => m.course_id === courseId)
+      .map((m) => m.id);
+
+    if (idsToClear.length === 0) return;
+
+    const clearedSet = new Set(idsToClear);
+    setWorkspace((prev) => {
+      if (!prev) return prev;
+      const nextWs: WorkspaceData = {
+        ...prev,
+        recentMistakes: prev.recentMistakes.filter((m) => !clearedSet.has(m.id)),
+      };
+      saveWorkspaceSnapshot(userId, nextWs);
+      return nextWs;
+    });
+
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      const nextQ = enqueueOfflineOp(userId, { type: 'delete_mistakes', mistakeIds: idsToClear });
+      setPendingSyncCount(nextQ.length);
+      return;
+    }
+
+    try {
+      await deleteExerciseMistakesInDb(userId, idsToClear);
+    } catch (err) {
+      if (isNetworkOfflineError(err)) {
+        const nextQ = enqueueOfflineOp(userId, { type: 'delete_mistakes', mistakeIds: idsToClear });
+        setPendingSyncCount(nextQ.length);
+      }
+    }
+  };
+
+  const executeCourseSwitch = async (course: Course) => {
+    setPendingCourseSwitch(null);
+    await clearUnfinishedLessonForCourse(activeCourse?.id ?? null);
     await handleUpdateProfile(
       { active_course_id: course.id },
       `${t.toastCourseSwitched} ${course.title}`
     );
   };
 
+  const handleSelectCourse = async (course: Course) => {
+    if (course.id === activeCourse?.id) return;
+    if (hasUnfinishedLessonInCurrentCourse) {
+      playTapSound();
+      setPendingCourseSwitch(course);
+      return;
+    }
+    await executeCourseSwitch(course);
+  };
+
   const handleJoinCourse = async (code: string) => {
     if (!userId) return;
+    const prevCourseId = activeCourse?.id ?? null;
     const { course, lessons, tutorials } = await joinCourseByCode(userId, code);
+    if (prevCourseId && prevCourseId !== course.id) {
+      await clearUnfinishedLessonForCourse(prevCourseId);
+    } else {
+      setActiveLessonModal(null);
+      setStartedLessonInCourse(null);
+    }
     setWorkspace((prev) => {
       if (!prev) return prev;
       const hasCourse = prev.courses.some((c) => c.id === course.id);
@@ -698,8 +791,6 @@ export function App() {
   );
   const [pendingSyncCount, setPendingSyncCount] = useState<number>(0);
   const syncingOfflineRef = useRef(false);
-  const [mistakesPausedAfterPractice, setMistakesPausedAfterPractice] = useState(false);
-  const practicedMistakeIdsRef = useRef<string[]>([]);
 
   useEffect(() => {
     setPendingSyncCount(userId ? getOfflineQueue(userId).length : 0);
@@ -768,14 +859,14 @@ export function App() {
   }, [showToast, syncPendingOfflineData, t.toastBackOnline]);
 
   const handleStartMistakesPractice = () => {
-    if (!workspace || workspace.recentMistakes.length === 0) return;
+    if (!workspace || activeCourseMistakes.length === 0) return;
     playTapSound();
 
     const seenKeys = new Set<string>();
     const practicedKeys = new Set<string>();
     const questions: Lesson['questions'] = [];
 
-    for (const m of workspace.recentMistakes) {
+    for (const m of activeCourseMistakes) {
       const key = `${m.lesson_id}:${m.question_index}`;
       if (seenKeys.has(key)) continue;
       seenKeys.add(key);
@@ -805,7 +896,7 @@ export function App() {
 
     if (questions.length === 0) return;
     // Collect ALL mistake rows matching the practiced questions (including duplicates)
-    practicedMistakeIdsRef.current = workspace.recentMistakes
+    practicedMistakeIdsRef.current = activeCourseMistakes
       .filter((m) => practicedKeys.has(`${m.lesson_id}:${m.question_index}`))
       .map((m) => m.id);
 
@@ -851,6 +942,7 @@ export function App() {
       const idsToClear = practicedMistakeIdsRef.current;
       practicedMistakeIdsRef.current = [];
       setMistakesPausedAfterPractice(true);
+      setStartedLessonInCourse(null);
 
       const applyClearedLocal = () => {
         const clearedSet = new Set(idsToClear);
@@ -890,6 +982,7 @@ export function App() {
 
     // Completing a normal lesson re-enables weaknesses practice if new mistakes exist
     setMistakesPausedAfterPractice(false);
+    setStartedLessonInCourse(null);
 
     // Detect transition from incomplete -> 100% completed for this lesson's section
     const currentSectionIndex = lesson.section_index ?? 1;
@@ -1192,6 +1285,8 @@ export function App() {
     await signOutUser();
     setUserId(null);
     setWorkspace(null);
+    setPendingCourseSwitch(null);
+    setStartedLessonInCourse(null);
     setMyTeacherRequest(null);
     setPendingTeacherRequestsCount(0);
     setView('welcome');
@@ -1318,6 +1413,7 @@ export function App() {
       activeLessonModal ||
       sectionCelebration ||
       previewLessonModal ||
+      pendingCourseSwitch ||
       addCourseOpen ||
       teacherAppOpen ||
       authModalOpen ||
@@ -1408,6 +1504,7 @@ export function App() {
       activeLessonModal ||
       sectionCelebration ||
       previewLessonModal ||
+      pendingCourseSwitch ||
       addCourseOpen ||
       teacherAppOpen ||
       authModalOpen ||
@@ -1677,12 +1774,17 @@ export function App() {
                 course={activeCourse}
                 lessons={activeCourseLessons}
                 lessonProgress={workspace.lessonProgress}
-                recentMistakes={mistakesPausedAfterPractice ? [] : workspace.recentMistakes}
+                recentMistakes={mistakesPausedAfterPractice ? [] : activeCourseMistakes}
                 dailyLessonsGoal={workspace.profile.daily_lessons_goal}
                 completedTodayCount={completedTodayCount}
                 scrollTrigger={homeScrollTrigger}
                 onStartLesson={(lesson) => {
                   playTapSound();
+                  setStartedLessonInCourse({
+                    courseId: lesson.course_id,
+                    lessonId: lesson.id,
+                    title: lesson.title,
+                  });
                   setActiveLessonModal(lesson);
                 }}
                 onStartMistakesPractice={handleStartMistakesPractice}
@@ -1847,9 +1949,58 @@ export function App() {
 
             <AddCourseModal
               open={addCourseOpen}
+              hasUnfinishedLesson={hasUnfinishedLessonInCurrentCourse}
               onClose={() => setAddCourseOpen(false)}
               onSubmitCode={handleJoinCourse}
             />
+
+            {pendingCourseSwitch && (
+              <div
+                onClick={(e) => {
+                  if (e.target === e.currentTarget) {
+                    playTapSound();
+                    setPendingCourseSwitch(null);
+                  }
+                }}
+                className="absolute inset-0 z-[65] bg-[#09090b]/85 backdrop-blur-sm flex items-center justify-center p-5"
+              >
+                <div className="animate-modal-enter w-full max-w-[330px] rounded-[24px] border border-[#27272a] bg-[#141416] p-5 shadow-2xl space-y-4 text-center">
+                  <div className="mx-auto w-14 h-14 rounded-2xl border border-[#27272a] bg-[#09090b] flex items-center justify-center">
+                    <PiMascot state="sad" theme={theme} size={42} />
+                  </div>
+                  <div className="space-y-1.5">
+                    <h4 className="text-[17px] font-bold tracking-tight text-[#fafafa]">
+                      {t.courseSwitchWarnTitle}
+                    </h4>
+                    <p className="text-[12.5px] text-[#a1a1aa] leading-relaxed">
+                      {t.courseSwitchWarnSub}
+                    </p>
+                  </div>
+                  <div className="space-y-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playTapSound();
+                        setPendingCourseSwitch(null);
+                      }}
+                      className="keep-dark-btn w-full rounded-xl bg-[#fafafa] hover:bg-[#e4e4e7] text-[#18181b] py-2.5 text-[13px] font-semibold transition-colors cursor-pointer"
+                    >
+                      {t.courseSwitchWarnStay}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playTapSound();
+                        void executeCourseSwitch(pendingCourseSwitch);
+                      }}
+                      className="w-full rounded-xl border border-[#dc2626]/40 bg-[#dc2626]/10 hover:bg-[#dc2626]/20 text-[#dc2626] py-2.5 text-[13px] font-semibold transition-colors cursor-pointer"
+                    >
+                      {t.courseSwitchWarnConfirm}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
 
             <TeacherApplicationModal
               open={teacherAppOpen}

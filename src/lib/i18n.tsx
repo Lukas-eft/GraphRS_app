@@ -603,6 +603,14 @@ const TRANSLATIONS = {
     homeEmptyCourseSub: 'Sobald deine Lehrkraft Aufgaben hinzufügt, erscheinen sie hier automatisch.',
     topTeacherTag: 'Kurs',
     tutCourseVideosSection: 'Erklärvideos zu deinem aktuellen Kurs',
+
+    courseSwitchWarnTitle: 'Kurs wechseln?',
+    courseSwitchWarnSub:
+      'Deine aktuell angefangene Lektion wird dadurch beendet und auf 0 zurückgesetzt. Wenn du sie später weitermachen möchtest, musst du sie neu anfangen.',
+    courseSwitchWarnConfirm: 'Kurs wechseln & Lektion beenden',
+    courseSwitchWarnStay: 'Im aktuellen Kurs bleiben',
+    addCourseWarnResetLesson:
+      'Hinweis: Deine aktuell angefangene Lektion wird beim Kurswechsel beendet und auf 0 zurückgesetzt.',
   },
   en: {
     devicePhone: 'Phone',
@@ -1133,6 +1141,14 @@ const TRANSLATIONS = {
     homeEmptyCourseSub: 'Once your teacher adds lessons, they will appear here automatically.',
     topTeacherTag: 'Class',
     tutCourseVideosSection: 'Explainer videos for your current course',
+
+    courseSwitchWarnTitle: 'Switch course?',
+    courseSwitchWarnSub:
+      'Your currently started lesson will be ended and reset to 0. If you want to do it later, you will need to start it from the beginning.',
+    courseSwitchWarnConfirm: 'Switch course & end lesson',
+    courseSwitchWarnStay: 'Stay in current course',
+    addCourseWarnResetLesson:
+      'Note: Your currently started lesson will be ended and reset to 0 when switching courses.',
   },
   ru: {
     devicePhone: 'Телефон',
@@ -1663,6 +1679,14 @@ const TRANSLATIONS = {
     homeEmptyCourseSub: 'Как только учитель добавит задания, они сразу появятся здесь.',
     topTeacherTag: 'Курс',
     tutCourseVideosSection: 'Видеоуроки твоего текущего курса',
+
+    courseSwitchWarnTitle: 'Сменить курс?',
+    courseSwitchWarnSub:
+      'Текущий начатый урок будет завершён и сброшен на 0. Если захочешь пройти его позже, нужно будет начать его заново.',
+    courseSwitchWarnConfirm: 'Сменить курс и завершить урок',
+    courseSwitchWarnStay: 'Остаться в текущем курсе',
+    addCourseWarnResetLesson:
+      'Внимание: текущий начатый урок будет завершён и сброшен на 0 при смене курса.',
   },
 } as const;
 
