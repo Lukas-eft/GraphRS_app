@@ -23,6 +23,8 @@ export interface Profile {
   total_minutes_week: number;
   onboarding_completed: boolean;
   is_admin?: boolean;
+  is_teacher?: boolean;
+  teacher_request_blocked?: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -39,7 +41,9 @@ export interface Course {
   code: string | null;
   section_label: string;
   unit_title: string;
+  description?: string;
   is_default: boolean;
+  is_teacher_course?: boolean;
   sort_order: number;
   created_by: string | null;
   school_type?: string | null;
@@ -119,10 +123,34 @@ export interface Tutorial {
   is_featured: boolean;
   sort_order: number;
   chapters: TutorialChapter[];
+  created_by?: string | null;
   video_url?: string | null;
   video_storage_path?: string | null;
   thumbnail_url?: string | null;
   thumbnail_storage_path?: string | null;
+}
+
+export type TeacherRequestStatus = 'pending' | 'approved' | 'rejected' | 'blocked';
+
+export interface TeacherRequest {
+  id: string;
+  user_id: string;
+  applicant_name: string;
+  applicant_username: string;
+  applicant_email?: string;
+  school_name: string;
+  note: string;
+  status: TeacherRequestStatus;
+  reviewed_by?: string | null;
+  reviewed_at?: string | null;
+  created_at: string;
+  updated_at: string;
+  current_is_teacher?: boolean;
+  current_blocked?: boolean;
+  avatar_initials?: string;
+  avatar_url?: string | null;
+  school_type?: string;
+  grade_level?: string;
 }
 
 export interface UserTutorialProgress {
@@ -223,4 +251,5 @@ export type AppView =
   | 'liga'
   | 'profil'
   | 'settings'
-  | 'admin';
+  | 'admin'
+  | 'teacher';

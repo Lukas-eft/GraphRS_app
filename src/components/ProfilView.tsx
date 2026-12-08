@@ -7,13 +7,17 @@ import {
   useI18n,
   type AppLanguage,
 } from '../lib/i18n';
-import type { DailyActivity, Profile } from '../types/database';
+import type { DailyActivity, Profile, TeacherRequest } from '../types/database';
 
 interface ProfilViewProps {
   profile: Profile;
   dailyActivity: DailyActivity[];
+  myTeacherRequest?: TeacherRequest | null;
+  pendingTeacherRequestsCount?: number;
   onOpenSettings: (focusGoal?: boolean) => void;
   onOpenAdmin?: () => void;
+  onOpenTeacherStudio?: () => void;
+  onOpenTeacherApplication?: () => void;
   onToggleReminder: () => void;
   onUploadAvatar?: (file: File) => Promise<void>;
 }
@@ -77,8 +81,12 @@ function MiniSparkline({ mins, idx }: { mins: number; idx: number }) {
 export const ProfilView: React.FC<ProfilViewProps> = ({
   profile,
   dailyActivity,
+  myTeacherRequest = null,
+  pendingTeacherRequestsCount = 0,
   onOpenSettings,
   onOpenAdmin,
+  onOpenTeacherStudio,
+  onOpenTeacherApplication,
   onToggleReminder,
   onUploadAvatar,
 }) => {
@@ -245,9 +253,16 @@ export const ProfilView: React.FC<ProfilViewProps> = ({
           </span>
         </div>
         <div className="flex-1 min-w-0">
-          <h2 className="text-[17px] font-bold tracking-tight text-[#fafafa] truncate">
-            {profile.full_name || 'Lernender'}
-          </h2>
+          <div className="flex items-center gap-2 min-w-0">
+            <h2 className="text-[17px] font-bold tracking-tight text-[#fafafa] truncate">
+              {profile.full_name || 'Lernender'}
+            </h2>
+            {profile.is_teacher && (
+              <span className="keep-dark-badge shrink-0 rounded-full border border-[#3f3f46] bg-[#fafafa] px-2 py-0.5 text-[10px] font-semibold text-[#18181b]">
+                {t.profTeacherBadge}
+              </span>
+            )}
+          </div>
           <p className="text-[12px] text-[#a1a1aa] mt-0.5 truncate">
             @{profile.username} · {profile.school_type} ({profile.branch}) · {profile.grade_level}
           </p>
@@ -478,17 +493,15 @@ export const ProfilView: React.FC<ProfilViewProps> = ({
           </svg>
         </button>
 
-        {profile.is_admin && onOpenAdmin && (
+        {profile.is_teacher && onOpenTeacherStudio ? (
           <button
             type="button"
-            onClick={onOpenAdmin}
+            onClick={onOpenTeacherStudio}
             className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-[#18181b] transition-colors cursor-pointer"
           >
             <div className="text-left">
-              <p className="text-[13.5px] font-semibold text-[#fafafa]">{t.profAdminPanel}</p>
-              <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">
-                {t.profAdminPanelSub}
-              </p>
+              <p className="text-[13.5px] font-semibold text-[#fafafa]">{t.profTeacherStudio}</p>
+              <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">{t.profTeacherStudioSub}</p>
             </div>
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -503,6 +516,88 @@ export const ProfilView: React.FC<ProfilViewProps> = ({
             >
               <path d="m9 18 6-6-6-6" />
             </svg>
+          </button>
+        ) : !profile.is_teacher && onOpenTeacherApplication ? (
+          profile.teacher_request_blocked ? (
+            <div className="w-full px-4 py-3.5 flex items-center justify-between opacity-60">
+              <div className="text-left">
+                <p className="text-[13.5px] font-medium text-[#a1a1aa]">{t.profTeacherBlocked}</p>
+                <p className="text-[11.5px] text-[#71717a] mt-0.5">{t.profTeacherBlockedSub}</p>
+              </div>
+            </div>
+          ) : myTeacherRequest?.status === 'pending' ? (
+            <div className="w-full px-4 py-3.5 flex items-center justify-between gap-2">
+              <div className="text-left">
+                <p className="text-[13.5px] font-medium text-[#fafafa]">{t.profApplyTeacher}</p>
+                <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">{t.profTeacherPendingSub}</p>
+              </div>
+              <span className="shrink-0 rounded-full border border-[#3f3f46] bg-[#18181b] px-2.5 py-0.5 text-[10.5px] font-semibold text-[#fafafa]">
+                {t.profTeacherPending}
+              </span>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={onOpenTeacherApplication}
+              className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-[#18181b] transition-colors cursor-pointer"
+            >
+              <div className="text-left">
+                <p className="text-[13.5px] font-medium text-[#fafafa]">{t.profApplyTeacher}</p>
+                <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">
+                  {myTeacherRequest?.status === 'rejected'
+                    ? t.profTeacherRejectedSub
+                    : t.profApplyTeacherSub}
+                </p>
+              </div>
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="#71717a"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="m9 18 6-6-6-6" />
+              </svg>
+            </button>
+          )
+        ) : null}
+
+        {profile.is_admin && onOpenAdmin && (
+          <button
+            type="button"
+            onClick={onOpenAdmin}
+            className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-[#18181b] transition-colors cursor-pointer"
+          >
+            <div className="text-left">
+              <p className="text-[13.5px] font-semibold text-[#fafafa]">{t.profAdminPanel}</p>
+              <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">
+                {t.profAdminPanelSub}
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              {pendingTeacherRequestsCount > 0 && (
+                <span className="keep-dark-badge rounded-full bg-[#fafafa] text-[#18181b] px-2 py-0.5 text-[10.5px] font-bold tabular-nums">
+                  {pendingTeacherRequestsCount}
+                </span>
+              )}
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="#71717a"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="m9 18 6-6-6-6" />
+              </svg>
+            </div>
           </button>
         )}
       </div>

@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { fetchAdminCatalog } from '../../lib/api';
+import { fetchAdminCatalog, fetchAdminTeacherRequests } from '../../lib/api';
+import { useI18n } from '../../lib/i18n';
 import type { Course, Lesson, Tutorial } from '../../types/database';
 import { AdminLessonEditor } from './AdminLessonEditor';
+import { AdminTeacherRequests } from './AdminTeacherRequests';
 import { AdminVideoManager } from './AdminVideoManager';
 
 interface AdminPanelViewProps {
@@ -10,6 +12,7 @@ interface AdminPanelViewProps {
   onPreviewLesson: (lesson: Lesson) => void;
   onPreviewTutorial: (tutorial: Tutorial) => void;
   onCatalogSynced: () => Promise<void>;
+  onPendingTeacherCountChange?: (count: number) => void;
   onShowToast: (msg: string) => void;
 }
 
@@ -19,23 +22,32 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
   onPreviewLesson,
   onPreviewTutorial,
   onCatalogSynced,
+  onPendingTeacherCountChange,
   onShowToast,
 }) => {
-  const [tab, setTab] = useState<'lessons' | 'videos'>('lessons');
+  const { t } = useI18n();
+  const [tab, setTab] = useState<'lessons' | 'videos' | 'teachers'>('lessons');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [courses, setCourses] = useState<Course[]>([]);
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [tutorials, setTutorials] = useState<Tutorial[]>([]);
+  const [pendingTeacherCount, setPendingTeacherCount] = useState(0);
 
   const reloadCatalog = async () => {
     setLoading(true);
     setLoadError(null);
     try {
-      const data = await fetchAdminCatalog();
+      const [data, reqs] = await Promise.all([
+        fetchAdminCatalog(),
+        fetchAdminTeacherRequests().catch(() => []),
+      ]);
       setCourses(data.courses);
       setLessons(data.lessons);
       setTutorials(data.tutorials);
+      const pending = reqs.filter((r) => r.status === 'pending').length;
+      setPendingTeacherCount(pending);
+      onPendingTeacherCountChange?.(pending);
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : 'Admin-Katalog konnte nicht geladen werden.');
     } finally {
@@ -44,8 +56,10 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
   };
 
   useEffect(() => {
-    reloadCatalog();
+    void reloadCatalog();
   }, []);
+
+  const tabIdx = tab === 'lessons' ? 0 : tab === 'videos' ? 1 : 2;
 
   return (
     <div className="animate-view-enter flex-1 flex flex-col min-h-0 overflow-hidden bg-[#09090b]">
@@ -69,7 +83,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
           >
             <path d="m15 18-6-6 6-6" />
           </svg>
-          <span>Zurück zum Profil</span>
+          <span>{t.admBackToProfile}</span>
         </button>
 
         <div
@@ -81,35 +95,33 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
             <h1 className="text-[24px] font-bold tracking-tight text-[#fafafa] leading-tight">
               Admin Panel
             </h1>
-            <p className="text-[12.5px] text-[#a1a1aa] mt-0.5">
-              Lektionen gestalten &amp; Erklärvideos verwalten
-            </p>
+            <p className="text-[12.5px] text-[#a1a1aa] mt-0.5">{t.admSubtitle}</p>
           </div>
 
-          {/* Sliding Segmented Control matching SettingsView */}
+          {/* 3-Tab Sliding Segmented Control */}
           <div
-            className={`theme-segmented-track relative grid grid-cols-2 rounded-xl border border-[#27272a] bg-[#141416] p-1 ${
-              compact ? 'w-full' : 'w-full sm:w-[300px]'
+            className={`theme-segmented-track relative grid grid-cols-3 rounded-xl border border-[#27272a] bg-[#141416] p-1 ${
+              compact ? 'w-full' : 'w-full sm:w-[390px]'
             }`}
           >
             <div
               aria-hidden="true"
-              className="theme-segmented-slider pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-lg bg-[#27272a] shadow-sm transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+              className="theme-segmented-slider pointer-events-none absolute top-1 bottom-1 left-1 w-[calc((100%-8px)/3)] rounded-lg bg-[#27272a] shadow-sm transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
               style={{
-                transform: tab === 'videos' ? 'translateX(100%)' : 'translateX(0%)',
+                transform: `translateX(${tabIdx * 100}%)`,
               }}
             />
             <button
               type="button"
               onClick={() => setTab('lessons')}
-              className={`relative z-10 flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-[12.5px] font-semibold transition-colors cursor-pointer ${
+              className={`relative z-10 flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-[12px] font-semibold transition-colors cursor-pointer ${
                 tab === 'lessons' ? 'text-[#fafafa]' : 'text-[#a1a1aa] hover:text-[#fafafa]'
               }`}
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
-                width="14"
-                height="14"
+                width="13.5"
+                height="13.5"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
@@ -120,19 +132,20 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                 <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
                 <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
               </svg>
-              <span>Lektionen</span>
+              <span>{t.admTabLessons}</span>
             </button>
+
             <button
               type="button"
               onClick={() => setTab('videos')}
-              className={`relative z-10 flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-[12.5px] font-semibold transition-colors cursor-pointer ${
+              className={`relative z-10 flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-[12px] font-semibold transition-colors cursor-pointer ${
                 tab === 'videos' ? 'text-[#fafafa]' : 'text-[#a1a1aa] hover:text-[#fafafa]'
               }`}
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
-                width="14"
-                height="14"
+                width="13.5"
+                height="13.5"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
@@ -142,15 +155,54 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
               >
                 <polygon points="6 3 20 12 6 21 6 3" />
               </svg>
-              <span>Videos</span>
+              <span>{t.admTabVideos}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setTab('teachers')}
+              className={`relative z-10 flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-[12px] font-semibold transition-colors cursor-pointer ${
+                tab === 'teachers' ? 'text-[#fafafa]' : 'text-[#a1a1aa] hover:text-[#fafafa]'
+              }`}
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="13.5"
+                height="13.5"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+                <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+              </svg>
+              <span>{t.admTabTeachers}</span>
+              {pendingTeacherCount > 0 && (
+                <span className="keep-dark-badge rounded-full bg-[#fafafa] text-[#18181b] px-1.5 py-0 text-[10px] font-bold leading-4 tabular-nums">
+                  {pendingTeacherCount}
+                </span>
+              )}
             </button>
           </div>
         </div>
       </div>
 
-      {/* Main Split-Pane / Mobile Workspace */}
+      {/* Main Workspace */}
       <div className="flex-1 min-h-0 overflow-hidden p-4 md:p-5">
-        {loading ? (
+        {tab === 'teachers' ? (
+          <AdminTeacherRequests
+            onPendingCountChange={(count) => {
+              setPendingTeacherCount(count);
+              onPendingTeacherCountChange?.(count);
+            }}
+            onShowToast={onShowToast}
+          />
+        ) : loading ? (
           <div className="h-full flex flex-col items-center justify-center gap-3 py-12">
             <div className="w-6 h-6 rounded-full border-2 border-[#27272a] border-t-[#fafafa] animate-spin" />
             <p className="text-[13px] text-[#a1a1aa]">Lade Katalog...</p>
@@ -160,7 +212,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
             <p className="text-[13.5px] font-semibold text-[#dc2626]">{loadError}</p>
             <button
               type="button"
-              onClick={reloadCatalog}
+              onClick={() => void reloadCatalog()}
               className="rounded-xl border border-[#27272a] bg-[#141416] hover:bg-[#18181b] px-4 py-2 text-[12.5px] font-semibold text-[#fafafa] transition-colors cursor-pointer"
             >
               Erneut laden

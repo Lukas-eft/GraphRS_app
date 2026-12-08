@@ -233,6 +233,17 @@ export const HomeView: React.FC<HomeViewProps> = ({
           </span>
         </div>
 
+        {sections.length === 0 && (
+          <div className="rounded-2xl border border-[#27272a] bg-[#141416] p-6 text-center space-y-1.5">
+            <p className="text-[14.5px] font-semibold text-[#fafafa]">
+              {t.homeEmptyCourseTitle}
+            </p>
+            <p className="text-[12.5px] text-[#a1a1aa] leading-relaxed">
+              {t.homeEmptyCourseSub}
+            </p>
+          </div>
+        )}
+
         {sections.map((section) => {
           const totalSec = section.lessons.length;
           const secCompletedCount = section.lessons.filter(

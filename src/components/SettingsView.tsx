@@ -8,13 +8,17 @@ import {
   SCHOOL_CONFIGS,
 } from '../lib/curriculum';
 import { LANGUAGE_OPTIONS, pickLang, useI18n } from '../lib/i18n';
-import type { Profile } from '../types/database';
+import type { Profile, TeacherRequest } from '../types/database';
 
 interface SettingsViewProps {
   profile: Profile;
   initialGoalExpanded: boolean;
+  myTeacherRequest?: TeacherRequest | null;
+  pendingTeacherRequestsCount?: number;
   onBack: () => void;
   onOpenAdmin?: () => void;
+  onOpenTeacherStudio?: () => void;
+  onOpenTeacherApplication?: () => void;
   onUpdateProfile: (patch: Partial<Profile>, toastMsg?: string) => Promise<void>;
   onUpdateCurriculum: (
     schoolType: string,
@@ -147,8 +151,12 @@ const InlineWheelPicker: React.FC<InlineWheelPickerProps> = ({
 export const SettingsView: React.FC<SettingsViewProps> = ({
   profile,
   initialGoalExpanded,
+  myTeacherRequest = null,
+  pendingTeacherRequestsCount = 0,
   onBack,
   onOpenAdmin,
+  onOpenTeacherStudio,
+  onOpenTeacherApplication,
   onUpdateProfile,
   onUpdateCurriculum,
   onUploadAvatar,
@@ -836,17 +844,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </svg>
           </button>
 
-          {profile.is_admin && onOpenAdmin && (
+          {profile.is_teacher && onOpenTeacherStudio ? (
             <button
               type="button"
-              onClick={onOpenAdmin}
+              onClick={onOpenTeacherStudio}
               className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-[#18181b] transition-colors cursor-pointer"
             >
               <div className="text-left">
-                <p className="text-[13.5px] font-semibold text-[#fafafa]">{t.setAdminOpen}</p>
-                <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">
-                  {t.setAdminOpenSub}
-                </p>
+                <p className="text-[13.5px] font-semibold text-[#fafafa]">{t.profTeacherStudio}</p>
+                <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">{t.profTeacherStudioSub}</p>
               </div>
               <svg
                 xmlns="http://www.w3.org/2000/svg"
@@ -861,6 +867,88 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               >
                 <path d="m9 18 6-6-6-6" />
               </svg>
+            </button>
+          ) : !profile.is_teacher && onOpenTeacherApplication ? (
+            profile.teacher_request_blocked ? (
+              <div className="w-full px-4 py-3.5 flex items-center justify-between opacity-60">
+                <div className="text-left">
+                  <p className="text-[13.5px] font-medium text-[#a1a1aa]">{t.profTeacherBlocked}</p>
+                  <p className="text-[11.5px] text-[#71717a] mt-0.5">{t.profTeacherBlockedSub}</p>
+                </div>
+              </div>
+            ) : myTeacherRequest?.status === 'pending' ? (
+              <div className="w-full px-4 py-3.5 flex items-center justify-between gap-2">
+                <div className="text-left">
+                  <p className="text-[13.5px] font-medium text-[#fafafa]">{t.profApplyTeacher}</p>
+                  <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">{t.profTeacherPendingSub}</p>
+                </div>
+                <span className="shrink-0 rounded-full border border-[#3f3f46] bg-[#18181b] px-2.5 py-0.5 text-[10.5px] font-semibold text-[#fafafa]">
+                  {t.profTeacherPending}
+                </span>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={onOpenTeacherApplication}
+                className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-[#18181b] transition-colors cursor-pointer"
+              >
+                <div className="text-left">
+                  <p className="text-[13.5px] font-medium text-[#fafafa]">{t.profApplyTeacher}</p>
+                  <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">
+                    {myTeacherRequest?.status === 'rejected'
+                      ? t.profTeacherRejectedSub
+                      : t.profApplyTeacherSub}
+                  </p>
+                </div>
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="#71717a"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="m9 18 6-6-6-6" />
+                </svg>
+              </button>
+            )
+          ) : null}
+
+          {profile.is_admin && onOpenAdmin && (
+            <button
+              type="button"
+              onClick={onOpenAdmin}
+              className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-[#18181b] transition-colors cursor-pointer"
+            >
+              <div className="text-left">
+                <p className="text-[13.5px] font-semibold text-[#fafafa]">{t.setAdminOpen}</p>
+                <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">
+                  {t.setAdminOpenSub}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                {pendingTeacherRequestsCount > 0 && (
+                  <span className="keep-dark-badge rounded-full bg-[#fafafa] text-[#18181b] px-2 py-0.5 text-[10.5px] font-bold tabular-nums">
+                    {pendingTeacherRequestsCount}
+                  </span>
+                )}
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="#71717a"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="m9 18 6-6-6-6" />
+                </svg>
+              </div>
             </button>
           )}
         </div>
