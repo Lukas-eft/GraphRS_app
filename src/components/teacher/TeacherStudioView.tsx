@@ -773,7 +773,7 @@ export const TeacherStudioView: React.FC<TeacherStudioViewProps> = ({
                   <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
                     {t.tsMyCourses} ({courses.length})
                   </p>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                  <div className={`grid gap-3.5 ${compact ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-2'}`}>
                     {courses.map((course) => {
                       const cLessonsCount = lessons.filter((l) => l.course_id === course.id).length;
                       const cVideosCount = tutorials.filter((tut) => tut.course_id === course.id).length;
@@ -782,11 +782,11 @@ export const TeacherStudioView: React.FC<TeacherStudioViewProps> = ({
                       return (
                         <div
                           key={course.id}
-                          className="rounded-2xl border border-[#27272a] bg-[#141416] p-4 flex flex-col justify-between gap-4"
+                          className="rounded-2xl border border-[#27272a] bg-[#141416] p-4 flex flex-col justify-between gap-3.5 min-w-0 overflow-hidden"
                         >
-                          <div className="space-y-2">
-                            <div className="flex items-start justify-between gap-2">
-                              <h3 className="text-[16px] font-bold text-[#fafafa] leading-snug">
+                          <div className="space-y-1.5 min-w-0">
+                            <div className="flex items-start justify-between gap-2.5 min-w-0">
+                              <h3 className="text-[16px] font-bold text-[#fafafa] leading-snug min-w-0 break-words">
                                 {course.title}
                               </h3>
                               {course.code && (
@@ -800,13 +800,13 @@ export const TeacherStudioView: React.FC<TeacherStudioViewProps> = ({
                                 </button>
                               )}
                             </div>
-                            <p className="text-[12.5px] text-[#a1a1aa] line-clamp-2">
+                            <p className="text-[12.5px] text-[#a1a1aa] line-clamp-2 break-words">
                               {course.description || course.unit_title}
                             </p>
                           </div>
 
-                          <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#27272a]">
-                            <div className="flex items-center gap-3 text-[11.5px] text-[#a1a1aa]">
+                          <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t border-[#27272a]">
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-[#a1a1aa]">
                               <span>
                                 <strong className="text-[#fafafa]">{cLessonsCount}</strong>{' '}
                                 {t.tsLessonsCount}
@@ -899,7 +899,7 @@ export const TeacherStudioView: React.FC<TeacherStudioViewProps> = ({
                     />
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className={`grid gap-3 ${compact ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-3'}`}>
                     <div>
                       <label className={LABEL_CLASS}>{t.tsLessonSectionNumLabel}</label>
                       <input
