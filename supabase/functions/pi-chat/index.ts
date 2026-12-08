@@ -1,8 +1,10 @@
 // Graph.rs(a) — Secure Pi AI Math Tutor Edge Function (SSE Token Streaming + Multi-Key Fallback)
 // - API keys stored exclusively in Supabase Edge Function Secrets:
-//   GEMINI_API_KEY, GEMINI_API_KEY_FALLBACK_1, GEMINI_API_KEY_FALLBACK_2, GROQ_API_KEY
+//   GEMINI_API_KEY, GEMINI_API_KEY_FALLBACK_1, GEMINI_API_KEY_FALLBACK_2,
+//   GROQ_API_KEY, GROQ_API_KEY_FALLBACK_1, MISTRAL_API_KEY
 // - Gemini model strictly locked server-side to: gemini-4-hydrogen (thinking_level: low)
 // - Groq fallback model strictly locked server-side to lightest active model: openai/gpt-oss-20b
+// - Mistral fallback model strictly locked server-side to cheapest model: ministral-3b-latest
 // - Atomic rate limit strictly enforced server-side: max 30 requests/hour/user
 // - Personalized server-side with user profile, course/progress, and exercise mistakes
 // - Strictly restricted to mathematics topics
@@ -12,13 +14,16 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 
 const GEMINI_INTERACTIONS_URL = "https://generativelanguage.googleapis.com/v1/interactions";
 const GROQ_CHAT_COMPLETIONS_URL = "https://api.groq.com/openai/v1/chat/completions";
+const MISTRAL_CHAT_COMPLETIONS_URL = "https://api.mistral.ai/v1/chat/completions";
 const LOCKED_MODEL = "gemini-4-hydrogen";
 const LOCKED_THINKING_LEVEL = "low";
 const LOCKED_GROQ_MODEL = "openai/gpt-oss-20b";
 const LOCKED_GROQ_VISION_MODEL = "meta-llama/llama-4-scout-17b-16e-instruct";
+const LOCKED_MISTRAL_MODEL = "ministral-3b-latest";
 const HOURLY_LIMIT = 30;
 const MAX_MESSAGE_LENGTH = 2000;
 const MAX_HISTORY_TURNS = 12;
+const MAX_RESPONSE_TOKENS = 700;
 const OFF_TOPIC_TAG = "[OFF_TOPIC]";
 
 const CORS_HEADERS: Record<string, string> = {
@@ -28,7 +33,7 @@ const CORS_HEADERS: Record<string, string> = {
 };
 
 type AppLang = "de" | "en" | "ru";
-type StreamProvider = "gemini" | "groq";
+type StreamProvider = "gemini" | "openai";
 
 interface RateLimitResult {
   allowed: boolean;
@@ -291,16 +296,17 @@ function buildPersonalizedSystemInstruction(params: {
   - Beginne deine Antwort **exakt** mit dem Tag \`[OFF_TOPIC]\` am allerersten Zeichen (das Backend entfernt dieses Tag vor der Anzeige).
   - Lehne danach kurz, freundlich und charmant als Mathe-Tutor Pi ab und schlage konkret vor, stattdessen eine Mathe-Frage (gerne passend zum aktuellen Kurs oder letzten Übungsfehlern) zu lösen.
 
-### 2. STIL, DIDAKTIK & FORMATIERUNG
+### 2. STIL, ANTWORTLÄNGE & FORMATIERUNG (TOKEN-SPAREND)
 - ${langDirective}
-- Sprich den Nutzer freundlich per Du (mit Vornamen ${firstName}, aber natürlich und nicht in jedem Satz) an.
-- Erkläre klar, logisch und Schritt für Schritt auf dem passenden Schulniveau (${profile.school_type}, ${profile.branch}, ${profile.grade_level}).
-- Halte Antworten übersichtlich und mobilfreundlich (kurze Absätze, klare Rechenschritte, kurze Zusammenfassung/Merksatz).
+- **Antwortlänge strikt der Frage anpassen (wichtig!):**
+  - Antworte **prägnant, klar und ohne unnötige Füllsätze oder Wiederholungen**.
+  - Bei **einfachen oder kurzen Fragen** (z. B. einfache Rechnung, Definition, kurzes Nachfragen): Antworte direkt in **2 bis 5 kurzen Sätzen** auf den Punkt — kein langer Einstieg, kein unnötiger Aufsatz.
+  - Nur bei **mehrschrittigen oder komplexen Aufgaben** (oder wenn der Nutzer ausdrücklich „ausführlich“ / „Schritt für Schritt“ verlangt) gib eine kompakte, logische Schritt-für-Schritt-Herleitung.
+- Sprich den Nutzer freundlich per Du (mit Vornamen ${firstName}, aber sparsam — nicht in jeder Antwort) auf passendem Schulniveau (${profile.school_type}, ${profile.branch}, ${profile.grade_level}) an.
 - Formatiere mathematische Formeln **immer** mit sauberem LaTeX:
   - Inline-Formeln in einfachen Dollarzeichen: \`$f(x) = 2x + 1$\`
   - Wichtige Gleichungen oder Umformungen als Block in doppelten Dollarzeichen: \`$$x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}$$\`
   - Verwende NICHT \`\\(...\\)\` oder \`\\[...\\]\`.
-- Gib bei Hausaufgaben oder Übungen eine nachvollziehbare Schritt-für-Schritt-Herleitung, damit der Nutzer es wirklich versteht.
 
 ### 3. NUTZERPROFIL & LERNSTAND (PERSONALISIERUNG)
 - Name: ${firstName}
@@ -351,7 +357,7 @@ function extractGeminiStreamText(event: Record<string, unknown>): string {
   return "";
 }
 
-function extractGroqStreamText(event: Record<string, unknown>): string {
+function extractOpenAiStreamText(event: Record<string, unknown>): string {
   const choices = Array.isArray(event.choices) ? event.choices : [];
   if (choices.length === 0) return "";
   const first = choices[0] as Record<string, unknown> | undefined;
@@ -419,7 +425,7 @@ async function openGeminiStreamForKey(params: {
     input: inputSteps,
     generation_config: {
       thinking_level: LOCKED_THINKING_LEVEL,
-      max_output_tokens: 1400,
+      max_output_tokens: MAX_RESPONSE_TOKENS,
     },
     store: false,
     stream: true,
@@ -452,7 +458,10 @@ async function openGeminiStreamForKey(params: {
   }
 }
 
-async function openGroqFallbackStream(params: {
+async function openOpenAiCompatibleStream(params: {
+  endpointUrl: string;
+  model: string;
+  visionModel?: string;
   apiKey: string;
   systemInstruction: string;
   history: ChatHistoryRow[];
@@ -460,7 +469,17 @@ async function openGroqFallbackStream(params: {
   imageBase64?: string | null;
   imageMimeType?: string | null;
 }): Promise<{ ok: true; response: Response } | { ok: false; status: number; details: string }> {
-  const { apiKey, systemInstruction, history, userMessage, imageBase64, imageMimeType } = params;
+  const {
+    endpointUrl,
+    model,
+    visionModel,
+    apiKey,
+    systemInstruction,
+    history,
+    userMessage,
+    imageBase64,
+    imageMimeType,
+  } = params;
 
   const messages: Array<{
     role: "system" | "user" | "assistant";
@@ -509,7 +528,7 @@ async function openGroqFallbackStream(params: {
   }
 
   try {
-    const res = await fetch(GROQ_CHAT_COMPLETIONS_URL, {
+    const res = await fetch(endpointUrl, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${apiKey}`,
@@ -517,10 +536,10 @@ async function openGroqFallbackStream(params: {
         "Accept": "text/event-stream",
       },
       body: JSON.stringify({
-        model: hasAnyImage ? LOCKED_GROQ_VISION_MODEL : LOCKED_GROQ_MODEL,
+        model: hasAnyImage && visionModel ? visionModel : model,
         messages,
         stream: true,
-        max_tokens: 1400,
+        max_tokens: MAX_RESPONSE_TOKENS,
         temperature: 0.4,
       }),
     });
@@ -542,7 +561,8 @@ async function openGroqFallbackStream(params: {
 
 async function openFailoverStream(params: {
   geminiKeys: string[];
-  groqApiKey: string | null;
+  groqKeys: string[];
+  mistralApiKey: string | null;
   systemInstruction: string;
   history: ChatHistoryRow[];
   userMessage: string;
@@ -554,7 +574,8 @@ async function openFailoverStream(params: {
 > {
   const {
     geminiKeys,
-    groqApiKey,
+    groqKeys,
+    mistralApiKey,
     systemInstruction,
     history,
     userMessage,
@@ -585,10 +606,13 @@ async function openFailoverStream(params: {
     );
   }
 
-  // 2. Fall back to Groq's lightest active chat/vision model
-  if (groqApiKey) {
-    const groqRes = await openGroqFallbackStream({
-      apiKey: groqApiKey,
+  // 2. Try Groq keys in order (lightest active chat/vision model)
+  for (let i = 0; i < groqKeys.length; i++) {
+    const groqRes = await openOpenAiCompatibleStream({
+      endpointUrl: GROQ_CHAT_COMPLETIONS_URL,
+      model: LOCKED_GROQ_MODEL,
+      visionModel: LOCKED_GROQ_VISION_MODEL,
+      apiKey: groqKeys[i],
       systemInstruction,
       history,
       userMessage,
@@ -596,11 +620,31 @@ async function openFailoverStream(params: {
       imageMimeType,
     });
     if (groqRes.ok) {
-      return { ok: true, provider: "groq", response: groqRes.response };
+      return { ok: true, provider: "openai", response: groqRes.response };
     }
     lastStatus = groqRes.status;
     lastDetails = groqRes.details;
-    console.error(`Groq fallback failed (${groqRes.status}): ${groqRes.details.slice(0, 200)}`);
+    console.warn(`Groq key #${i + 1} failed (${groqRes.status}): ${groqRes.details.slice(0, 200)}`);
+  }
+
+  // 3. Final fallback: Mistral's cheapest active model (ministral-3b-latest, also supports vision)
+  if (mistralApiKey) {
+    const mistralRes = await openOpenAiCompatibleStream({
+      endpointUrl: MISTRAL_CHAT_COMPLETIONS_URL,
+      model: LOCKED_MISTRAL_MODEL,
+      apiKey: mistralApiKey,
+      systemInstruction,
+      history,
+      userMessage,
+      imageBase64,
+      imageMimeType,
+    });
+    if (mistralRes.ok) {
+      return { ok: true, provider: "openai", response: mistralRes.response };
+    }
+    lastStatus = mistralRes.status;
+    lastDetails = mistralRes.details;
+    console.error(`Mistral fallback failed (${mistralRes.status}): ${mistralRes.details.slice(0, 200)}`);
   }
 
   return { ok: false, status: lastStatus, details: lastDetails };
@@ -626,7 +670,14 @@ Deno.serve(async (req: Request) => {
     .map((k) => (k || "").trim())
     .filter((k, idx, arr) => Boolean(k) && arr.indexOf(k) === idx);
 
-  const groqApiKey = (Deno.env.get("GROQ_API_KEY") || "").trim() || null;
+  const groqKeys = [
+    Deno.env.get("GROQ_API_KEY"),
+    Deno.env.get("GROQ_API_KEY_FALLBACK_1"),
+  ]
+    .map((k) => (k || "").trim())
+    .filter((k, idx, arr) => Boolean(k) && arr.indexOf(k) === idx);
+
+  const mistralApiKey = (Deno.env.get("MISTRAL_API_KEY") || "").trim() || null;
 
   let parsedBody: Record<string, unknown> = {};
   try {
@@ -668,7 +719,7 @@ Deno.serve(async (req: Request) => {
       ? fallbackImagePrompt
       : "";
 
-  if (!supabaseUrl || !serviceRoleKey || (geminiKeys.length === 0 && !groqApiKey)) {
+  if (!supabaseUrl || !serviceRoleKey || (geminiKeys.length === 0 && groqKeys.length === 0 && !mistralApiKey)) {
     return jsonResponse(
       { error: "SERVER_NOT_CONFIGURED", message: getLocalizedError("SERVER_CONFIG", lang) },
       500
@@ -855,10 +906,11 @@ Deno.serve(async (req: Request) => {
     recentTutorials,
   });
 
-  // 5. Open live SSE stream with Gemini multi-key + Groq fallback
+  // 5. Open live SSE stream with Gemini multi-key -> Groq multi-key -> Mistral fallback
   const aiStream = await openFailoverStream({
     geminiKeys,
-    groqApiKey,
+    groqKeys,
+    mistralApiKey,
     systemInstruction,
     history,
     userMessage: rawMessage,
@@ -952,7 +1004,7 @@ Deno.serve(async (req: Request) => {
                   const textChunk =
                     streamProvider === "gemini"
                       ? extractGeminiStreamText(parsed)
-                      : extractGroqStreamText(parsed);
+                      : extractOpenAiStreamText(parsed);
                   if (textChunk) {
                     emitTextChunk(textChunk);
                   }

@@ -1,6 +1,33 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useI18n } from '../lib/i18n';
 import type { Course, ExerciseMistake, Lesson, UserLessonProgress } from '../types/database';
+
+// Module-level session memory: smooth auto-scroll runs ONLY once per full page/app load;
+// switching tabs and returning restores scrollTop instantaneously without re-animating.
+let hasAnimatedInitialScroll = false;
+const savedScrollByCourse = new Map<string, number>();
+
+function computeActiveLessonScrollTop(
+  container: HTMLDivElement,
+  sectionEl: HTMLDivElement | null,
+  target: HTMLButtonElement
+): number {
+  const containerRect = container.getBoundingClientRect();
+  const targetRect = target.getBoundingClientRect();
+  const targetBottom = targetRect.bottom - containerRect.top + container.scrollTop;
+
+  if (sectionEl) {
+    const secRect = sectionEl.getBoundingClientRect();
+    const sectionTop = Math.max(0, secRect.top - containerRect.top + container.scrollTop - 8);
+    const safeViewportHeight = Math.max(200, container.clientHeight - 125);
+    return targetBottom <= sectionTop + safeViewportHeight
+      ? sectionTop
+      : Math.max(sectionTop, targetBottom - safeViewportHeight + 24);
+  }
+
+  const relativeTop = targetRect.top - containerRect.top + container.scrollTop;
+  return Math.max(0, relativeTop - container.clientHeight / 2 + targetRect.height / 2);
+}
 
 interface HomeViewProps {
   course: Course | null;
@@ -133,41 +160,46 @@ export const HomeView: React.FC<HomeViewProps> = ({
     orderedLessons.find((l) => lessonProgress[l.id]?.status !== 'completed') || null;
   const allDone = orderedLessons.length > 0 && !activeLesson;
 
-  // Automatically scroll smoothly so the active Abschnitt banner sits right below "Bereit für eine Lektion?"
+  // Restore scroll instantaneously on tab switch (no scroll animation); smooth-scroll ONLY on initial app load.
+  const courseScrollKey = course?.id || '__default__';
+
+  useLayoutEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container || !hasAnimatedInitialScroll) return;
+
+    const savedTop = savedScrollByCourse.get(courseScrollKey);
+    if (typeof savedTop === 'number') {
+      container.scrollTop = savedTop;
+      return;
+    }
+
+    const target = activeNodeRef.current;
+    if (!target) return;
+    const desiredTop = computeActiveLessonScrollTop(container, activeSectionRef.current, target);
+    container.scrollTop = desiredTop;
+    savedScrollByCourse.set(courseScrollKey, desiredTop);
+  }, [courseScrollKey, activeLesson?.id]);
+
+  // Smooth scroll ONLY once when the app/website first loads
   useEffect(() => {
-    if (!activeLesson) return;
+    if (hasAnimatedInitialScroll || !activeLesson) return;
     const timer = window.setTimeout(() => {
       const container = scrollContainerRef.current;
-      const sectionEl = activeSectionRef.current;
       const target = activeNodeRef.current;
       if (!container || !target) return;
 
-      const containerRect = container.getBoundingClientRect();
-      const targetRect = target.getBoundingClientRect();
-      const targetBottom = targetRect.bottom - containerRect.top + container.scrollTop;
-
-      if (sectionEl) {
-        const secRect = sectionEl.getBoundingClientRect();
-        const sectionTop = Math.max(0, secRect.top - containerRect.top + container.scrollTop - 8);
-        const safeViewportHeight = Math.max(200, container.clientHeight - 125);
-        // Prefer placing the Abschnitt banner right under the header; only scroll deeper if the active node would be hidden behind BottomNav
-        const desiredTop =
-          targetBottom <= sectionTop + safeViewportHeight
-            ? sectionTop
-            : Math.max(sectionTop, targetBottom - safeViewportHeight + 24);
-        container.scrollTo({ top: desiredTop, behavior: 'smooth' });
-        return;
-      }
-
-      const relativeTop = targetRect.top - containerRect.top + container.scrollTop;
-      const desiredTop = Math.max(
-        0,
-        relativeTop - container.clientHeight / 2 + targetRect.height / 2
-      );
+      const desiredTop = computeActiveLessonScrollTop(container, activeSectionRef.current, target);
+      hasAnimatedInitialScroll = true;
+      savedScrollByCourse.set(courseScrollKey, desiredTop);
       container.scrollTo({ top: desiredTop, behavior: 'smooth' });
     }, 90);
     return () => window.clearTimeout(timer);
-  }, [activeLesson?.id, course?.id, scrollTrigger]);
+  }, [activeLesson?.id, courseScrollKey]);
+
+  // Keep saved scroll position updated when switching course or clicking Home tab while on Home
+  useEffect(() => {
+    void scrollTrigger;
+  }, [scrollTrigger]);
 
   const remainingToday = Math.max(0, dailyLessonsGoal - completedTodayCount);
   const dailyPct = Math.min(
@@ -190,6 +222,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
       {/* Scrollable Multi-Section Duolingo Roadmap */}
       <div
         ref={scrollContainerRef}
+        onScroll={(e) => {
+          savedScrollByCourse.set(courseScrollKey, e.currentTarget.scrollTop);
+        }}
         className="animate-view-enter flex-1 overflow-y-auto no-scrollbar px-5 pt-1 pb-36 space-y-6 max-w-[540px] mx-auto w-full"
       >
         <div>
