@@ -240,7 +240,7 @@ export const AdminCourseMembers: React.FC<AdminCourseMembersProps> = ({
           </button>
 
           {courseMenuOpen && (
-            <div className="absolute left-0 right-0 mt-1.5 rounded-xl border border-[#27272a] bg-[#141416] p-1 shadow-2xl z-40 max-h-64 overflow-y-auto">
+            <div className="absolute left-0 right-0 mt-1.5 rounded-xl border border-[#27272a] bg-[#141416] p-1 shadow-2xl z-40 max-h-64 overflow-y-auto no-scrollbar">
               <div className="space-y-0.5">
                 {sortedCourses.map((c) => {
                   const isSelected = c.id === selectedCourseId;
@@ -340,7 +340,7 @@ export const AdminCourseMembers: React.FC<AdminCourseMembersProps> = ({
             </div>
 
             {showSuggestions && suggestions.length > 0 && (
-              <div className="absolute left-0 right-0 mt-1.5 rounded-xl border border-[#27272a] bg-[#141416] p-1 shadow-2xl z-30 max-h-52 overflow-y-auto">
+              <div className="absolute left-0 right-0 mt-1.5 rounded-xl border border-[#27272a] bg-[#141416] p-1 shadow-2xl z-30 max-h-52 overflow-y-auto no-scrollbar">
                 {suggestions.map((u) => (
                   <button
                     key={u.user_id}
