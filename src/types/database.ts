@@ -58,6 +58,11 @@ export interface LessonQuestion {
   options: string[];
   correctAnswer: string;
   explanation: string;
+  inputType?: 'choice' | 'text';
+  acceptedAnswers?: string[];
+  hint?: string;
+  isBonusStep?: boolean;
+  answerUnit?: string;
 }
 
 export interface LessonTranslation {

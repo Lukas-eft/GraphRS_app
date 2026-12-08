@@ -1,4 +1,16 @@
 import { supabase, supabaseKey, supabaseUrl } from './supabase';
+import { pickLang } from './i18n';
+import {
+  clearWorkspaceSnapshot,
+  computeStreakFromActivity,
+  getLastOfflineUserId,
+  getOfflineQueue,
+  isNetworkOfflineError,
+  loadWorkspaceSnapshot,
+  removeOfflineOp,
+  saveWorkspaceSnapshot,
+  type WorkspaceData,
+} from './offlineStore';
 import type {
   Course,
   DailyActivity,
@@ -17,94 +29,23 @@ import type {
   UserTutorialProgress,
 } from '../types/database';
 
-export function computeStreakFromActivity(dailyActivity: DailyActivity[]): {
-  streakDays: number;
-  learnedToday: boolean;
-} {
-  const toLocalIso = (d: Date) =>
-    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
-      d.getDate()
-    ).padStart(2, '0')}`;
-
-  const toDayNumber = (iso: string): number | null => {
-    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
-    if (!m) return null;
-    return Math.floor(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) / 86_400_000);
-  };
-
-  const todayIso = toLocalIso(new Date());
-  const todayNum = toDayNumber(todayIso);
-  if (todayNum === null) {
-    return { streakDays: 0, learnedToday: false };
-  }
-
-  const uniqueDates = new Set<string>();
-  for (const row of dailyActivity) {
-    if (
-      ((row.lessons_completed || 0) > 0 || (row.minutes_learned || 0) > 0) &&
-      row.activity_date <= todayIso
-    ) {
-      uniqueDates.add(row.activity_date);
-    }
-  }
-
-  const dayNums = Array.from(uniqueDates)
-    .map(toDayNumber)
-    .filter((n): n is number => n !== null)
-    .sort((a, b) => a - b);
-
-  if (dayNums.length === 0) {
-    return { streakDays: 0, learnedToday: false };
-  }
-
-  // Chronological replay matching public.compute_user_streak_state():
-  // every 7 consecutive active days silently grants 1 streak freeze; missed days spend freezes automatically.
-  let prev = dayNums[0];
-  let streak = 1;
-  let consec = 1;
-  let freezes = 0;
-
-  for (let i = 1; i < dayNums.length; i++) {
-    const curr = dayNums[i];
-    const gap = curr - prev - 1;
-
-    if (gap === 0) {
-      streak += 1;
-      consec += 1;
-      if (consec >= 7) {
-        freezes += 1;
-        consec -= 7;
-      }
-    } else if (gap > 0 && gap <= freezes) {
-      freezes -= gap;
-      streak += 1;
-      consec = 1;
-    } else {
-      streak = 1;
-      consec = 1;
-      freezes = 0;
-    }
-
-    prev = curr;
-  }
-
-  const learnedToday = prev === todayNum;
-  const tailGap = todayNum - 1 - prev;
-  if (tailGap > 0 && tailGap > freezes) {
-    streak = 0;
-  }
-
-  return { streakDays: streak, learnedToday };
-}
+export { computeStreakFromActivity, type WorkspaceData };
 
 export class AccountRevokedError extends Error {
-  constructor(message = 'Dein Konto existiert nicht mehr oder deine Sitzung wurde beendet.') {
+  constructor(
+    message = pickLang(
+      'Dein Konto existiert nicht mehr oder deine Sitzung wurde beendet.',
+      'Your account no longer exists or your session has expired.',
+      'Твой аккаунт больше не существует или сессия завершена.'
+    )
+  ) {
     super(message);
     this.name = 'AccountRevokedError';
   }
 }
 
 export async function forceLocalSignOut(): Promise<void> {
+  clearWorkspaceSnapshot();
   try {
     await supabase.auth.signOut({ scope: 'local' });
   } catch {
@@ -123,53 +64,171 @@ export async function forceLocalSignOut(): Promise<void> {
 }
 
 /**
- * Server-verified session check: validates JWT against Supabase Auth (getUser, NOT cached getSession)
- * AND verifies that the user's public.profiles row still exists.
- * Never recreates deleted accounts.
+ * Server-verified session check when online; falls back to cached offline session/snapshot when offline.
  */
 export async function verifyActiveSession(): Promise<{ userId: string | null; revoked: boolean }> {
   const {
     data: { session },
   } = await supabase.auth.getSession();
 
+  const offlineUid = session?.user?.id || getLastOfflineUserId();
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    if (offlineUid && loadWorkspaceSnapshot(offlineUid)) {
+      return { userId: offlineUid, revoked: false };
+    }
+    return { userId: null, revoked: false };
+  }
+
   if (!session) {
     return { userId: null, revoked: false };
   }
 
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser();
+  try {
+    const {
+      data: { user },
+      error: userError,
+    } = await supabase.auth.getUser();
 
-  if (userError || !user) {
-    await forceLocalSignOut();
-    return { userId: null, revoked: true };
+    if (userError) {
+      if (isNetworkOfflineError(userError) && offlineUid && loadWorkspaceSnapshot(offlineUid)) {
+        return { userId: offlineUid, revoked: false };
+      }
+      await forceLocalSignOut();
+      return { userId: null, revoked: true };
+    }
+
+    if (!user) {
+      await forceLocalSignOut();
+      return { userId: null, revoked: true };
+    }
+
+    const { data: profileRow, error: profileErr } = await supabase
+      .from('profiles')
+      .select('id')
+      .eq('id', user.id)
+      .maybeSingle();
+
+    if (profileErr) {
+      if (isNetworkOfflineError(profileErr) && loadWorkspaceSnapshot(user.id)) {
+        return { userId: user.id, revoked: false };
+      }
+      await forceLocalSignOut();
+      return { userId: null, revoked: true };
+    }
+
+    if (!profileRow) {
+      await forceLocalSignOut();
+      return { userId: null, revoked: true };
+    }
+
+    return { userId: user.id, revoked: false };
+  } catch (err) {
+    if (isNetworkOfflineError(err) && offlineUid && loadWorkspaceSnapshot(offlineUid)) {
+      return { userId: offlineUid, revoked: false };
+    }
+    return { userId: null, revoked: false };
   }
-
-  const { data: profileRow, error: profileErr } = await supabase
-    .from('profiles')
-    .select('id')
-    .eq('id', user.id)
-    .maybeSingle();
-
-  if (profileErr || !profileRow) {
-    await forceLocalSignOut();
-    return { userId: null, revoked: true };
-  }
-
-  return { userId: user.id, revoked: false };
 }
 
-export interface WorkspaceData {
-  profile: Profile;
-  courses: Course[];
-  lessons: Lesson[];
-  lessonProgress: Record<string, UserLessonProgress>;
-  tutorials: Tutorial[];
-  tutorialProgress: Record<string, UserTutorialProgress>;
-  dailyActivity: DailyActivity[];
-  leaderboard: LeaderboardEntry[];
-  recentMistakes: ExerciseMistake[];
+export async function flushOfflineQueue(userId: string): Promise<{
+  syncedLessons: number;
+  syncedTotal: number;
+  remaining: number;
+}> {
+  if (!userId || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+    const q = userId ? getOfflineQueue(userId) : [];
+    return { syncedLessons: 0, syncedTotal: 0, remaining: q.length };
+  }
+
+  const queue = getOfflineQueue(userId);
+  if (queue.length === 0) {
+    return { syncedLessons: 0, syncedTotal: 0, remaining: 0 };
+  }
+
+  let syncedLessons = 0;
+  let syncedTotal = 0;
+
+  for (const op of queue) {
+    try {
+      if (op.type === 'complete_lesson') {
+        const { error: rpcError } = await supabase.rpc('complete_lesson_secure', {
+          p_lesson_id: op.lessonId,
+          p_score: op.score,
+        });
+        if (rpcError) {
+          if (rpcError.message.includes('ACCOUNT_REVOKED')) {
+            await forceLocalSignOut();
+            throw new AccountRevokedError();
+          }
+          if (isNetworkOfflineError(rpcError)) {
+            break;
+          }
+          // Non-network permanent failure (e.g. deleted lesson) — drop op so queue isn't wedged
+          removeOfflineOp(userId, op.id);
+          continue;
+        }
+        syncedLessons += 1;
+        syncedTotal += 1;
+        removeOfflineOp(userId, op.id);
+      } else if (op.type === 'delete_mistakes') {
+        if (op.mistakeIds.length > 0) {
+          const { error } = await supabase
+            .from('user_exercise_mistakes')
+            .delete()
+            .eq('user_id', userId)
+            .in('id', op.mistakeIds);
+          if (error) {
+            if (isNetworkOfflineError(error)) break;
+            removeOfflineOp(userId, op.id);
+            continue;
+          }
+        }
+        syncedTotal += 1;
+        removeOfflineOp(userId, op.id);
+      } else if (op.type === 'record_mistake') {
+        const { error } = await supabase.from('user_exercise_mistakes').insert({
+          user_id: userId,
+          course_id: op.payload.courseId,
+          lesson_id: op.payload.lessonId,
+          lesson_title: op.payload.lessonTitle,
+          section_title: op.payload.sectionTitle,
+          question_index: op.payload.questionIndex,
+          question_prompt: op.payload.questionPrompt,
+          question_formula: op.payload.questionFormula,
+          selected_answer: op.payload.selectedAnswer,
+          correct_answer: op.payload.correctAnswer,
+          explanation: op.payload.explanation,
+          is_review: op.payload.isReview,
+        });
+        if (error) {
+          if (isNetworkOfflineError(error)) break;
+          removeOfflineOp(userId, op.id);
+          continue;
+        }
+        syncedTotal += 1;
+        removeOfflineOp(userId, op.id);
+      } else if (op.type === 'tutorial_progress') {
+        try {
+          await saveTutorialProgressInDb(userId, op.tutorialId, op.progressPercent);
+          syncedTotal += 1;
+          removeOfflineOp(userId, op.id);
+        } catch (tutErr) {
+          if (isNetworkOfflineError(tutErr)) break;
+          removeOfflineOp(userId, op.id);
+        }
+      }
+    } catch (err) {
+      if (err instanceof AccountRevokedError) throw err;
+      if (isNetworkOfflineError(err)) break;
+      removeOfflineOp(userId, op.id);
+    }
+  }
+
+  return {
+    syncedLessons,
+    syncedTotal,
+    remaining: getOfflineQueue(userId).length,
+  };
 }
 
 export function computeInitials(name: string): string {
@@ -294,7 +353,13 @@ export async function signUpWithOnboarding(params: {
 
   const user = data.user;
   if (!user) {
-    throw new Error('Konto konnte nicht erstellt werden. Bitte versuche es erneut.');
+    throw new Error(
+      pickLang(
+        'Konto konnte nicht erstellt werden. Bitte versuche es erneut.',
+        'Account could not be created. Please try again.',
+        'Не удалось создать аккаунт. Попробуй ещё раз.'
+      )
+    );
   }
 
   // If Supabase requires email confirmation, session is null until the user clicks the link.
@@ -331,7 +396,13 @@ export async function signUpWithOnboarding(params: {
     .eq('id', user.id);
 
   if (profileError) {
-    throw new Error(`Profil konnte nicht gespeichert werden: ${profileError.message}`);
+    throw new Error(
+      pickLang(
+        `Profil konnte nicht gespeichert werden: ${profileError.message}`,
+        `Could not save profile: ${profileError.message}`,
+        `Не удалось сохранить профиль: ${profileError.message}`
+      )
+    );
   }
 
   await supabase
@@ -380,7 +451,13 @@ export async function updateUserPassword(newPassword: string): Promise<string> {
     throw new Error(translateAuthError(error.message));
   }
   if (!data.user) {
-    throw new Error('Passwort konnte nicht aktualisiert werden. Bitte fordere einen neuen Link an.');
+    throw new Error(
+      pickLang(
+        'Passwort konnte nicht aktualisiert werden. Bitte fordere einen neuen Link an.',
+        'Password could not be updated. Please request a new link.',
+        'Не удалось обновить пароль. Запроси новую ссылку.'
+      )
+    );
   }
   return data.user.id;
 }
@@ -413,7 +490,9 @@ export async function signInWithEmail(email: string, password: string): Promise<
     throw new Error(translateAuthError(error.message));
   }
   if (!data.user) {
-    throw new Error('Anmeldung fehlgeschlagen.');
+    throw new Error(
+      pickLang('Anmeldung fehlgeschlagen.', 'Sign in failed.', 'Ошибка входа.')
+    );
   }
   return { userId: data.user.id };
 }
@@ -514,30 +593,55 @@ export async function signOutUser(): Promise<void> {
 }
 
 export async function loadUserWorkspace(userId: string): Promise<WorkspaceData> {
-  // Always verify JWT with Supabase Auth server — never trust cached localStorage tokens
-  const {
-    data: { user },
-    error: authErr,
-  } = await supabase.auth.getUser();
-
-  if (authErr || !user || user.id !== userId) {
-    await forceLocalSignOut();
-    throw new AccountRevokedError();
+  const cachedSnapshot = loadWorkspaceSnapshot(userId);
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    if (cachedSnapshot) return cachedSnapshot;
+    throw new Error(
+      pickLang(
+        'Keine Internetverbindung und noch keine Offline-Daten gespeichert.',
+        'No internet connection and no offline data cached yet.',
+        'Нет подключения к интернету и нет сохранённых офлайн-данных.'
+      )
+    );
   }
 
-  const { data: profileData, error: profileErr } = await supabase
-    .from('profiles')
-    .select('*')
-    .eq('id', userId)
-    .maybeSingle();
+  try {
+    // Always verify JWT with Supabase Auth server — never trust cached localStorage tokens
+    const {
+      data: { user },
+      error: authErr,
+    } = await supabase.auth.getUser();
 
-  // Security: NEVER recreate a deleted/missing profile row!
-  if (profileErr || !profileData) {
-    await forceLocalSignOut();
-    throw new AccountRevokedError();
-  }
+    if (authErr) {
+      if (isNetworkOfflineError(authErr) && cachedSnapshot) return cachedSnapshot;
+      await forceLocalSignOut();
+      throw new AccountRevokedError();
+    }
 
-  let profile = profileData as Profile;
+    if (!user || user.id !== userId) {
+      await forceLocalSignOut();
+      throw new AccountRevokedError();
+    }
+
+    const { data: profileData, error: profileErr } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', userId)
+      .maybeSingle();
+
+    if (profileErr) {
+      if (isNetworkOfflineError(profileErr) && cachedSnapshot) return cachedSnapshot;
+      await forceLocalSignOut();
+      throw new AccountRevokedError();
+    }
+
+    // Security: NEVER recreate a deleted/missing profile row!
+    if (!profileData) {
+      await forceLocalSignOut();
+      throw new AccountRevokedError();
+    }
+
+    let profile = profileData as Profile;
 
   // Sync Google OAuth avatar on first login when no custom avatar is set yet
   const metaAvatar =
@@ -685,17 +789,27 @@ export async function loadUserWorkspace(userId: string): Promise<WorkspaceData> 
     total_minutes_week: dailyActivity.length > 0 ? rollingWeekMinutes : profile.total_minutes_week,
   };
 
-  return {
-    profile,
-    courses,
-    lessons: (lessonsRes.data || []) as Lesson[],
-    lessonProgress,
-    tutorials: (tutorialsRes.data || []) as Tutorial[],
-    tutorialProgress,
-    dailyActivity,
-    leaderboard: (leaderboardRes.data || []) as LeaderboardEntry[],
-    recentMistakes: mistakesRes.error ? [] : ((mistakesRes.data || []) as ExerciseMistake[]),
-  };
+    const workspaceResult: WorkspaceData = {
+      profile,
+      courses,
+      lessons: (lessonsRes.data || []) as Lesson[],
+      lessonProgress,
+      tutorials: (tutorialsRes.data || []) as Tutorial[],
+      tutorialProgress,
+      dailyActivity,
+      leaderboard: (leaderboardRes.data || []) as LeaderboardEntry[],
+      recentMistakes: mistakesRes.error ? [] : ((mistakesRes.data || []) as ExerciseMistake[]),
+    };
+
+    saveWorkspaceSnapshot(userId, workspaceResult);
+    return workspaceResult;
+  } catch (err) {
+    if (err instanceof AccountRevokedError) throw err;
+    if (isNetworkOfflineError(err) && cachedSnapshot) {
+      return cachedSnapshot;
+    }
+    throw err;
+  }
 }
 
 export async function fetchRealLeaderboard(): Promise<LeaderboardEntry[]> {
@@ -795,7 +909,14 @@ export async function updateProfileInDb(
     .single();
 
   if (error || !data) {
-    throw new Error(error?.message || 'Änderung konnte nicht gespeichert werden.');
+    throw new Error(
+      error?.message ||
+        pickLang(
+          'Änderung konnte nicht gespeichert werden.',
+          'Could not save changes.',
+          'Не удалось сохранить изменения.'
+        )
+    );
   }
 
   if (patch.full_name || patch.avatar_initials || 'avatar_url' in patch) {
@@ -864,10 +985,22 @@ async function compressAvatarToBlob(file: File): Promise<{ blob: Blob; ext: stri
 
 export async function uploadUserAvatar(userId: string, file: File): Promise<Profile> {
   if (!file.type.startsWith('image/')) {
-    throw new Error('Bitte wähle eine gültige Bilddatei (JPG, PNG, WebP oder GIF).');
+    throw new Error(
+      pickLang(
+        'Bitte wähle eine gültige Bilddatei (JPG, PNG, WebP oder GIF).',
+        'Please select a valid image file (JPG, PNG, WebP, or GIF).',
+        'Выбери подходящее изображение (JPG, PNG, WebP или GIF).'
+      )
+    );
   }
   if (file.size > MAX_AVATAR_BYTES) {
-    throw new Error('Das Bild darf maximal 5 MB groß sein.');
+    throw new Error(
+      pickLang(
+        'Das Bild darf maximal 5 MB groß sein.',
+        'Image must be at most 5 MB.',
+        'Размер изображения не должен превышать 5 МБ.'
+      )
+    );
   }
 
   const { blob, ext, contentType } = await compressAvatarToBlob(file);
@@ -889,7 +1022,13 @@ export async function uploadUserAvatar(userId: string, file: File): Promise<Prof
     });
 
   if (uploadErr) {
-    throw new Error(`Profilbild-Upload fehlgeschlagen: ${uploadErr.message}`);
+    throw new Error(
+      pickLang(
+        `Profilbild-Upload fehlgeschlagen: ${uploadErr.message}`,
+        `Profile photo upload failed: ${uploadErr.message}`,
+        `Ошибка загрузки фото: ${uploadErr.message}`
+      )
+    );
   }
 
   const { data: pub } = supabase.storage.from('avatars').getPublicUrl(storagePath);
@@ -913,7 +1052,13 @@ export async function joinCourseByCode(
 ): Promise<{ course: Course; lessons: Lesson[] }> {
   const cleanCode = rawCode.trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
   if (cleanCode.length < 4) {
-    throw new Error('Bitte gib einen gültigen Code ein (mind. 4 Zeichen, nur Buchstaben/Zahlen/-).');
+    throw new Error(
+      pickLang(
+        'Bitte gib einen gültigen Code ein (mind. 4 Zeichen, nur Buchstaben/Zahlen/-).',
+        'Please enter a valid code (at least 4 characters, letters/numbers/- only).',
+        'Введи корректный код (минимум 4 символа: буквы, цифры или -).'
+      )
+    );
   }
 
   const { data: existingCourse, error: lookupErr } = await supabase
@@ -927,7 +1072,13 @@ export async function joinCourseByCode(
   }
 
   if (!existingCourse) {
-    throw new Error('Kein Kurs mit diesem Code gefunden. Bitte prüfe den Code deiner Lehrkraft.');
+    throw new Error(
+      pickLang(
+        'Kein Kurs mit diesem Code gefunden. Bitte prüfe den Code deiner Lehrkraft.',
+        'No course found with this code. Please check the code from your teacher.',
+        'Курс с таким кодом не найден. Проверь код, полученный от учителя.'
+      )
+    );
   }
 
   const course = existingCourse as Course;
@@ -1078,31 +1229,73 @@ export async function saveTutorialProgressInDb(
     return updated as UserTutorialProgress;
   }
 
-  throw new Error(error?.message || 'Videofortschritt konnte nicht gespeichert werden.');
+  throw new Error(
+    error?.message ||
+      pickLang(
+        'Videofortschritt konnte nicht gespeichert werden.',
+        'Could not save video progress.',
+        'Не удалось сохранить прогресс просмотра.'
+      )
+  );
 }
 
 function translateAuthError(message: string): string {
   const lower = message.toLowerCase();
   if (lower.includes('email not confirmed')) {
-    return 'Bitte bestätige zuerst deine E-Mail-Adresse über den Link in deinem Postfach.';
+    return pickLang(
+      'Bitte bestätige zuerst deine E-Mail-Adresse über den Link in deinem Postfach.',
+      'Please confirm your email address first via the link in your inbox.',
+      'Пожалуйста, сначала подтверди свой email по ссылке из письма.'
+    );
   }
   if (lower.includes('invalid login credentials')) {
-    return 'E-Mail oder Passwort ist falsch.';
+    return pickLang(
+      'E-Mail oder Passwort ist falsch.',
+      'Email or password is incorrect.',
+      'Неверный email или пароль.'
+    );
   }
   if (lower.includes('already registered') || lower.includes('already been registered')) {
-    return 'Diese E-Mail-Adresse ist bereits registriert. Bitte melde dich an.';
+    return pickLang(
+      'Diese E-Mail-Adresse ist bereits registriert. Bitte melde dich an.',
+      'This email address is already registered. Please sign in.',
+      'Этот email уже зарегистрирован. Пожалуйста, войди.'
+    );
   }
   if (lower.includes('password should be at least')) {
-    return 'Das Passwort muss mindestens 6 Zeichen lang sein.';
+    return pickLang(
+      'Das Passwort muss mindestens 6 Zeichen lang sein.',
+      'Password must be at least 6 characters long.',
+      'Пароль должен содержать минимум 6 символов.'
+    );
   }
   if (lower.includes('invalid email') || lower.includes('unable to validate email')) {
-    return 'Bitte gib eine gültige E-Mail-Adresse ein.';
+    return pickLang(
+      'Bitte gib eine gültige E-Mail-Adresse ein.',
+      'Please enter a valid email address.',
+      'Пожалуйста, введи корректный email.'
+    );
   }
   if (lower.includes('rate limit') || lower.includes('too many requests')) {
-    return 'Zu viele Versuche. Bitte warte kurz und versuche es erneut.';
+    return pickLang(
+      'Zu viele Versuche. Bitte warte kurz und versuche es erneut.',
+      'Too many attempts. Please wait a moment and try again.',
+      'Слишком много попыток. Подожди немного и попробуй снова.'
+    );
   }
   if (lower.includes('provider is not enabled') || lower.includes('unsupported provider')) {
-    return 'Google-Anmeldung ist in Supabase noch nicht aktiviert.';
+    return pickLang(
+      'Google-Anmeldung ist derzeit nicht aktiviert.',
+      'Google sign-in is currently not enabled.',
+      'Вход через Google сейчас недоступен.'
+    );
+  }
+  if (isNetworkOfflineError(message)) {
+    return pickLang(
+      'Keine Internetverbindung. Bitte verbinde dich mit dem Internet.',
+      'No internet connection. Please connect to the internet.',
+      'Нет подключения к интернету.'
+    );
   }
   return message;
 }
@@ -1455,10 +1648,22 @@ export async function compressChatImageToBase64(file: File): Promise<{
   previewUrl: string;
 }> {
   if (!file.type.startsWith('image/')) {
-    throw new Error('Bitte wähle eine gültige Bilddatei (JPG, PNG oder WebP).');
+    throw new Error(
+      pickLang(
+        'Bitte wähle eine gültige Bilddatei (JPG, PNG oder WebP).',
+        'Please select a valid image file (JPG, PNG, or WebP).',
+        'Выбери подходящее изображение (JPG, PNG или WebP).'
+      )
+    );
   }
   if (file.size > 10 * 1024 * 1024) {
-    throw new Error('Das Bild darf maximal 10 MB groß sein.');
+    throw new Error(
+      pickLang(
+        'Das Bild darf maximal 10 MB groß sein.',
+        'Image must be at most 10 MB.',
+        'Размер изображения не должен превышать 10 МБ.'
+      )
+    );
   }
 
   const bitmapUrl = URL.createObjectURL(file);
@@ -1924,11 +2129,15 @@ export async function sendPiChatMessage(params: {
                 streamedOffTopic = Boolean(evt.offTopic);
                 params.onMeta?.({ offTopic: streamedOffTopic });
               } else if (evt.type === 'error') {
-                throw new Error(
-                  typeof evt.message === 'string'
-                    ? evt.message
-                    : 'Pi konnte gerade nicht antworten. Bitte versuche es erneut.'
-                );
+    throw new Error(
+      typeof evt.message === 'string'
+        ? evt.message
+        : pickLang(
+            'Pi konnte gerade nicht antworten. Bitte versuche es erneut.',
+            'Pi could not reply right now. Please try again.',
+            'Пи сейчас не смог ответить. Попробуй ещё раз.'
+          )
+    );
               } else if (evt.type === 'done') {
                 finalPayload = {
                   reply: typeof evt.reply === 'string' ? evt.reply : streamedText,
@@ -1987,7 +2196,13 @@ export async function sendPiChatMessage(params: {
       };
     }
 
-    throw new Error('Pi konnte gerade nicht antworten. Bitte versuche es erneut.');
+    throw new Error(
+      pickLang(
+        'Pi konnte gerade nicht antworten. Bitte versuche es erneut.',
+        'Pi could not reply right now. Please try again.',
+        'Пи сейчас не смог ответить. Попробуй ещё раз.'
+      )
+    );
   }
 
   const payload = (await res.json().catch(() => ({}))) as {
@@ -2007,14 +2222,24 @@ export async function sendPiChatMessage(params: {
 
   if (res.status === 429 || payload.error === 'RATE_LIMIT_EXCEEDED') {
     throw new PiRateLimitError(
-      payload.message || 'Stundenlimit von 30 Anfragen erreicht.',
+      payload.message ||
+        pickLang(
+          'Stundenlimit von 30 Anfragen erreicht.',
+          'Hourly limit of 30 requests reached.',
+          'Достигнут часовой лимит в 30 запросов.'
+        ),
       payload.rateLimit || { used: 30, remaining: 0, limit: 30, resetAt: null }
     );
   }
 
   if (!res.ok || !payload.reply) {
     throw new Error(
-      payload.message || 'Pi konnte gerade nicht antworten. Bitte versuche es erneut.'
+      payload.message ||
+        pickLang(
+          'Pi konnte gerade nicht antworten. Bitte versuche es erneut.',
+          'Pi could not reply right now. Please try again.',
+          'Пи сейчас не смог ответить. Попробуй ещё раз.'
+        )
     );
   }
 

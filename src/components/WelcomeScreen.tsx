@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { LANGUAGE_OPTIONS, useI18n } from '../lib/i18n';
 
 interface WelcomeScreenProps {
   onLoginClick: () => void;
@@ -17,6 +18,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
   onStartOnboarding,
   onShowToast,
 }) => {
+  const { lang, setLang, t } = useI18n();
   const [heroFnIdx, setHeroFnIdx] = useState(0);
   const heroFnIdxRef = useRef(0);
   const curveRef = useRef<SVGPathElement>(null);
@@ -99,11 +101,11 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
   return (
     <div className="relative flex-1 flex flex-col justify-end overflow-hidden bg-[#09090b]">
       {/* Full-Bleed Atmospheric Live Animated Math Canvas */}
-      <div
-        onClick={() => setHeroFnIdx((prev) => (prev + 1) % HERO_FUNCTIONS.length)}
-        className="absolute inset-0 bg-[#09090b] math-grid overflow-hidden cursor-pointer"
-        title="Tippen um Funktion zu wechseln"
-      >
+        <div
+          onClick={() => setHeroFnIdx((prev) => (prev + 1) % HERO_FUNCTIONS.length)}
+          className="absolute inset-0 bg-[#09090b] math-grid overflow-hidden cursor-pointer"
+          title={t.welCanvasTitle}
+        >
         <div className="pointer-events-none absolute -top-20 left-1/2 -translate-x-1/2 w-[380px] h-[380px] rounded-full bg-[#fafafa]/[0.05] blur-3xl" />
         <div className="pointer-events-none absolute top-[22%] -left-16 w-[240px] h-[240px] rounded-full bg-[#dc2626]/[0.06] blur-3xl" />
         <div className="pointer-events-none absolute top-[30%] -right-12 w-[240px] h-[240px] rounded-full bg-[#fafafa]/[0.04] blur-3xl" />
@@ -168,6 +170,27 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#09090b] via-[#09090b]/85 via-40% to-transparent" />
       </div>
 
+      {/* Subtle Top-Right Language Switcher (DE / EN / RU) */}
+      <div className="absolute top-4 right-4 z-20 inline-flex items-center rounded-full border border-[#27272a] bg-[#141416]/90 backdrop-blur-md p-0.5 shadow-lg">
+        {LANGUAGE_OPTIONS.map((opt) => {
+          const active = lang === opt.id;
+          return (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => setLang(opt.id)}
+              className={`rounded-full px-2.5 py-1 text-[10.5px] font-semibold transition-colors cursor-pointer ${
+                active
+                  ? 'keep-dark-btn bg-[#fafafa] text-[#09090b]'
+                  : 'text-[#a1a1aa] hover:text-[#fafafa]'
+              }`}
+            >
+              {opt.short}
+            </button>
+          );
+        })}
+      </div>
+
       {/* Lower Centered Brand, Bold Tagline, Social Proof & Side-by-Side Pill Buttons */}
       <div className="relative z-10 px-5 pb-9 flex flex-col items-center text-center">
         <div className="font-mono text-[32px] font-extrabold tracking-tight text-[#fafafa] leading-none">
@@ -175,9 +198,9 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
         </div>
 
         <h1 className="mt-3.5 text-[21px] font-extrabold uppercase tracking-[0.03em] text-[#fafafa] leading-[1.22]">
-          Dein persönlicher
+          {t.welTaglineLine1}
           <br />
-          Mathe-Coach
+          {t.welTaglineLine2}
         </h1>
 
         <div className="mt-4 flex items-center justify-center gap-2.5">
@@ -192,7 +215,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
               LE
             </div>
           </div>
-          <span className="text-[12.5px] font-medium text-[#a1a1aa]">Gemeinsam mit deiner Klasse</span>
+          <span className="text-[12.5px] font-medium text-[#a1a1aa]">{t.welSocialProof}</span>
         </div>
 
         <div className="mt-7 w-full grid grid-cols-2 gap-3">
@@ -201,7 +224,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
             onClick={onLoginClick}
             className="rounded-full border border-[#27272a] bg-[#1a1a1e]/95 hover:bg-[#27272a] px-5 py-3.5 text-[14px] font-semibold text-[#fafafa] flex items-center justify-between transition-colors cursor-pointer"
           >
-            <span>Login</span>
+            <span>{t.welLogin}</span>
             <svg
               xmlns="http://www.w3.org/2000/svg"
               width="16"
@@ -224,7 +247,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
             onClick={onStartOnboarding}
             className="keep-dark-btn rounded-full bg-[#fafafa] hover:bg-[#e4e4e7] px-5 py-3.5 text-[14px] font-semibold text-[#09090b] flex items-center justify-between shadow-xl transition-colors cursor-pointer"
           >
-            <span>Los geht&apos;s!</span>
+            <span>{t.welStart}</span>
             <svg
               xmlns="http://www.w3.org/2000/svg"
               width="16"
@@ -242,13 +265,13 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
         </div>
 
         <p className="mt-5 text-[12px] text-[#a1a1aa]">
-          Brauchst du Hilfe?
+          {t.welNeedHelp}
           <button
             type="button"
-            onClick={() => onShowToast('Support: support@graph.rs')}
+            onClick={() => onShowToast(t.welSupportToast)}
             className="text-[#e4e4e7] underline underline-offset-2 hover:text-[#fafafa] ml-1 cursor-pointer"
           >
-            Support
+            {t.welSupport}
           </button>
         </p>
       </div>

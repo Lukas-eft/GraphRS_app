@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { checkTypedMathAnswer, generateLessonBonusQuestion } from '../lib/bonusTask';
 import { useI18n } from '../lib/i18n';
 import {
   playCorrectSound,
@@ -57,19 +58,25 @@ export const LessonModal: React.FC<LessonModalProps> = ({
   onOpenRelatedTutorial,
   onAskPiExplain,
 }) => {
-  const baseQuestions = useMemo(
-    () => (lesson && lesson.questions.length > 0 ? lesson.questions : []),
-    [lesson]
-  );
+  const { lang, t } = useI18n();
+  const baseQuestions = useMemo(() => {
+    if (!lesson || lesson.questions.length === 0) return [];
+    if (lesson.id === '__mistakes_practice__' || lesson.questions.some((q) => q.isBonusStep)) {
+      return lesson.questions;
+    }
+    return [...lesson.questions, generateLessonBonusQuestion(lesson, lang)];
+  }, [lesson, lang]);
 
   const [queue, setQueue] = useState<{ origIdx: number; isReview: boolean }[]>(() =>
     baseQuestions.map((_, i) => ({ origIdx: i, isReview: false }))
   );
   const [stepIdx, setStepIdx] = useState(0);
-  const { lang, t } = useI18n();
   const [completedCount, setCompletedCount] = useState(0);
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
   const [isCorrect, setIsCorrect] = useState<boolean | null>(null);
+  const [typedAnswer, setTypedAnswer] = useState('');
+  const [typedError, setTypedError] = useState<string | null>(null);
+  const [hintRevealed, setHintRevealed] = useState(false);
   const [firstTryCorrectCount, setFirstTryCorrectCount] = useState(0);
   const [wrongIndices, setWrongIndices] = useState<Set<number>>(() => new Set());
   const [mascotMood, setMascotMood] = useState<PiState>('thinking');
@@ -85,6 +92,9 @@ export const LessonModal: React.FC<LessonModalProps> = ({
     setCompletedCount(0);
     setSelectedOption(null);
     setIsCorrect(null);
+    setTypedAnswer('');
+    setTypedError(null);
+    setHintRevealed(false);
     setFirstTryCorrectCount(0);
     setWrongIndices(new Set());
     setMascotMood('thinking');
@@ -123,11 +133,12 @@ export const LessonModal: React.FC<LessonModalProps> = ({
 
   if (!lesson) return null;
 
-  const handleSelectOption = (opt: string) => {
+  const recordAnswerOutcome = (answerValue: string, right: boolean) => {
     if (!currentQ || !currentItem || selectedOption !== null) return;
-    setSelectedOption(opt);
+    setSelectedOption(answerValue);
     setSaveError(null);
-    const right = opt === currentQ.correctAnswer;
+    setTypedError(null);
+    setHintRevealed(false);
     setIsCorrect(right);
     if (right) {
       if (!wrongIndices.has(currentItem.origIdx)) {
@@ -151,11 +162,28 @@ export const LessonModal: React.FC<LessonModalProps> = ({
           lesson,
           questionIndex: currentItem.origIdx,
           question: currentQ,
-          selectedAnswer: opt,
+          selectedAnswer: answerValue,
           isReview: currentItem.isReview,
         });
       }
     }
+  };
+
+  const handleSelectOption = (opt: string) => {
+    if (!currentQ) return;
+    recordAnswerOutcome(opt, opt === currentQ.correctAnswer);
+  };
+
+  const handleSubmitTypedAnswer = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentQ || selectedOption !== null) return;
+    const cleaned = typedAnswer.trim();
+    if (!cleaned) {
+      setTypedError(t.lesEmptyAnswer);
+      return;
+    }
+    const right = checkTypedMathAnswer(cleaned, currentQ);
+    recordAnswerOutcome(cleaned, right);
   };
 
   const handleNext = async () => {
@@ -165,6 +193,9 @@ export const LessonModal: React.FC<LessonModalProps> = ({
       setStepIdx((prev) => prev + 1);
       setSelectedOption(null);
       setIsCorrect(null);
+      setTypedAnswer('');
+      setTypedError(null);
+      setHintRevealed(false);
       setMascotMood('thinking');
     } else {
       setSaving(true);
@@ -186,6 +217,10 @@ export const LessonModal: React.FC<LessonModalProps> = ({
         setSaveError(
           err instanceof Error
             ? err.message
+            : lang === 'en'
+            ? 'Could not save progress. Please try again.'
+            : lang === 'ru'
+            ? 'Не удалось сохранить прогресс. Попробуй ещё раз.'
             : 'Fortschritt konnte nicht gespeichert werden. Bitte erneut versuchen.'
         );
       } finally {
@@ -337,7 +372,7 @@ export const LessonModal: React.FC<LessonModalProps> = ({
               />
             </div>
 
-            {/* Top Explanation Banner (compact, never causes page scroll) */}
+            {/* Top Explanation / Hint Banner (compact, never causes page scroll) */}
             {selectedOption !== null && currentQ && (
               <div
                 className={`animate-accordion-open rounded-2xl border px-3 py-2.5 space-y-2 ${
@@ -346,7 +381,7 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                     : 'border-[#dc2626]/40 bg-[#dc2626]/10'
                 }`}
               >
-                <div className="space-y-0.5">
+                <div className="flex items-center justify-between gap-2">
                   <p
                     className={`text-[12px] font-semibold ${
                       isCorrect ? 'text-[#fafafa]' : 'text-[#dc2626]'
@@ -354,10 +389,51 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                   >
                     {isCorrect ? t.lesCorrectTitle : t.lesWrongTitle}
                   </p>
+                  {!isCorrect && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playTapSound();
+                        setHintRevealed((prev) => !prev);
+                      }}
+                      className="inline-flex items-center gap-1 rounded-full border border-[#3f3f46] bg-[#18181b] hover:bg-[#27272a] px-2.5 py-1 text-[10.5px] font-semibold text-[#fafafa] transition-colors cursor-pointer shrink-0"
+                    >
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="11"
+                        height="11"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.1"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" />
+                        <path d="M9 18h6" />
+                        <path d="M10 22h4" />
+                      </svg>
+                      <span>{hintRevealed ? t.lesHintHide : t.lesHintShow}</span>
+                    </button>
+                  )}
+                </div>
+
+                {isCorrect && (
                   <p className="text-[11.5px] text-[#e4e4e7] leading-snug line-clamp-2">
                     <SmartMath text={currentQ.explanation} />
                   </p>
-                </div>
+                )}
+
+                {!isCorrect && hintRevealed && (
+                  <div className="rounded-xl border border-[#27272a] bg-[#09090b]/80 px-2.5 py-2 space-y-0.5">
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
+                      {t.lesHintLabel}
+                    </p>
+                    <p className="text-[11.5px] text-[#fafafa] leading-snug">
+                      <SmartMath text={currentQ.hint || currentQ.explanation} />
+                    </p>
+                  </div>
+                )}
 
                 {!isCorrect && onAskPiExplain && (
                   <button
@@ -399,10 +475,15 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                 <PiMascot state={mascotMood} theme={theme} size={40} />
               </div>
               <div className="min-w-0">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa] truncate">
                     {lesson.title}
                   </p>
+                  {currentQ?.isBonusStep && (
+                    <span className="shrink-0 rounded-full border border-[#3f3f46] bg-[#18181b] px-2 py-0.5 text-[9.5px] font-semibold text-[#fafafa]">
+                      {t.lesBonusBadge}
+                    </span>
+                  )}
                   {currentItem?.isReview && (
                     <span className="shrink-0 rounded-full border border-[#3f3f46] bg-[#18181b] px-2 py-0.5 text-[9.5px] font-semibold text-[#fafafa]">
                       {t.lesReview}
@@ -476,34 +557,114 @@ export const LessonModal: React.FC<LessonModalProps> = ({
               </div>
             )}
 
-            {/* Answer Choices (LaTeX rendered) */}
-            <div className="grid grid-cols-2 gap-2">
-              {displayOptions.map((opt, optIdx) => {
-                const isPicked = selectedOption === opt;
-                const isRightOption = opt === currentQ?.correctAnswer;
-                let cls =
-                  'rounded-xl border border-[#27272a] bg-[#141416] hover:border-[#3f3f46] py-2.5 px-2 text-[13px] font-medium text-[#fafafa] transition-colors cursor-pointer flex items-center justify-center min-h-[42px]';
-                if (selectedOption !== null) {
-                  if (isPicked && isRightOption) {
-                    cls =
-                      'keep-dark-btn rounded-xl border border-[#fafafa] bg-[#fafafa] text-[#09090b] py-2.5 px-2 text-[13px] font-semibold transition-colors flex items-center justify-center min-h-[42px]';
-                  } else if (isPicked && !isRightOption) {
-                    cls =
-                      'rounded-xl border border-[#dc2626] bg-[#dc2626]/15 text-[#fafafa] py-2.5 px-2 text-[13px] font-semibold transition-colors flex items-center justify-center min-h-[42px]';
-                  }
-                }
-                return (
-                  <button
-                    key={`${stepIdx}-${optIdx}`}
-                    type="button"
-                    onClick={() => handleSelectOption(opt)}
-                    className={cls}
+            {/* Answer Input (for Bonusaufgabe) or Answer Choices (LaTeX rendered) */}
+            {currentQ?.inputType === 'text' ? (
+              <form onSubmit={handleSubmitTypedAnswer} className="space-y-2">
+                <div className="flex items-center gap-2">
+                  <div
+                    className={`flex-1 flex items-center rounded-xl border px-3 py-2 transition-colors ${
+                      selectedOption !== null
+                        ? isCorrect
+                          ? 'border-[#fafafa] bg-[#fafafa]/10'
+                          : 'border-[#dc2626] bg-[#dc2626]/10'
+                        : 'border-[#27272a] bg-[#141416] focus-within:border-[#52525b]'
+                    }`}
                   >
-                    <SmartMath text={opt} />
-                  </button>
-                );
-              })}
-            </div>
+                    <input
+                      type="text"
+                      inputMode="text"
+                      autoComplete="off"
+                      disabled={selectedOption !== null}
+                      value={typedAnswer}
+                      onChange={(e) => {
+                        setTypedAnswer(e.target.value);
+                        if (typedError) setTypedError(null);
+                      }}
+                      placeholder={t.lesInputPlaceholder}
+                      className="flex-1 min-w-0 bg-transparent font-mono text-[15px] font-semibold text-[#fafafa] placeholder-[#52525b] focus:outline-none"
+                    />
+                    {currentQ.answerUnit && (
+                      <span className="ml-2 shrink-0 rounded-md border border-[#27272a] bg-[#0e0e10] px-2 py-0.5 font-mono text-[11.5px] font-semibold text-[#a1a1aa]">
+                        {currentQ.answerUnit}
+                      </span>
+                    )}
+                  </div>
+
+                  {selectedOption === null && (
+                    <button
+                      type="submit"
+                      className="keep-dark-btn shrink-0 rounded-xl bg-[#fafafa] hover:bg-[#e4e4e7] text-[#18181b] px-4 py-2.5 text-[13px] font-semibold transition-colors cursor-pointer"
+                    >
+                      {t.lesCheckAnswer}
+                    </button>
+                  )}
+                </div>
+
+                {selectedOption === null && (
+                  <div className="flex items-center justify-between gap-1.5">
+                    <div className="flex items-center gap-1.5">
+                      {['-', ',', '/'].map((sym) => (
+                        <button
+                          key={sym}
+                          type="button"
+                          onClick={() => {
+                            playTapSound();
+                            setTypedAnswer((prev) => `${prev}${sym}`);
+                          }}
+                          className="w-9 h-8 rounded-lg border border-[#27272a] bg-[#141416] hover:border-[#3f3f46] font-mono text-[14px] font-semibold text-[#fafafa] transition-colors cursor-pointer"
+                        >
+                          {sym}
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playTapSound();
+                          setTypedAnswer((prev) => prev.slice(0, -1));
+                        }}
+                        aria-label="Backspace"
+                        className="px-2.5 h-8 rounded-lg border border-[#27272a] bg-[#141416] hover:border-[#3f3f46] font-mono text-[12px] font-semibold text-[#a1a1aa] hover:text-[#fafafa] transition-colors cursor-pointer"
+                      >
+                        ⌫
+                      </button>
+                    </div>
+                    {typedError && (
+                      <span className="text-[11px] font-medium text-[#dc2626] truncate">
+                        {typedError}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </form>
+            ) : (
+              <div className="grid grid-cols-2 gap-2">
+                {displayOptions.map((opt, optIdx) => {
+                  const isPicked = selectedOption === opt;
+                  const isRightOption = opt === currentQ?.correctAnswer;
+                  let cls =
+                    'rounded-xl border border-[#27272a] bg-[#141416] hover:border-[#3f3f46] py-2.5 px-2 text-[13px] font-medium text-[#fafafa] transition-colors cursor-pointer flex items-center justify-center min-h-[42px]';
+                  if (selectedOption !== null) {
+                    if (isPicked && isRightOption) {
+                      cls =
+                        'keep-dark-btn rounded-xl border border-[#fafafa] bg-[#fafafa] text-[#09090b] py-2.5 px-2 text-[13px] font-semibold transition-colors flex items-center justify-center min-h-[42px]';
+                    } else if (isPicked && !isRightOption) {
+                      cls =
+                        'rounded-xl border border-[#dc2626] bg-[#dc2626]/15 text-[#fafafa] py-2.5 px-2 text-[13px] font-semibold transition-colors flex items-center justify-center min-h-[42px]';
+                    }
+                  }
+                  return (
+                    <button
+                      key={`${stepIdx}-${optIdx}`}
+                      type="button"
+                      onClick={() => handleSelectOption(opt)}
+                      className={cls}
+                    >
+                      <SmartMath text={opt} />
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {/* Interactive Scratchpad (Draw with finger/Pencil/mouse or Type) filling empty space */}
