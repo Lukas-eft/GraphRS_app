@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { fetchAdminCatalog, fetchAdminTeacherRequests } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import type { Course, Lesson, Tutorial } from '../../types/database';
+import { AdminCourseMembers } from './AdminCourseMembers';
 import { AdminLessonEditor } from './AdminLessonEditor';
 import { AdminTeacherRequests } from './AdminTeacherRequests';
 import { AdminVideoManager } from './AdminVideoManager';
@@ -26,7 +27,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
   onShowToast,
 }) => {
   const { t } = useI18n();
-  const [tab, setTab] = useState<'lessons' | 'videos' | 'teachers'>('lessons');
+  const [tab, setTab] = useState<'lessons' | 'videos' | 'members' | 'teachers'>('lessons');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [courses, setCourses] = useState<Course[]>([]);
@@ -59,7 +60,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
     void reloadCatalog();
   }, []);
 
-  const tabIdx = tab === 'lessons' ? 0 : tab === 'videos' ? 1 : 2;
+  const tabIdx = tab === 'lessons' ? 0 : tab === 'videos' ? 1 : tab === 'members' ? 2 : 3;
 
   return (
     <div className="animate-view-enter flex-1 flex flex-col min-h-0 overflow-hidden bg-[#09090b]">
@@ -98,15 +99,15 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
             <p className="text-[12.5px] text-[#a1a1aa] mt-0.5">{t.admSubtitle}</p>
           </div>
 
-          {/* 3-Tab Sliding Segmented Control */}
+          {/* 4-Tab Sliding Segmented Control */}
           <div
-            className={`theme-segmented-track relative grid grid-cols-3 rounded-xl border border-[#27272a] bg-[#141416] p-1 ${
-              compact ? 'w-full' : 'w-full sm:w-[390px]'
+            className={`theme-segmented-track relative grid grid-cols-4 rounded-xl border border-[#27272a] bg-[#141416] p-1 ${
+              compact ? 'w-full' : 'w-full sm:w-[480px]'
             }`}
           >
             <div
               aria-hidden="true"
-              className="theme-segmented-slider pointer-events-none absolute top-1 bottom-1 left-1 w-[calc((100%-8px)/3)] rounded-lg bg-[#27272a] shadow-sm transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+              className="theme-segmented-slider pointer-events-none absolute top-1 bottom-1 left-1 w-[calc((100%-8px)/4)] rounded-lg bg-[#27272a] shadow-sm transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
               style={{
                 transform: `translateX(${tabIdx * 100}%)`,
               }}
@@ -114,76 +115,114 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
             <button
               type="button"
               onClick={() => setTab('lessons')}
-              className={`relative z-10 flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-[12px] font-semibold transition-colors cursor-pointer ${
+              className={`relative z-10 flex items-center justify-center gap-1 rounded-lg py-1.5 ${
+                compact ? 'text-[11px]' : 'text-[12px]'
+              } font-semibold transition-colors cursor-pointer ${
                 tab === 'lessons' ? 'text-[#fafafa]' : 'text-[#a1a1aa] hover:text-[#fafafa]'
               }`}
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
-                width="13.5"
-                height="13.5"
+                width="13"
+                height="13"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="2"
                 strokeLinecap="round"
                 strokeLinejoin="round"
+                className="shrink-0"
               >
                 <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
                 <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
               </svg>
-              <span>{t.admTabLessons}</span>
+              <span className="truncate">{t.admTabLessons}</span>
             </button>
 
             <button
               type="button"
               onClick={() => setTab('videos')}
-              className={`relative z-10 flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-[12px] font-semibold transition-colors cursor-pointer ${
+              className={`relative z-10 flex items-center justify-center gap-1 rounded-lg py-1.5 ${
+                compact ? 'text-[11px]' : 'text-[12px]'
+              } font-semibold transition-colors cursor-pointer ${
                 tab === 'videos' ? 'text-[#fafafa]' : 'text-[#a1a1aa] hover:text-[#fafafa]'
               }`}
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
-                width="13.5"
-                height="13.5"
+                width="13"
+                height="13"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="2"
                 strokeLinecap="round"
                 strokeLinejoin="round"
+                className="shrink-0"
               >
                 <polygon points="6 3 20 12 6 21 6 3" />
               </svg>
-              <span>{t.admTabVideos}</span>
+              <span className="truncate">{t.admTabVideos}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setTab('members')}
+              className={`relative z-10 flex items-center justify-center gap-1 rounded-lg py-1.5 ${
+                compact ? 'text-[11px]' : 'text-[12px]'
+              } font-semibold transition-colors cursor-pointer ${
+                tab === 'members' ? 'text-[#fafafa]' : 'text-[#a1a1aa] hover:text-[#fafafa]'
+              }`}
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="13"
+                height="13"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="shrink-0"
+              >
+                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+                <line x1="19" y1="8" x2="19" y2="14" />
+                <line x1="22" y1="11" x2="16" y2="11" />
+              </svg>
+              <span className="truncate">{t.admTabMembers}</span>
             </button>
 
             <button
               type="button"
               onClick={() => setTab('teachers')}
-              className={`relative z-10 flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-[12px] font-semibold transition-colors cursor-pointer ${
+              className={`relative z-10 flex items-center justify-center gap-1 rounded-lg py-1.5 ${
+                compact ? 'text-[11px]' : 'text-[12px]'
+              } font-semibold transition-colors cursor-pointer ${
                 tab === 'teachers' ? 'text-[#fafafa]' : 'text-[#a1a1aa] hover:text-[#fafafa]'
               }`}
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
-                width="13.5"
-                height="13.5"
+                width="13"
+                height="13"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="2"
                 strokeLinecap="round"
                 strokeLinejoin="round"
+                className="shrink-0"
               >
                 <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
                 <circle cx="9" cy="7" r="4" />
                 <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
                 <path d="M16 3.13a4 4 0 0 1 0 7.75" />
               </svg>
-              <span>{t.admTabTeachers}</span>
+              <span className="truncate">{t.admTabTeachers}</span>
               {pendingTeacherCount > 0 && (
-                <span className="keep-dark-badge rounded-full bg-[#fafafa] text-[#18181b] px-1.5 py-0 text-[10px] font-bold leading-4 tabular-nums">
+                <span className="keep-dark-badge rounded-full bg-[#fafafa] text-[#18181b] px-1 py-0 text-[9.5px] font-bold leading-4 tabular-nums">
                   {pendingTeacherCount}
                 </span>
               )}
@@ -227,6 +266,13 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
             onCoursesChange={setCourses}
             onLessonsChange={setLessons}
             onPreviewLesson={onPreviewLesson}
+            onShowToast={onShowToast}
+            onCatalogSynced={onCatalogSynced}
+          />
+        ) : tab === 'members' ? (
+          <AdminCourseMembers
+            compact={compact}
+            courses={courses}
             onShowToast={onShowToast}
             onCatalogSynced={onCatalogSynced}
           />

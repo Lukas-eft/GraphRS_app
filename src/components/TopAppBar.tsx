@@ -82,11 +82,15 @@ export const TopAppBar: React.FC<TopAppBarProps> = ({
             <div className="space-y-0.5">
               {courses.map((course) => {
                 const isSelected = course.id === activeCourse?.id;
-                const canLeaveCourse =
-                  Boolean(onRequestLeaveCourse) &&
-                  Boolean(course.is_teacher_course) &&
+                const isRemovableEnrollment =
+                  Boolean(course.is_teacher_course || course.enrolled_via_user_courses) &&
                   !course.is_default &&
                   course.created_by !== currentUserId;
+                const canLeaveCourse =
+                  Boolean(onRequestLeaveCourse) &&
+                  isRemovableEnrollment &&
+                  course.can_leave !== false;
+                const isLeaveLocked = isRemovableEnrollment && course.can_leave === false;
                 return (
                   <div key={course.id} className="flex items-center gap-1">
                     <button
@@ -154,6 +158,28 @@ export const TopAppBar: React.FC<TopAppBarProps> = ({
                           <line x1="21" y1="12" x2="9" y2="12" />
                         </svg>
                       </button>
+                    )}
+                    {isLeaveLocked && (
+                      <span
+                        title={t.topLeaveCourseLockedTitle}
+                        aria-label={t.topLeaveCourseLockedTitle}
+                        className="shrink-0 w-7 h-7 rounded-lg flex items-center justify-center text-[#52525b]"
+                      >
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          width="12.5"
+                          height="12.5"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+                          <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                        </svg>
+                      </span>
                     )}
                   </div>
                 );

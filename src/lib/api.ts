@@ -12,6 +12,8 @@ import {
   type WorkspaceData,
 } from './offlineStore';
 import type {
+  AdminCourseMember,
+  AdminUserSuggestion,
   Course,
   DailyActivity,
   ExerciseMistake,
@@ -672,20 +674,30 @@ export async function loadUserWorkspace(userId: string): Promise<WorkspaceData> 
     profile.grade_level || '10. Klasse'
   );
 
-  // 2. Also pull any teacher-code courses the user explicitly joined via user_courses
+  // 2. Also pull any courses the user joined or was enrolled into via user_courses
   const { data: userCourseRows } = await supabase
     .from('user_courses')
-    .select('course_id')
+    .select('course_id, can_leave')
     .eq('user_id', userId);
 
-  const joinedIds = (userCourseRows || []).map((r) => r.course_id);
+  const canLeaveByCourseId = new Map<string, boolean>();
+  const joinedIds: string[] = [];
+  (userCourseRows || []).forEach((r: { course_id: string; can_leave?: boolean | null }) => {
+    joinedIds.push(r.course_id);
+    canLeaveByCourseId.set(r.course_id, r.can_leave !== false);
+  });
+
   let customJoinedCourses: Course[] = [];
   if (joinedIds.length > 0) {
     const { data: joinedCourseData } = await supabase
       .from('courses')
       .select('*')
       .in('id', joinedIds);
-    customJoinedCourses = (joinedCourseData || []) as Course[];
+    customJoinedCourses = ((joinedCourseData || []) as Course[]).map((c) => ({
+      ...c,
+      can_leave: canLeaveByCourseId.get(c.id) ?? true,
+      enrolled_via_user_courses: true,
+    }));
   }
 
   // Merge curriculum courses + joined teacher courses + teacher's own created courses
@@ -1674,7 +1686,22 @@ export async function deleteCourseAsAdmin(courseId: string): Promise<void> {
 }
 
 export async function leaveTeacherCourse(userId: string, course: Course): Promise<void> {
-  if (!course.is_teacher_course || course.is_default || course.created_by === userId) {
+  if (course.can_leave === false) {
+    throw new Error(
+      pickLang(
+        'Du hast keine Berechtigung, diesen Kurs zu verlassen.',
+        'You do not have permission to leave this course.',
+        'У тебя нет прав покинуть этот курс.'
+      )
+    );
+  }
+
+  const isRemovable =
+    Boolean(course.is_teacher_course || course.enrolled_via_user_courses) &&
+    !course.is_default &&
+    course.created_by !== userId;
+
+  if (!isRemovable) {
     throw new Error(
       pickLang(
         'Standardkurse können nicht verlassen werden.',
@@ -1684,11 +1711,129 @@ export async function leaveTeacherCourse(userId: string, course: Course): Promis
     );
   }
 
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('user_courses')
     .delete()
     .eq('user_id', userId)
-    .eq('course_id', course.id);
+    .eq('course_id', course.id)
+    .select('id');
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  if (!data || data.length === 0) {
+    throw new Error(
+      pickLang(
+        'Du hast keine Berechtigung, diesen Kurs zu verlassen.',
+        'You do not have permission to leave this course.',
+        'У тебя нет прав покинуть этот курс.'
+      )
+    );
+  }
+}
+
+// ============================================================================
+// ADMIN COURSE MEMBERSHIP MANAGEMENT APIs
+// ============================================================================
+
+export async function fetchAdminCourseMembers(courseId: string): Promise<AdminCourseMember[]> {
+  const { data, error } = await supabase.rpc('admin_list_course_members', {
+    p_course_id: courseId,
+  });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return (data || []) as AdminCourseMember[];
+}
+
+export async function searchAdminUsersByUsername(query: string): Promise<AdminUserSuggestion[]> {
+  const { data, error } = await supabase.rpc('admin_search_users_by_username', {
+    p_query: query.trim(),
+  });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return (data || []) as AdminUserSuggestion[];
+}
+
+export async function addUserToCourseAsAdmin(
+  courseId: string,
+  username: string,
+  canLeave: boolean
+): Promise<{ user_id: string; username: string; full_name: string; can_leave: boolean }> {
+  const { data, error } = await supabase.rpc('admin_add_user_to_course_by_username', {
+    p_course_id: courseId,
+    p_username: username.trim(),
+    p_can_leave: canLeave,
+  });
+
+  if (error || !data) {
+    const msg = error?.message || '';
+    if (msg.includes('USER_NOT_FOUND')) {
+      throw new Error(
+        pickLang(
+          'Kein Nutzer mit diesem Benutzernamen gefunden.',
+          'No user found with that username.',
+          'Пользователь с таким именем не найден.'
+        )
+      );
+    }
+    if (msg.includes('USERNAME_REQUIRED')) {
+      throw new Error(
+        pickLang(
+          'Bitte gib einen Benutzernamen ein.',
+          'Please enter a username.',
+          'Пожалуйста, введите имя пользователя.'
+        )
+      );
+    }
+    if (msg.includes('COURSE_NOT_FOUND')) {
+      throw new Error(
+        pickLang(
+          'Kurs wurde nicht gefunden.',
+          'Course not found.',
+          'Курс не найден.'
+        )
+      );
+    }
+    if (msg.includes('ADMIN_ONLY')) {
+      throw new Error('Nur für Admins verfügbar.');
+    }
+    throw new Error(msg || 'Nutzer konnte nicht hinzugefügt werden.');
+  }
+
+  return data as { user_id: string; username: string; full_name: string; can_leave: boolean };
+}
+
+export async function setCourseMemberCanLeaveAsAdmin(
+  courseId: string,
+  targetUserId: string,
+  canLeave: boolean
+): Promise<void> {
+  const { error } = await supabase.rpc('admin_set_course_member_can_leave', {
+    p_course_id: courseId,
+    p_user_id: targetUserId,
+    p_can_leave: canLeave,
+  });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
+export async function removeUserFromCourseAsAdmin(
+  courseId: string,
+  targetUserId: string
+): Promise<void> {
+  const { error } = await supabase.rpc('admin_remove_user_from_course', {
+    p_course_id: courseId,
+    p_user_id: targetUserId,
+  });
 
   if (error) {
     throw new Error(error.message);

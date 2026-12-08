@@ -465,9 +465,10 @@ const TRANSLATIONS = {
     tAppSentToast: 'Lehrer-Anfrage wurde an die Admins gesendet!',
 
     admBackToProfile: 'Zurück zum Profil',
-    admSubtitle: 'Lektionen, Videos & Lehrer-Anfragen verwalten',
+    admSubtitle: 'Lektionen, Videos, Mitglieder & Lehrer verwalten',
     admTabLessons: 'Lektionen',
     admTabVideos: 'Videos',
+    admTabMembers: 'Nutzer',
     admTabTeachers: 'Lehrer',
     admReqTitle: 'Lehrer-Anfragen',
     admReqEmpty: 'Keine Anfragen in diesem Filter vorhanden.',
@@ -612,6 +613,7 @@ const TRANSLATIONS = {
     addCourseWarnResetLesson:
       'Hinweis: Deine aktuell angefangene Lektion wird beim Kurswechsel beendet und auf 0 zurückgesetzt.',
     topLeaveCourseAria: 'Aus Kurs austreten',
+    topLeaveCourseLockedTitle: 'Kurs kann nicht verlassen werden (vom Admin gesperrt)',
     leaveCourseTitle: 'Aus Kurs austreten?',
     leaveCourseSub:
       'Möchtest du diesen Lehrerkurs wirklich verlassen? Du kannst ihm später jederzeit erneut über den Kurs-Code beitreten.',
@@ -1012,9 +1014,10 @@ const TRANSLATIONS = {
     tAppSentToast: 'Teacher application sent to admins!',
 
     admBackToProfile: 'Back to profile',
-    admSubtitle: 'Manage lessons, videos & teacher requests',
+    admSubtitle: 'Manage lessons, videos, members & teachers',
     admTabLessons: 'Lessons',
     admTabVideos: 'Videos',
+    admTabMembers: 'Members',
     admTabTeachers: 'Teachers',
     admReqTitle: 'Teacher Applications',
     admReqEmpty: 'No applications in this filter.',
@@ -1159,6 +1162,7 @@ const TRANSLATIONS = {
     addCourseWarnResetLesson:
       'Note: Your currently started lesson will be ended and reset to 0 when switching courses.',
     topLeaveCourseAria: 'Leave course',
+    topLeaveCourseLockedTitle: 'Leaving this course is locked by an admin',
     leaveCourseTitle: 'Leave course?',
     leaveCourseSub:
       'Do you really want to leave this teacher course? You can rejoin anytime later using the course code.',
@@ -1559,9 +1563,10 @@ const TRANSLATIONS = {
     tAppSentToast: 'Заявка отправлена администраторам!',
 
     admBackToProfile: 'Назад в профиль',
-    admSubtitle: 'Управление уроками, видео и заявками учителей',
+    admSubtitle: 'Управление уроками, видео, участниками и учителями',
     admTabLessons: 'Уроки',
     admTabVideos: 'Видео',
+    admTabMembers: 'Участники',
     admTabTeachers: 'Учителя',
     admReqTitle: 'Заявки учителей',
     admReqEmpty: 'В этом фильтре заявок нет.',
@@ -1706,6 +1711,7 @@ const TRANSLATIONS = {
     addCourseWarnResetLesson:
       'Внимание: текущий начатый урок будет завершён и сброшен на 0 при смене курса.',
     topLeaveCourseAria: 'Выйти из курса',
+    topLeaveCourseLockedTitle: 'Выход из курса заблокирован администратором',
     leaveCourseTitle: 'Выйти из курса?',
     leaveCourseSub:
       'Ты действительно хочешь покинуть этот курс учителя? Ты сможешь вернуться в любой момент по коду курса.',

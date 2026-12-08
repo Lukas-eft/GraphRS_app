@@ -50,6 +50,29 @@ export interface Course {
   branch?: string | null;
   grade_level?: string | null;
   translations?: Partial<Record<'de' | 'en' | 'ru', CourseTranslation>>;
+  /** Runtime enrollment metadata loaded from public.user_courses */
+  can_leave?: boolean;
+  enrolled_via_user_courses?: boolean;
+}
+
+export interface AdminCourseMember {
+  user_id: string;
+  course_id: string;
+  username: string;
+  full_name: string;
+  avatar_initials: string;
+  avatar_url?: string | null;
+  can_leave: boolean;
+  joined_at: string;
+  is_creator: boolean;
+}
+
+export interface AdminUserSuggestion {
+  user_id: string;
+  username: string;
+  full_name: string;
+  avatar_initials: string;
+  avatar_url?: string | null;
 }
 
 export interface LessonQuestion {
