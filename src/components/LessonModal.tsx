@@ -116,13 +116,15 @@ export const LessonModal: React.FC<LessonModalProps> = ({
   useEffect(() => {
     if (exitRequestSignal !== lastExitSignalRef.current) {
       lastExitSignalRef.current = exitRequestSignal;
-      if (showExitConfirm) {
+      if (hintRevealed) {
+        setHintRevealed(false);
+      } else if (showExitConfirm) {
         setShowExitConfirm(false);
       } else {
         handleRequestClose();
       }
     }
-  }, [exitRequestSignal, showExitConfirm, handleRequestClose]);
+  }, [exitRequestSignal, hintRevealed, showExitConfirm, handleRequestClose]);
 
   const currentItem = queue[stepIdx];
   const currentQ = currentItem ? baseQuestions[currentItem.origIdx] : undefined;
@@ -394,7 +396,7 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                       type="button"
                       onClick={() => {
                         playTapSound();
-                        setHintRevealed((prev) => !prev);
+                        setHintRevealed(true);
                       }}
                       className="inline-flex items-center gap-1 rounded-full border border-[#3f3f46] bg-[#18181b] hover:bg-[#27272a] px-2.5 py-1 text-[10.5px] font-semibold text-[#fafafa] transition-colors cursor-pointer shrink-0"
                     >
@@ -413,7 +415,7 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                         <path d="M9 18h6" />
                         <path d="M10 22h4" />
                       </svg>
-                      <span>{hintRevealed ? t.lesHintHide : t.lesHintShow}</span>
+                      <span>{t.lesHintShow}</span>
                     </button>
                   )}
                 </div>
@@ -422,17 +424,6 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                   <p className="text-[11.5px] text-[#e4e4e7] leading-snug line-clamp-2">
                     <SmartMath text={currentQ.explanation} />
                   </p>
-                )}
-
-                {!isCorrect && hintRevealed && (
-                  <div className="rounded-xl border border-[#27272a] bg-[#09090b]/80 px-2.5 py-2 space-y-0.5">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
-                      {t.lesHintLabel}
-                    </p>
-                    <p className="text-[11.5px] text-[#fafafa] leading-snug">
-                      <SmartMath text={currentQ.hint || currentQ.explanation} />
-                    </p>
-                  </div>
                 )}
 
                 {!isCorrect && onAskPiExplain && (
@@ -479,11 +470,6 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                   <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa] truncate">
                     {lesson.title}
                   </p>
-                  {currentQ?.isBonusStep && (
-                    <span className="shrink-0 rounded-full border border-[#3f3f46] bg-[#18181b] px-2 py-0.5 text-[9.5px] font-semibold text-[#fafafa]">
-                      {t.lesBonusBadge}
-                    </span>
-                  )}
                   {currentItem?.isReview && (
                     <span className="shrink-0 rounded-full border border-[#3f3f46] bg-[#18181b] px-2 py-0.5 text-[9.5px] font-semibold text-[#fafafa]">
                       {t.lesReview}
@@ -699,6 +685,54 @@ export const LessonModal: React.FC<LessonModalProps> = ({
               className="w-full rounded-xl border border-[#27272a] bg-[#141416] hover:bg-[#18181b] text-[#fafafa] py-2.5 text-xs font-semibold transition-colors cursor-pointer"
             >
               {t.lesHelpVideo}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Pop-up Hint Dialog (does not shift lesson layout) */}
+      {hintRevealed && currentQ && (
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setHintRevealed(false);
+          }}
+          className="absolute inset-0 z-[60] bg-[#09090b]/85 backdrop-blur-sm flex items-center justify-center p-5"
+        >
+          <div className="animate-modal-enter w-full max-w-[330px] rounded-[24px] border border-[#27272a] bg-[#141416] p-5 shadow-2xl space-y-4 text-center">
+            <div className="mx-auto w-12 h-12 rounded-2xl border border-[#27272a] bg-[#09090b] flex items-center justify-center text-[#fafafa]">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="22"
+                height="22"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" />
+                <path d="M9 18h6" />
+                <path d="M10 22h4" />
+              </svg>
+            </div>
+            <div className="space-y-1.5">
+              <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
+                {t.lesHintLabel}
+              </p>
+              <div className="text-[13px] text-[#fafafa] leading-relaxed">
+                <SmartMath text={currentQ.hint || currentQ.explanation} />
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                playTapSound();
+                setHintRevealed(false);
+              }}
+              className="keep-dark-btn w-full rounded-xl bg-[#fafafa] hover:bg-[#e4e4e7] text-[#18181b] py-2.5 text-[13px] font-semibold transition-colors cursor-pointer"
+            >
+              {t.obUnderstood}
             </button>
           </div>
         </div>
