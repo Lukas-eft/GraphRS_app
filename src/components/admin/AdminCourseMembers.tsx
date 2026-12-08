@@ -43,6 +43,10 @@ export const AdminCourseMembers: React.FC<AdminCourseMembersProps> = ({
   const [newCanLeave, setNewCanLeave] = useState(true);
   const [adding, setAdding] = useState(false);
 
+  // Course selector dropdown state
+  const [courseMenuOpen, setCourseMenuOpen] = useState(false);
+  const courseMenuRef = useRef<HTMLDivElement>(null);
+
   // Autocomplete suggestions
   const [suggestions, setSuggestions] = useState<AdminUserSuggestion[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
@@ -89,11 +93,15 @@ export const AdminCourseMembers: React.FC<AdminCourseMembersProps> = ({
     }
   }, [selectedCourseId, loadMembers]);
 
-  // Close suggestions dropdown on outside click
+  // Close dropdowns on outside click
   useEffect(() => {
     const onDocClick = (e: MouseEvent) => {
-      if (inputWrapRef.current && !inputWrapRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (inputWrapRef.current && !inputWrapRef.current.contains(target)) {
         setShowSuggestions(false);
+      }
+      if (courseMenuRef.current && !courseMenuRef.current.contains(target)) {
+        setCourseMenuOpen(false);
       }
     };
     document.addEventListener('click', onDocClick);
@@ -180,14 +188,11 @@ export const AdminCourseMembers: React.FC<AdminCourseMembersProps> = ({
   return (
     <div className="h-full overflow-y-auto no-scrollbar pb-8 space-y-4">
       {/* Course Selector Card */}
-      <div className="rounded-2xl border border-[#27272a] bg-[#141416] p-4 space-y-3">
+      <div className="rounded-2xl border border-[#27272a] bg-[#141416] p-4 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
-          <label
-            htmlFor="admin-member-course-select"
-            className="text-[11px] font-semibold uppercase tracking-wider text-[#71717a]"
-          >
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#71717a]">
             Kurs auswählen
-          </label>
+          </span>
           {selectedCourse?.code && (
             <span className="rounded-md border border-[#27272a] bg-[#0e0e10] px-2 py-0.5 text-[10.5px] font-mono font-semibold text-[#a1a1aa]">
               {selectedCourse.code}
@@ -195,28 +200,105 @@ export const AdminCourseMembers: React.FC<AdminCourseMembersProps> = ({
           )}
         </div>
 
-        <select
-          id="admin-member-course-select"
-          value={selectedCourseId}
-          onChange={(e) => {
-            setSelectedCourseId(e.target.value);
-            setConfirmRemoveId(null);
-          }}
-          className="w-full rounded-xl border border-[#27272a] bg-[#0e0e10] px-3 py-2.5 text-[13px] font-medium text-[#fafafa] focus:outline-none focus:border-[#52525b] transition-colors cursor-pointer"
-        >
-          {sortedCourses.map((c) => {
-            const tag = c.is_teacher_course
-              ? `[Lehrer${c.code ? ` · ${c.code}` : ''}]`
-              : c.school_type && c.grade_level
-              ? `[${c.school_type} · ${c.grade_level}]`
-              : '';
-            return (
-              <option key={c.id} value={c.id} className="bg-[#0e0e10] text-[#fafafa]">
-                {c.title} {tag}
-              </option>
-            );
-          })}
-        </select>
+        <div ref={courseMenuRef} className="relative">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setCourseMenuOpen((prev) => !prev);
+            }}
+            className="w-full rounded-xl border border-[#27272a] bg-[#0e0e10] hover:bg-[#18181b] px-3.5 py-2.5 flex items-center justify-between gap-2.5 text-left transition-colors cursor-pointer"
+          >
+            <div className="min-w-0 flex items-center gap-2">
+              <span className="text-[13px] font-semibold text-[#fafafa] truncate">
+                {selectedCourse?.title || 'Kurs wählen...'}
+              </span>
+              {selectedCourse && (
+                <span className="shrink-0 rounded-md border border-[#27272a] bg-[#141416] px-1.5 py-0.5 text-[10px] font-medium text-[#a1a1aa]">
+                  {selectedCourse.is_teacher_course
+                    ? 'Lehrer'
+                    : selectedCourse.grade_level || selectedCourse.school_type || 'Standard'}
+                </span>
+              )}
+            </div>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className={`shrink-0 text-[#a1a1aa] transition-transform duration-200 ${
+                courseMenuOpen ? 'rotate-180' : ''
+              }`}
+            >
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </button>
+
+          {courseMenuOpen && (
+            <div className="absolute left-0 right-0 mt-1.5 rounded-xl border border-[#27272a] bg-[#141416] p-1 shadow-2xl z-40 max-h-64 overflow-y-auto">
+              <div className="space-y-0.5">
+                {sortedCourses.map((c) => {
+                  const isSelected = c.id === selectedCourseId;
+                  const meta = c.is_teacher_course
+                    ? c.code || 'Lehrer'
+                    : c.school_type && c.grade_level
+                    ? `${c.school_type} · ${c.grade_level}`
+                    : '';
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedCourseId(c.id);
+                        setConfirmRemoveId(null);
+                        setCourseMenuOpen(false);
+                      }}
+                      className={`w-full rounded-lg px-2.5 py-2 text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                        isSelected
+                          ? 'bg-[#27272a]/80 text-[#fafafa]'
+                          : 'text-[#a1a1aa] hover:bg-[#18181b] hover:text-[#fafafa]'
+                      }`}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[12.5px] font-medium truncate">{c.title}</p>
+                        {meta && (
+                          <p
+                            className={`text-[10.5px] text-[#71717a] truncate mt-0.5 ${
+                              c.is_teacher_course ? 'font-mono' : ''
+                            }`}
+                          >
+                            {meta}
+                          </p>
+                        )}
+                      </div>
+                      {isSelected && (
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          width="14"
+                          height="14"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2.4"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          className="shrink-0 text-[#fafafa]"
+                        >
+                          <polyline points="20 6 9 17 4 12" />
+                        </svg>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Add User by Username Card */}
@@ -236,7 +318,10 @@ export const AdminCourseMembers: React.FC<AdminCourseMembersProps> = ({
         <div className={compact ? 'space-y-2.5' : 'flex items-start gap-2.5'}>
           <div ref={inputWrapRef} className="relative flex-1 min-w-0">
             <div className="relative flex items-center">
-              <span className="pointer-events-none absolute left-3 text-[13px] font-mono text-[#71717a]">
+              <span
+                style={{ fontFamily: "'Roboto', sans-serif" }}
+                className="pointer-events-none absolute left-3 text-[13.5px] font-normal text-[#71717a] leading-none"
+              >
                 @
               </span>
               <input
@@ -317,17 +402,13 @@ export const AdminCourseMembers: React.FC<AdminCourseMembersProps> = ({
             role="switch"
             aria-checked={newCanLeave}
             onClick={() => setNewCanLeave((prev) => !prev)}
-            className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors cursor-pointer ${
-              newCanLeave
-                ? 'bg-[#fafafa] border-[#fafafa]'
-                : 'bg-[#27272a] border-[#3f3f46]'
+            className={`relative w-10 h-6 rounded-full transition-colors cursor-pointer shrink-0 ${
+              newCanLeave ? 'bg-[#fafafa]' : 'bg-[#27272a]'
             }`}
           >
             <span
-              className={`inline-block h-4 w-4 rounded-full transition-transform ${
-                newCanLeave
-                  ? 'translate-x-5.5 bg-[#09090b]'
-                  : 'translate-x-1 bg-[#a1a1aa]'
+              className={`absolute top-0.5 w-5 h-5 rounded-full transition-all ${
+                newCanLeave ? 'right-0.5 bg-[#09090b]' : 'left-0.5 bg-[#a1a1aa]'
               }`}
             />
           </button>
