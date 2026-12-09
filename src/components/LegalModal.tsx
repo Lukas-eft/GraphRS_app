@@ -571,17 +571,17 @@ export const LegalModal: React.FC<LegalModalProps> = ({
                       href={provider.termsUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="rounded-lg border border-[#27272a] bg-[#0e0e10] hover:bg-[#18181b] hover:border-[#3f3f46] px-2 py-1 text-[10.5px] font-medium text-[#d4d4d8] hover:text-[#fafafa] transition-colors"
+                      className="rounded-lg border border-[#27272a] bg-[#0e0e10] hover:bg-[#18181b] hover:border-[#3f3f46] px-2.5 py-1 text-[10.5px] font-medium text-[#d4d4d8] hover:text-[#fafafa] transition-colors"
                     >
-                      Terms ↗
+                      Terms
                     </a>
                     <a
                       href={provider.privacyUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="rounded-lg border border-[#27272a] bg-[#0e0e10] hover:bg-[#18181b] hover:border-[#3f3f46] px-2 py-1 text-[10.5px] font-medium text-[#d4d4d8] hover:text-[#fafafa] transition-colors"
+                      className="rounded-lg border border-[#27272a] bg-[#0e0e10] hover:bg-[#18181b] hover:border-[#3f3f46] px-2.5 py-1 text-[10.5px] font-medium text-[#d4d4d8] hover:text-[#fafafa] transition-colors"
                     >
-                      {isDe ? 'Datenschutz ↗' : 'Privacy ↗'}
+                      {isDe ? 'Datenschutz' : 'Privacy'}
                     </a>
                   </div>
                 </div>
