@@ -1,6 +1,10 @@
 <div align="center">
 
-<img src="public/icon.svg" alt="Graph.rs(a) Logo" width="72" height="72" />
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/pi-logo-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/pi-logo-light.svg" />
+  <img src="docs/pi-logo-dark.svg" alt="Graph.rs(a) Pi Logo" width="84" height="84" />
+</picture>
 
 # Graph.rs(a)
 
