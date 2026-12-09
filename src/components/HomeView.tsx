@@ -39,6 +39,7 @@ interface HomeViewProps {
   scrollTrigger?: number;
   onStartLesson: (lesson: Lesson) => void;
   onStartMistakesPractice?: () => void;
+  onRequestSectionSkip?: (section: { sectionIndex: number; title: string }) => void;
   onShowToast: (msg: string) => void;
 }
 
@@ -76,6 +77,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   scrollTrigger = 0,
   onStartLesson,
   onStartMistakesPractice,
+  onRequestSectionSkip,
   onShowToast,
 }) => {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -251,6 +253,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
           ).length;
           const secDone = totalSec > 0 && secCompletedCount === totalSec;
           const secHasActive = section.lessons.some((l) => l.id === activeLesson?.id);
+          const activeSecIdx = activeLesson?.section_index ?? Number.MAX_SAFE_INTEGER;
+          const secLocked =
+            !secDone && !secHasActive && Boolean(activeLesson) && section.sectionIndex > activeSecIdx;
           const secHeight = Math.max(248, totalSec * STEP_Y + 62);
 
           // Place "Dein Tagesziel" strictly on a non-bonus, non-active neighbor node
@@ -278,11 +283,22 @@ export const HomeView: React.FC<HomeViewProps> = ({
               {/* Duolingo-Style Section Banner Card */}
               <div
                 ref={secHasActive ? activeSectionRef : undefined}
-                className={`rounded-2xl border px-4 py-3 flex items-center justify-between gap-3 ${
+                onClick={
+                  secLocked && onRequestSectionSkip
+                    ? () =>
+                        onRequestSectionSkip({
+                          sectionIndex: section.sectionIndex,
+                          title: section.title,
+                        })
+                    : undefined
+                }
+                className={`rounded-2xl border px-4 py-3 flex items-center justify-between gap-3 transition-colors ${
                   secHasActive
                     ? 'border-[#3f3f46] bg-[#18181b]'
                     : secDone
                     ? 'border-[#27272a] bg-[#141416]'
+                    : secLocked && onRequestSectionSkip
+                    ? 'border-[#27272a] bg-[#141416]/70 hover:border-[#3f3f46] hover:bg-[#18181b]/80 cursor-pointer'
                     : 'border-[#27272a] bg-[#141416]/70'
                 }`}
               >
@@ -294,11 +310,32 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     {section.title}
                   </p>
                 </div>
-                {secDone && (
+                {secDone ? (
                   <span className="shrink-0 rounded-full px-2.5 py-1 font-sans text-[10.5px] font-semibold keep-dark-btn bg-[#fafafa] text-[#18181b]">
                     {t.homeDone}
                   </span>
-                )}
+                ) : secLocked && onRequestSectionSkip ? (
+                  <span className="shrink-0 inline-flex items-center gap-1 rounded-full border border-[#3f3f46] bg-[#18181b] px-2.5 py-1 text-[10.5px] font-semibold text-[#fafafa]">
+                    <span>
+                      {lang === 'en' ? 'Jump here' : lang === 'ru' ? 'Перейти' : 'Überspringen'}
+                    </span>
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      width="11"
+                      height="11"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.4"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="shrink-0"
+                    >
+                      <path d="m6 17 5-5-5-5" />
+                      <path d="m13 17 5-5-5-5" />
+                    </svg>
+                  </span>
+                ) : null}
               </div>
 
               {/* Collision-Free Winding S-Curve Path for this Section */}
@@ -525,6 +562,13 @@ export const HomeView: React.FC<HomeViewProps> = ({
                       <button
                         type="button"
                         onClick={() => {
+                          if (secLocked && onRequestSectionSkip) {
+                            onRequestSectionSkip({
+                              sectionIndex: section.sectionIndex,
+                              title: section.title,
+                            });
+                            return;
+                          }
                           if (isLocked) {
                             onShowToast(
                               `${t.homeLockedPrefix}${activeLesson?.title || t.homeLockedFallback}${t.homeLockedSuffix}`

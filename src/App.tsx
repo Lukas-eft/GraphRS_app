@@ -40,6 +40,7 @@ import {
   removeUserAvatar,
   saveTutorialProgressInDb,
   signOutUser,
+  skipToSectionInDb,
   submitTeacherRequest,
   updateCurriculumInDb,
   updateProfileInDb,
@@ -121,6 +122,12 @@ export function App() {
   const [pendingCourseSwitch, setPendingCourseSwitch] = useState<Course | null>(null);
   const [pendingLeaveCourse, setPendingLeaveCourse] = useState<Course | null>(null);
   const [leavingCourse, setLeavingCourse] = useState(false);
+  const [pendingSkipSection, setPendingSkipSection] = useState<{
+    sectionIndex: number;
+    title: string;
+    questionCount: number;
+    skippedLessonCount: number;
+  } | null>(null);
   const [startedLessonInCourse, setStartedLessonInCourse] = useState<{
     courseId: string;
     lessonId: string;
@@ -987,8 +994,168 @@ export function App() {
     setActiveLessonModal(practiceLesson);
   };
 
+  const buildSectionSkipQuestions = (targetSectionIndex: number): {
+    questions: Lesson['questions'];
+    skippedLessonCount: number;
+  } => {
+    const priorLessons = activeCourseLessons
+      .filter(
+        (l) =>
+          (l.section_index ?? 1) < targetSectionIndex &&
+          workspace?.lessonProgress[l.id]?.status !== 'completed'
+      )
+      .sort(
+        (a, b) =>
+          (a.section_index ?? 1) - (b.section_index ?? 1) || a.sort_order - b.sort_order
+      );
+
+    // Group questions by lesson so we sample evenly across every skipped section & lesson
+    const pools = priorLessons
+      .map((l) =>
+        (l.questions || []).filter((q) => q && (q.prompt || q.formula) && q.correctAnswer)
+      )
+      .filter((pool) => pool.length > 0);
+
+    const targetCount = 12;
+    const picked: Lesson['questions'] = [];
+    const seenKeys = new Set<string>();
+    const cursors = pools.map(() => 0);
+
+    let madeProgress = true;
+    while (picked.length < targetCount && madeProgress) {
+      madeProgress = false;
+      for (let i = 0; i < pools.length && picked.length < targetCount; i++) {
+        const pool = pools[i];
+        while (cursors[i] < pool.length) {
+          const candidate = pool[cursors[i]];
+          cursors[i] += 1;
+          const key = `${candidate.prompt}|${candidate.formula}|${candidate.correctAnswer}`;
+          if (!seenKeys.has(key)) {
+            seenKeys.add(key);
+            picked.push(candidate);
+            madeProgress = true;
+            break;
+          }
+        }
+      }
+    }
+
+    return {
+      questions: picked,
+      skippedLessonCount: priorLessons.length,
+    };
+  };
+
+  const handleRequestSectionSkip = (section: { sectionIndex: number; title: string }) => {
+    if (!workspace) return;
+    playTapSound();
+    const { questions, skippedLessonCount } = buildSectionSkipQuestions(section.sectionIndex);
+    if (questions.length === 0) {
+      showToast(
+        lang === 'en'
+          ? 'No test questions available for this chapter yet.'
+          : lang === 'ru'
+          ? 'Для этого раздела пока нет тестовых заданий.'
+          : 'Für dieses Kapitel sind noch keine Testaufgaben verfügbar.'
+      );
+      return;
+    }
+    setPendingSkipSection({
+      sectionIndex: section.sectionIndex,
+      title: section.title,
+      questionCount: questions.length,
+      skippedLessonCount,
+    });
+  };
+
+  const handleStartSectionSkipTest = () => {
+    if (!workspace || !pendingSkipSection) return;
+    playTapSound();
+    const { sectionIndex, title } = pendingSkipSection;
+    const { questions } = buildSectionSkipQuestions(sectionIndex);
+    if (questions.length === 0) {
+      setPendingSkipSection(null);
+      return;
+    }
+
+    const skipLesson: Lesson = {
+      id: `__skip_test__:${sectionIndex}`,
+      course_id: activeCourse?.id || workspace.profile.active_course_id || 'math-1',
+      section_index: sectionIndex,
+      section_title: title,
+      unit_label:
+        lang === 'en' ? 'Chapter Test' : lang === 'ru' ? 'Тест раздела' : 'Kapitel-Test',
+      title:
+        lang === 'en'
+          ? `Skip to: ${title}`
+          : lang === 'ru'
+          ? `Переход к: ${title}`
+          : `Sprung zu: ${title}`,
+      subtitle:
+        lang === 'en'
+          ? 'Pass with at most 3 mistakes to unlock this chapter.'
+          : lang === 'ru'
+          ? 'Пройди тест (макс. 3 ошибки), чтобы открыть раздел.'
+          : 'Bestehe mit max. 3 Fehlern, um dieses Kapitel freizuschalten.',
+      duration_minutes: Math.max(5, Math.round(questions.length * 0.8)),
+      xp_reward: 50,
+      node_type: 'lesson',
+      related_tutorial_id: null,
+      sort_order: 0,
+      questions,
+    };
+
+    setPendingSkipSection(null);
+    setActiveLessonModal(skipLesson);
+  };
+
   const handleCompleteLesson = async (lesson: Lesson, score: number): Promise<boolean> => {
     if (!userId || !workspace) return false;
+
+    // Chapter Skip / Placement Test passed: unlock all prior sections securely via RPC
+    if (lesson.id.startsWith('__skip_test__:')) {
+      const targetSecIdx = Number(lesson.id.split(':')[1] || lesson.section_index || 0);
+      const res = await skipToSectionInDb(lesson.course_id, targetSecIdx, score);
+      const nowIso = new Date().toISOString();
+
+      setMistakesPausedAfterPractice(false);
+      setStartedLessonInCourse(null);
+
+      setWorkspace((prev) => {
+        if (!prev) return prev;
+        const nextProgress = { ...prev.lessonProgress };
+        for (const lid of res.unlockedLessonIds) {
+          nextProgress[lid] = {
+            lesson_id: lid,
+            status: 'completed',
+            score,
+            completed_at: nowIso,
+          };
+        }
+        const nextWs: WorkspaceData = {
+          ...prev,
+          lessonProgress: nextProgress,
+          profile: {
+            ...prev.profile,
+            streak_days: res.streakDays || prev.profile.streak_days,
+            best_streak_days: Math.max(prev.profile.best_streak_days, res.streakDays || 0),
+            weekly_xp: res.weeklyXp || prev.profile.weekly_xp,
+            total_xp: res.totalXp || prev.profile.total_xp + res.xpReward,
+          },
+        };
+        saveWorkspaceSnapshot(userId, nextWs);
+        return nextWs;
+      });
+
+      showToast(
+        lang === 'en'
+          ? `Chapter "${lesson.section_title || ''}" unlocked! +${res.xpReward} XP`
+          : lang === 'ru'
+          ? `Раздел «${lesson.section_title || ''}» открыт! +${res.xpReward} XP`
+          : `Kapitel „${lesson.section_title || ''}“ freigeschaltet! +${res.xpReward} XP`
+      );
+      return false;
+    }
 
     // Targeted Weaknesses Practice session: clear practiced mistakes (buffer offline if needed)
     if (lesson.id === '__mistakes_practice__') {
@@ -1849,6 +2016,7 @@ export function App() {
                   setActiveLessonModal(lesson);
                 }}
                 onStartMistakesPractice={handleStartMistakesPractice}
+                onRequestSectionSkip={handleRequestSectionSkip}
                 onShowToast={showToast}
               />
             )}
@@ -2014,6 +2182,88 @@ export function App() {
               onClose={() => setAddCourseOpen(false)}
               onSubmitCode={handleJoinCourse}
             />
+
+            {pendingSkipSection && (
+              <div
+                onClick={(e) => {
+                  if (e.target === e.currentTarget) {
+                    playTapSound();
+                    setPendingSkipSection(null);
+                  }
+                }}
+                className="absolute inset-0 z-[65] bg-[#09090b]/85 backdrop-blur-sm flex items-center justify-center p-5"
+              >
+                <div className="animate-modal-enter w-full max-w-[336px] rounded-[24px] border border-[#27272a] bg-[#141416] p-5 shadow-2xl space-y-4 text-center">
+                  <div className="mx-auto w-14 h-14 rounded-2xl border border-[#27272a] bg-[#09090b] flex items-center justify-center">
+                    <PiMascot state="thinking" theme={theme} size={42} />
+                  </div>
+                  <div className="space-y-1.5">
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
+                      {lang === 'en'
+                        ? `Chapter Test · Section ${String(pendingSkipSection.sectionIndex).padStart(2, '0')}`
+                        : lang === 'ru'
+                        ? `Тест раздела · Раздел ${String(pendingSkipSection.sectionIndex).padStart(2, '0')}`
+                        : `Kapitel-Test · Abschnitt ${String(pendingSkipSection.sectionIndex).padStart(2, '0')}`}
+                    </p>
+                    <h4 className="text-[17px] font-bold tracking-tight text-[#fafafa]">
+                      {lang === 'en'
+                        ? `Jump to "${pendingSkipSection.title}"?`
+                        : lang === 'ru'
+                        ? `Перейти к «${pendingSkipSection.title}»?`
+                        : `Direkt zu „${pendingSkipSection.title}“ springen?`}
+                    </h4>
+                    <p className="text-[12.5px] text-[#a1a1aa] leading-relaxed">
+                      {lang === 'en'
+                        ? `Pass a comprehensive test (${pendingSkipSection.questionCount} tasks, max. 3 mistakes) covering all ${pendingSkipSection.skippedLessonCount} prior lessons to unlock this chapter.`
+                        : lang === 'ru'
+                        ? `Пройди подробный тест (${pendingSkipSection.questionCount} заданий, макс. 3 ошибки) по ${pendingSkipSection.skippedLessonCount} предыдущим урокам, чтобы открыть этот раздел.`
+                        : `Bestehe einen ausführlichen Test (${pendingSkipSection.questionCount} Aufgaben, max. 3 Fehler) zu allen ${pendingSkipSection.skippedLessonCount} vorherigen Lektionen, um dieses Kapitel direkt freizuschalten.`}
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 text-left">
+                    <div className="rounded-xl border border-[#27272a] bg-[#0e0e10] px-3 py-2">
+                      <p className="text-[10px] uppercase tracking-wider text-[#71717a]">
+                        {lang === 'en' ? 'Tasks' : lang === 'ru' ? 'Задания' : 'Aufgaben'}
+                      </p>
+                      <p className="text-[13.5px] font-mono font-bold text-[#fafafa] mt-0.5">
+                        {pendingSkipSection.questionCount}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-[#27272a] bg-[#0e0e10] px-3 py-2">
+                      <p className="text-[10px] uppercase tracking-wider text-[#71717a]">
+                        {lang === 'en' ? 'Allowed mistakes' : lang === 'ru' ? 'Макс. ошибок' : 'Max. Fehler'}
+                      </p>
+                      <p className="text-[13.5px] font-mono font-bold text-[#fafafa] mt-0.5">
+                        3
+                      </p>
+                    </div>
+                  </div>
+                  <div className="space-y-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={handleStartSectionSkipTest}
+                      className="keep-dark-btn w-full rounded-xl bg-[#fafafa] hover:bg-[#e4e4e7] text-[#18181b] py-2.5 text-[13px] font-semibold transition-colors cursor-pointer"
+                    >
+                      {lang === 'en'
+                        ? 'Start test'
+                        : lang === 'ru'
+                        ? 'Начать тест'
+                        : 'Test starten'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playTapSound();
+                        setPendingSkipSection(null);
+                      }}
+                      className="w-full rounded-xl border border-[#27272a] bg-[#0e0e10] hover:bg-[#18181b] text-[#a1a1aa] hover:text-[#fafafa] py-2.5 text-[13px] font-semibold transition-colors cursor-pointer"
+                    >
+                      {t.setCancel}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {pendingLeaveCourse && (
               <div

@@ -1685,6 +1685,51 @@ export async function deleteCourseAsAdmin(courseId: string): Promise<void> {
   }
 }
 
+export async function skipToSectionInDb(
+  courseId: string,
+  targetSectionIndex: number,
+  score: number
+): Promise<{
+  unlockedLessonIds: string[];
+  xpReward: number;
+  streakDays: number;
+  weeklyXp: number;
+  totalXp: number;
+  alreadyUnlocked: boolean;
+}> {
+  const { data, error } = await supabase.rpc('skip_to_section_secure', {
+    p_course_id: courseId,
+    p_target_section_index: targetSectionIndex,
+    p_score: score,
+  });
+
+  if (error || !data) {
+    if (error?.message?.includes('ACCOUNT_REVOKED')) {
+      await forceLocalSignOut();
+      throw new AccountRevokedError();
+    }
+    throw new Error(error?.message || 'Kapitel konnte nicht freigeschaltet werden.');
+  }
+
+  const res = data as {
+    unlocked_lesson_ids?: string[];
+    xp_reward?: number;
+    streak_days?: number;
+    weekly_xp?: number;
+    total_xp?: number;
+    already_unlocked?: boolean;
+  };
+
+  return {
+    unlockedLessonIds: Array.isArray(res.unlocked_lesson_ids) ? res.unlocked_lesson_ids : [],
+    xpReward: Number(res.xp_reward ?? 0),
+    streakDays: Number(res.streak_days ?? 0),
+    weeklyXp: Number(res.weekly_xp ?? 0),
+    totalXp: Number(res.total_xp ?? 0),
+    alreadyUnlocked: Boolean(res.already_unlocked),
+  };
+}
+
 export async function leaveTeacherCourse(userId: string, course: Course): Promise<void> {
   if (course.can_leave === false) {
     throw new Error(

@@ -118,10 +118,17 @@ export const LessonModal: React.FC<LessonModalProps> = ({
   onAskPiExplain,
 }) => {
   const { lang, t } = useI18n();
+  const isSkipTest = Boolean(lesson?.id.startsWith('__skip_test__:'));
+  const maxSkipMistakes = 3;
+
   const baseQuestions = useMemo(() => {
     if (!lesson || lesson.questions.length === 0) return [];
     const mixed = mixInTypedQuestions(lesson.questions);
-    if (lesson.id === '__mistakes_practice__' || mixed.some((q) => q.isBonusStep)) {
+    if (
+      lesson.id === '__mistakes_practice__' ||
+      lesson.id.startsWith('__skip_test__:') ||
+      mixed.some((q) => q.isBonusStep)
+    ) {
       return mixed;
     }
     return [...mixed, generateLessonBonusQuestion(lesson, lang)];
@@ -138,6 +145,8 @@ export const LessonModal: React.FC<LessonModalProps> = ({
   const [typedError, setTypedError] = useState<string | null>(null);
   const [hintRevealed, setHintRevealed] = useState(false);
   const [firstTryCorrectCount, setFirstTryCorrectCount] = useState(0);
+  const [skipMistakesCount, setSkipMistakesCount] = useState(0);
+  const [skipTestFailed, setSkipTestFailed] = useState(false);
   const [wrongIndices, setWrongIndices] = useState<Set<number>>(() => new Set());
   const [mascotMood, setMascotMood] = useState<PiState>('thinking');
   const [finished, setFinished] = useState(false);
@@ -215,11 +224,16 @@ export const LessonModal: React.FC<LessonModalProps> = ({
         next.add(currentItem.origIdx);
         return next;
       });
-      // Re-queue wrong question at the end of the lesson (Duolingo-style review)
-      setQueue((prev) => [...prev, { origIdx: currentItem.origIdx, isReview: true }]);
+      if (isSkipTest) {
+        setSkipMistakesCount((prev) => prev + 1);
+        setCompletedCount((prev) => Math.min(baseQuestions.length, prev + 1));
+      } else {
+        // Re-queue wrong question at the end of the lesson (Duolingo-style review)
+        setQueue((prev) => [...prev, { origIdx: currentItem.origIdx, isReview: true }]);
+      }
       setMascotMood('sad');
       playWrongSound();
-      if (!previewMode && onRecordMistake) {
+      if (!previewMode && !isSkipTest && onRecordMistake) {
         onRecordMistake({
           lesson,
           questionIndex: currentItem.origIdx,
@@ -248,8 +262,32 @@ export const LessonModal: React.FC<LessonModalProps> = ({
     recordAnswerOutcome(cleaned, right);
   };
 
+  const handleRetrySkipTest = () => {
+    playTapSound();
+    setQueue(baseQuestions.map((_, i) => ({ origIdx: i, isReview: false })));
+    setStepIdx(0);
+    setCompletedCount(0);
+    setSelectedOption(null);
+    setIsCorrect(null);
+    setTypedAnswer('');
+    setTypedError(null);
+    setHintRevealed(false);
+    setFirstTryCorrectCount(0);
+    setWrongIndices(new Set());
+    setSkipMistakesCount(0);
+    setSkipTestFailed(false);
+    setFinished(false);
+    setSaveError(null);
+    setMascotMood('thinking');
+  };
+
   const handleNext = async () => {
     setSaveError(null);
+    if (isSkipTest && skipMistakesCount > maxSkipMistakes) {
+      setSkipTestFailed(true);
+      setMascotMood('sad');
+      return;
+    }
     if (stepIdx + 1 < queue.length) {
       playTapSound();
       setStepIdx((prev) => prev + 1);
@@ -265,6 +303,12 @@ export const LessonModal: React.FC<LessonModalProps> = ({
       const finalScore = Math.round(
         (firstTryCorrectCount / Math.max(1, baseQuestions.length)) * 100
       );
+      if (isSkipTest && (skipMistakesCount > maxSkipMistakes || finalScore < 70)) {
+        setSaving(false);
+        setSkipTestFailed(true);
+        setMascotMood('sad');
+        return;
+      }
       if (previewMode) {
         playLessonCompleteSound();
         setFinished(true);
@@ -346,18 +390,125 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                 baseQuestions.length
               )}/${baseQuestions.length}`}
         </span>
-        <span className="w-12" />
+        {isSkipTest ? (
+          <div
+            className="flex items-center gap-1"
+            title={
+              lang === 'en'
+                ? `${Math.max(0, maxSkipMistakes - skipMistakesCount)} mistakes left`
+                : lang === 'ru'
+                ? `Осталось ошибок: ${Math.max(0, maxSkipMistakes - skipMistakesCount)}`
+                : `Noch ${Math.max(0, maxSkipMistakes - skipMistakesCount)} Fehler frei`
+            }
+          >
+            {Array.from({ length: maxSkipMistakes }, (_, i) => {
+              const alive = i < maxSkipMistakes - skipMistakesCount;
+              return (
+                <svg
+                  key={i}
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="13"
+                  height="13"
+                  viewBox="0 0 24 24"
+                  fill={alive ? 'currentColor' : 'none'}
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  className={alive ? 'text-[#fafafa]' : 'text-[#3f3f46]'}
+                >
+                  <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+                </svg>
+              );
+            })}
+          </div>
+        ) : (
+          <span className="w-12" />
+        )}
       </div>
 
-      {finished ? (
+      {skipTestFailed ? (
+        <div className="flex-1 p-6 flex flex-col items-center justify-center text-center space-y-5 bg-[#09090b]">
+          <PiMascot state="sad" theme={theme} size={132} />
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
+              {lang === 'en'
+                ? 'Chapter Test'
+                : lang === 'ru'
+                ? 'Тест раздела'
+                : 'Kapitel-Test'}
+            </p>
+            <h3 className="text-[22px] font-bold tracking-tight text-[#fafafa] mt-1">
+              {lang === 'en'
+                ? 'Not quite yet'
+                : lang === 'ru'
+                ? 'Пока не пройдено'
+                : 'Test nicht bestanden'}
+            </h3>
+            <p className="text-[13px] text-[#a1a1aa] mt-1.5 max-w-[290px] mx-auto leading-relaxed">
+              {lang === 'en'
+                ? `You made more than ${maxSkipMistakes} mistakes. Review the previous topics or try the test again.`
+                : lang === 'ru'
+                ? `Допущено больше ${maxSkipMistakes} ошибок. Повтори предыдущие темы или попробуй снова.`
+                : `Du hast mehr als ${maxSkipMistakes} Fehler gemacht. Übe die vorherigen Themen oder versuche den Test noch einmal.`}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 w-full max-w-[260px]">
+            <div className="rounded-2xl border border-[#27272a] bg-[#141416] p-3">
+              <p className="text-[10px] uppercase tracking-[0.12em] text-[#a1a1aa]">
+                {lang === 'en' ? 'Mistakes' : lang === 'ru' ? 'Ошибки' : 'Fehler'}
+              </p>
+              <p className="font-mono text-[20px] font-bold text-[#dc2626] mt-0.5">
+                {skipMistakesCount}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-[#27272a] bg-[#141416] p-3">
+              <p className="text-[10px] uppercase tracking-[0.12em] text-[#a1a1aa]">{t.lesHits}</p>
+              <p className="font-mono text-[20px] font-bold text-[#fafafa] mt-0.5">
+                {firstTryCorrectCount}/{baseQuestions.length}
+              </p>
+            </div>
+          </div>
+
+          <div className="w-full max-w-[300px] space-y-2.5">
+            <button
+              type="button"
+              onClick={handleRetrySkipTest}
+              className="keep-dark-btn w-full rounded-full bg-[#fafafa] hover:bg-[#e4e4e7] text-[#18181b] py-3.5 text-[14px] font-semibold transition-colors cursor-pointer"
+            >
+              {lang === 'en' ? 'Try again' : lang === 'ru' ? 'Попробовать снова' : 'Nochmal versuchen'}
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-full rounded-full border border-[#27272a] bg-[#141416] hover:bg-[#18181b] text-[#fafafa] py-3 text-[13.5px] font-semibold transition-colors cursor-pointer"
+            >
+              {t.lesBackToPath}
+            </button>
+          </div>
+        </div>
+      ) : finished ? (
         <div className="flex-1 p-6 flex flex-col items-center justify-center text-center space-y-5 bg-[#09090b]">
           <PiMascot state="happy" theme={theme} size={132} />
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
-              {previewMode ? t.lesPreviewDone : t.lesFinished}
+              {isSkipTest
+                ? lang === 'en'
+                  ? 'Chapter Unlocked'
+                  : lang === 'ru'
+                  ? 'Раздел открыт'
+                  : 'Kapitel freigeschaltet'
+                : previewMode
+                ? t.lesPreviewDone
+                : t.lesFinished}
             </p>
             <h3 className="text-[24px] font-bold tracking-tight text-[#fafafa] mt-1">
-              {t.lesGreatJob}
+              {isSkipTest
+                ? lang === 'en'
+                  ? 'Test passed!'
+                  : lang === 'ru'
+                  ? 'Тест пройден!'
+                  : 'Test bestanden!'
+                : t.lesGreatJob}
             </h3>
             <p className="text-[13px] text-[#a1a1aa] mt-1.5">
               {previewMode ? (
