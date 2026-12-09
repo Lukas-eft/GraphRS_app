@@ -57,7 +57,6 @@ export const LegalModal: React.FC<LegalModalProps> = ({
             </svg>
             <span>{isDe ? 'Zurück' : 'Back'}</span>
           </button>
-          <span className="font-mono text-[10.5px] text-[#71717a]">Graph.rs(a) · v1.2.1</span>
         </div>
 
         <div>
