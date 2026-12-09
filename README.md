@@ -152,6 +152,14 @@ GraphRS_app/
 
 ---
 
+## Disclaimer & Copyright
+
+- **Independent Educational Project:** **Graph.rs(a)** is an independent, non-commercial educational software project. It is **not affiliated with, endorsed by, sponsored by, or connected to** Duolingo, Inc., the Bavarian State Ministry for Education and Cultural Affairs (LehrplanPLUS), or any other third-party learning platform or brand.
+- **Original Assets & Code:** All source code, UI layouts, interactive exercises, and the **Pi** mascot illustrations and vector animations in this repository are original works created specifically for Graph.rs(a). No copyrighted assets, characters, audio, or proprietary materials from third-party applications are used or redistributed.
+- **Trademarks:** All product names, logos, and trademarks mentioned in documentation (such as React, TypeScript, Vite, Tailwind CSS, Supabase, and KaTeX) are the property of their respective owners and are used solely for technical identification.
+
+---
+
 ## License
 
-This project is licensed under the [MIT License](LICENSE).
+Copyright © 2026 Graph.rs(a) Contributors. This project is licensed under the [MIT License](LICENSE).
