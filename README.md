@@ -152,6 +152,16 @@ GraphRS_app/
 
 ---
 
+## Supported by
+
+<div align="center">
+  <a href="https://www.welectron.com" target="_blank" rel="noopener noreferrer">
+    <img src="docs/welectron-logo.png" alt="Welectron" height="44" />
+  </a>
+</div>
+
+---
+
 ## Disclaimer & Copyright
 
 - **Independent Educational Project:** **Graph.rs(a)** is an independent, non-commercial educational software project. It is **not affiliated with, endorsed by, sponsored by, or connected to** Duolingo, Inc., the Bavarian State Ministry for Education and Cultural Affairs (LehrplanPLUS), or any other third-party learning platform or brand.
