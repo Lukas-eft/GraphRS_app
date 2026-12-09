@@ -4,7 +4,7 @@
 
 # Graph.rs(a)
 
-**Mobile-first Mathe-Lernplattform & PWA für Schule, Unterricht und Prüfungsvorbereitung**
+**Mobile-first Math Learning Platform & PWA for School, Classroom, and Exam Prep**
 
 [![React](https://img.shields.io/badge/React-19-18181b?style=flat-square&logo=react&logoColor=61dafb)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-18181b?style=flat-square&logo=typescript&logoColor=3178c6)](https://www.typescriptlang.org/)
@@ -12,15 +12,15 @@
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3.4-18181b?style=flat-square&logo=tailwindcss&logoColor=38bdf8)](https://tailwindcss.com/)
 [![Supabase](https://img.shields.io/badge/Supabase-Postgres_%26_Auth-18181b?style=flat-square&logo=supabase&logoColor=3ecf8e)](https://supabase.com/)
 [![KaTeX](https://img.shields.io/badge/KaTeX-LaTeX-18181b?style=flat-square)](https://katex.org/)
-[![License: MIT](https://img.shields.io/badge/Lizenz-MIT-18181b?style=flat-square)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-18181b?style=flat-square)](LICENSE)
 
 </div>
 
 ---
 
-## Überblick
+## Overview
 
-**Graph.rs(a)** ist eine Progressive Web App für strukturiertes Mathematik-Lernen nach bayerischem **LehrplanPLUS** (Gymnasium, Realschule und Mittelschule, Klassenstufen 5–13). Die Anwendung verbindet einen modularen Lernpfad mit präziser mathematischer Formeldarstellung (**KaTeX**), einem integrierten Skizzen- und Rechenfeld, Erklärvideos, einem kontextbezogenen Mathe-Assistenten (**Pi**) sowie einem eigenen **Lehrer-Studio** für individuelle Klassenkurse.
+**Graph.rs(a)** is a Progressive Web App built for structured mathematics learning aligned with the Bavarian **LehrplanPLUS** curriculum (Gymnasium, Realschule, and Mittelschule, grades 5–13). It combines a modular learning path with clean mathematical typesetting (**KaTeX**), an integrated drawing and calculation scratchpad, chaptered video tutorials, a context-aware math assistant (**Pi**), and a dedicated **Teacher Studio** for custom classroom courses.
 
 ---
 
@@ -29,83 +29,83 @@
 <div align="center">
 <table>
   <tr>
-    <td align="center"><b>Lernpfad</b></td>
-    <td align="center"><b>Interaktive Übung</b></td>
-    <td align="center"><b>Frag Pi</b></td>
-    <td align="center"><b>Video-Tutorials</b></td>
+    <td align="center"><b>Learning Path</b></td>
+    <td align="center"><b>Interactive Exercise</b></td>
+    <td align="center"><b>Ask Pi</b></td>
+    <td align="center"><b>Video Tutorials</b></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/01_home.png" alt="Lernpfad" width="195" /></td>
-    <td><img src="docs/screenshots/02_lesson.png" alt="Interaktive Übung mit KaTeX und Skizzenfeld" width="195" /></td>
-    <td><img src="docs/screenshots/03_pi_chat.png" alt="Frag Pi Mathe-Assistent" width="195" /></td>
-    <td><img src="docs/screenshots/04_tutorials.png" alt="Video-Tutorials" width="195" /></td>
+    <td><img src="docs/screenshots/01_home.png" alt="Learning Path" width="195" /></td>
+    <td><img src="docs/screenshots/02_lesson.png" alt="Interactive Exercise with KaTeX and Scratchpad" width="195" /></td>
+    <td><img src="docs/screenshots/03_pi_chat.png" alt="Ask Pi Math Assistant" width="195" /></td>
+    <td><img src="docs/screenshots/04_tutorials.png" alt="Video Tutorials" width="195" /></td>
   </tr>
   <tr>
-    <td align="center"><b>Graph-Liga</b></td>
-    <td align="center"><b>Profil &amp; Statistik</b></td>
+    <td align="center"><b>Graph League</b></td>
+    <td align="center"><b>Profile &amp; Stats</b></td>
     <td align="center"><b>Dark Mode</b></td>
     <td align="center"><b>Light Mode</b></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/05_liga.png" alt="Graph-Liga Rangliste" width="195" /></td>
-    <td><img src="docs/screenshots/06_profil.png" alt="Profil und Wochenstatistik" width="195" /></td>
-    <td><img src="docs/screenshots/07_settings_dark.png" alt="Einstellungen im Dark Mode" width="195" /></td>
-    <td><img src="docs/screenshots/08_settings_light.png" alt="Einstellungen im Light Mode" width="195" /></td>
+    <td><img src="docs/screenshots/05_liga.png" alt="Graph League Leaderboard" width="195" /></td>
+    <td><img src="docs/screenshots/06_profil.png" alt="Profile and Weekly Activity" width="195" /></td>
+    <td><img src="docs/screenshots/07_settings_dark.png" alt="Settings in Dark Mode" width="195" /></td>
+    <td><img src="docs/screenshots/08_settings_light.png" alt="Settings in Light Mode" width="195" /></td>
   </tr>
 </table>
 </div>
 
 ---
 
-## Funktionsumfang
+## Key Features
 
-| Bereich | Details |
+| Module | Details |
 | :--- | :--- |
-| **Lernpfad & Kapitel-Tests** | Lehrplanbasierte Abschnitte mit Fortschrittsstatus, gezieltem Schwächentraining für vergangene Fehler und Einstufungs-/Kapitel-Tests zum Überspringen bereits beherrschter Themen. |
-| **Mathe- & Aufgaben-Engine** | Gemischte Multiple-Choice- und Freitext-Aufgaben mit KaTeX-Formelrendering, Wertetabellen, interaktivem Stift-/Skizzenfeld (`LessonScratchpad`), Hinweisen und schrittweisen Erklärungen. |
-| **Frag Pi (Mathe-Assistent)** | Servergestützter Chat mit Live-Streaming, Bilderkennung für abfotografierte Aufgaben, persistentem Bildarchiv, Chat-Verlauf und Notizbüchern. |
-| **Video-Tutorials** | Eingebetteter Video-Player mit Kapitelmarken, Themenfilter, Suche und automatischer Fortschrittsspeicherung. |
-| **Liga, XP & Streak** | 5-stufiges Liga-System mit wöchentlichem Auf-/Abstieg, Tageszielen, Lernserien-Tracking und 7-Tage-Aktivitätsverlauf. |
-| **Lehrer-Studio & Admin-Panel** | Lehrkräfte erstellen eigene Kurse mit Beitrittscode, Aufgaben und Videos; Admins verwalten Lektionen, Videos, Lehrer-Anfragen sowie Kurs-Mitgliedschaften und Austrittsrechte. |
-| **Offline-PWA & Sprachen** | Installierbare Web-App mit Service Worker, lokaler Offline-Synchronisation, Dark/Light-Theme und Oberfläche auf Deutsch, Englisch und Russisch. |
+| **Learning Path & Chapter Skip Tests** | Curriculum-aligned sections with progress tracking, targeted weakness practice for past mistakes, and comprehensive placement tests to jump ahead to locked chapters. |
+| **Math Exercise Engine** | Mixed multiple-choice and free-text input tasks with KaTeX formula rendering, value tables, interactive pen/text scratchpad (`LessonScratchpad`), hints, and step-by-step explanations. |
+| **Ask Pi (Math Assistant)** | Server-backed streaming chat with image recognition for photographed math problems, persistent image gallery, chat history, and notebooks. |
+| **Video Tutorials** | Embedded video player with chapter markers, topic filters, search, and automatic watch-progress persistence. |
+| **Leagues, XP & Streaks** | 5-tier league system with weekly promotion/relegation, daily goals, streak tracking, and a 7-day activity overview. |
+| **Teacher Studio & Admin Panel** | Teachers create private courses with join codes, lessons, and videos; admins manage curriculum content, video assets, teacher applications, and course enrollments. |
+| **Offline PWA & Localization** | Installable web app with Service Worker caching, local offline sync queue, Dark/Light themes, and full UI support for German, English, and Russian. |
 
 ---
 
-## Architektur & Tech-Stack
+## Architecture & Tech Stack
 
 - **Frontend:** React 19, TypeScript 5.8, Vite 6, Tailwind CSS 3.4
-- **Mathematik-Rendering:** KaTeX für Inline- und Block-LaTeX
-- **Backend & Sicherheit:** Supabase (PostgreSQL, Row Level Security, RPC-Funktionen für Fortschritt/XP/Ligen, Storage, Auth & Edge Functions)
-- **Maskottchen-Engine:** Eigenes vektorbasiertes Animationssystem für **Pi** (`Maskottchen/Animationen/`) mit Zero-Dependency-Implementierungen für React/TypeScript und Rust
+- **Math Typesetting:** KaTeX for inline and display LaTeX rendering
+- **Backend & Security:** Supabase (PostgreSQL, Row Level Security, RPC functions for progress/XP/leagues, Storage, Auth, and Edge Functions)
+- **Mascot Engine:** Custom vector animation system for **Pi** (`Maskottchen/Animationen/`) with zero-dependency implementations for both React/TypeScript and Rust
 
 ---
 
-## Lokales Setup
+## Local Setup
 
-### Voraussetzungen
+### Prerequisites
 
 - Node.js `>= 18`
-- Ein Supabase-Projekt mit ausgeführten Migrationen aus `supabase/`
+- A Supabase project with the SQL migrations from `supabase/` applied
 
-### Installation & Start
+### Installation & Development
 
 ```bash
-# 1. Repository klonen
+# 1. Clone the repository
 git clone https://github.com/Lukas-eft/GraphRS_app.git
 cd GraphRS_app
 
-# 2. Abhängigkeiten installieren
+# 2. Install dependencies
 npm install
 
-# 3. Umgebungsvariablen anlegen
+# 3. Configure environment variables
 cp .env.example .env
-# VITE_SUPABASE_URL und VITE_SUPABASE_ANON_KEY in .env eintragen
+# Fill in VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in .env
 
-# 4. Entwicklungsserver starten
+# 4. Start the development server
 npm run dev
 ```
 
-### Produktions-Build
+### Production Build
 
 ```bash
 npm run build
@@ -114,30 +114,30 @@ npm run preview
 
 ---
 
-## Projektstruktur
+## Project Structure
 
 ```text
 GraphRS_app/
 ├── docs/
-│   └── screenshots/        # Aktuelle App-Screenshots
-├── Maskottchen/            # Pi-Vektorassets & Animations-Export (React, Rust, Lottie, SVG)
-├── public/                 # PWA-Manifest, Service Worker, Icons & Logos
+│   └── screenshots/        # Up-to-date app screenshots
+├── Maskottchen/            # Pi vector assets & animation exports (React, Rust, Lottie, SVG)
+├── public/                 # PWA manifest, Service Worker, icons & logos
 ├── src/
-│   ├── components/         # Views, Modals, Lernpfad, Pi-Chat, Video-Player, Maskottchen
-│   │   ├── admin/          # Admin-Panel (Lektionen, Videos, Nutzer, Lehrer-Anfragen)
-│   │   └── teacher/        # Lehrer-Studio für eigene Kurse
-│   ├── lib/                # Supabase-Client, API-Layer, Offline-Sync, i18n, Curriculum
-│   └── types/              # TypeScript-Datenbanktypen
+│   ├── components/         # Views, modals, learning path, Pi chat, video player, mascot
+│   │   ├── admin/          # Admin panel (lessons, videos, course members, teacher requests)
+│   │   └── teacher/        # Teacher studio for private courses
+│   ├── lib/                # Supabase client, API layer, offline sync, i18n, curriculum
+│   └── types/              # TypeScript database models
 ├── supabase/
-│   ├── functions/pi-chat/  # Edge Function für den Pi-Assistenten
-│   ├── schema.sql          # Basis-Datenbankschema
-│   └── migration_*.sql     # Inkrementelle Datenbank- & RLS-Migrationen
-├── .env.example            # Vorlage für Umgebungsvariablen
+│   ├── functions/pi-chat/  # Edge Function for the Pi math assistant
+│   ├── schema.sql          # Base database schema
+│   └── migration_*.sql     # Incremental database & RLS migrations
+├── .env.example            # Environment variable template
 └── vite.config.ts
 ```
 
 ---
 
-## Lizenz
+## License
 
-Dieses Projekt steht unter der [MIT-Lizenz](LICENSE).
+This project is licensed under the [MIT License](LICENSE).
