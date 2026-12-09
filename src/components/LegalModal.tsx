@@ -57,12 +57,17 @@ export const LegalModal: React.FC<LegalModalProps> = ({
             </svg>
             <span>{isDe ? 'Zurück' : 'Back'}</span>
           </button>
-          <span className="font-mono text-[10.5px] text-[#71717a]">Graph.rs(a)</span>
+          <span className="font-mono text-[10.5px] text-[#71717a]">Graph.rs(a) · v1.2.1</span>
         </div>
 
-        <h2 className="text-[20px] font-bold tracking-tight text-[#fafafa]">
-          {isDe ? 'Rechtliches & Datenschutz' : 'Legal & Privacy'}
-        </h2>
+        <div>
+          <h2 className="text-[20px] font-bold tracking-tight text-[#fafafa]">
+            {isDe ? 'Rechtliches & Datenschutz' : 'Legal & Privacy'}
+          </h2>
+          <p className="text-[11px] text-[#71717a] mt-0.5">
+            {isDe ? 'Stand: Dezember 2026 · Gültig für Web & PWA' : 'Effective: December 2026 · Applicable to Web & PWA'}
+          </p>
+        </div>
 
         {/* 3-Tab Segmented Control */}
         <div className="theme-segmented-track relative grid grid-cols-3 rounded-xl border border-[#27272a] bg-[#141416] p-1">
@@ -116,67 +121,89 @@ export const LegalModal: React.FC<LegalModalProps> = ({
           <>
             <section className="space-y-1.5">
               <h3 className="text-[14px] font-semibold text-[#fafafa]">
-                {isDe ? '1. Geltungsbereich & Zweck' : '1. Scope & Educational Purpose'}
+                {isDe ? '1. Geltungsbereich, Zielgruppe & Minderjährige' : '1. Scope, Eligibility & Minors'}
               </h3>
               <p>
                 {isDe
-                  ? 'Graph.rs(a) ist ein unabhängiges, nicht-kommerzielles Bildungs- und Schulprojekt zum interaktiven Mathematiklernen. Mit der Registrierung oder Nutzung der App akzeptierst du diese Nutzungsbedingungen.'
-                  : 'Graph.rs(a) is an independent, non-commercial educational project designed for interactive mathematics learning. By creating an account or using the app, you agree to these Terms and Conditions.'}
+                  ? 'Diese Nutzungsbedingungen regeln die Nutzung der Progressive Web App „Graph.rs(a)“ (nachfolgend „App“). Graph.rs(a) ist ein kostenloses, nicht-kommerzielles Bildungs- und Schulprojekt für das interaktive Mathematiklernen. Personen unter 16 Jahren dürfen ein Benutzerkonto gemäß Art. 8 DSGVO nur mit Zustimmung der Erziehungsberechtigten anlegen.'
+                  : 'These Terms of Service govern your access to and use of the "Graph.rs(a)" Progressive Web App ("App"). Graph.rs(a) is a free, non-commercial educational project designed for interactive mathematics learning. In accordance with Art. 8 GDPR, users under the age of 16 may only create an account with the consent of a parent or legal guardian.'}
               </p>
             </section>
 
             <section className="space-y-1.5">
               <h3 className="text-[14px] font-semibold text-[#fafafa]">
-                {isDe ? '2. Benutzerkonto & Fairness' : '2. User Account & Acceptable Use'}
+                {isDe ? '2. Benutzerkonto & Zugangsdaten' : '2. Account Registration & Security'}
               </h3>
               <p>
                 {isDe
-                  ? 'Du bist für die Sicherheit deiner Zugangsdaten selbst verantwortlich. Missbräuchliche Nutzung (z. B. automatisiertes Scraping, Manipulation von XP/Ligen, Hochladen rechtswidriger Inhalte oder Belästigung) ist untersagt und kann zur Sperrung oder Löschung des Kontos führen.'
-                  : 'You are responsible for keeping your account credentials secure. Abuse of the platform—including automated scraping, XP/league manipulation, uploading unlawful content, or harassment—is prohibited and may result in account suspension or removal.'}
+                  ? 'Für die Nutzung personalisierter Lernfortschritte ist ein Benutzerkonto erforderlich. Du bist verpflichtet, deine Zugangsdaten vertraulich zu behandeln und vor unbefugtem Zugriff Dritter zu schützen. Ein Anspruch auf Registrierung oder dauerhafte Aufrechterhaltung bestimmter Funktionen besteht nicht.'
+                  : 'An account is required to synchronize learning progress across devices. You are solely responsible for maintaining the confidentiality of your login credentials and for all activity occurring under your account. We reserve the right to modify or discontinue features at any time.'}
               </p>
             </section>
 
             <section className="space-y-1.5">
               <h3 className="text-[14px] font-semibold text-[#fafafa]">
-                {isDe ? '3. KI-Assistent „Pi“ (Haftungsausschluss)' : '3. AI Assistant "Pi" Disclaimer'}
+                {isDe ? '3. Zulässige Nutzung & Verbote' : '3. Acceptable Use & Prohibited Conduct'}
               </h3>
               <p>
                 {isDe
-                  ? 'Der integrierte Lernassistent „Pi“ dient ausschließlich als unterstützende Lernhilfe für mathematische Fragestellungen. KI-generierte Antworten können Rechen- oder Erklärfehler enthalten. Prüfe Lösungen für Prüfungen oder Hausaufgaben stets eigenständig. Es besteht kein Anspruch auf ständige Verfügbarkeit.'
-                  : 'The integrated math assistant "Pi" is provided strictly as a supplementary study aid for mathematics. AI-generated responses may contain mistakes. Always verify results independently for exams or homework. Continuous availability is not guaranteed.'}
+                  ? 'Untersagt sind insbesondere: (a) automatisiertes Auslesen (Scraping), Reverse Engineering oder Umgehen von Sicherheits- und Rate-Limit-Mechanismen; (b) Manipulation von XP, Streaks, Ligen oder Testergebnissen; (c) Hochladen rechtswidriger, beleidigender, jugendgefährdender oder urheberrechtlich geschützter Inhalte ohne Berechtigung; (d) Störung der technischen Infrastruktur. Bei Verstößen können Konten vorübergehend gesperrt oder dauerhaft entfernt werden.'
+                  : 'You agree not to: (a) scrape, reverse engineer, or bypass security controls or rate limits; (b) manipulate XP, streaks, leagues, or placement test outcomes; (c) upload unlawful, offensive, harmful, or infringing content; or (d) disrupt the technical infrastructure. Violations may result in immediate suspension or permanent account termination.'}
               </p>
             </section>
 
             <section className="space-y-1.5">
               <h3 className="text-[14px] font-semibold text-[#fafafa]">
-                {isDe ? '4. Eigene Lehrerkurse & Inhalte' : '4. Teacher-Created Courses & Content'}
+                {isDe ? '4. KI-Lernassistent „Pi“ (Wichtiger Hinweis)' : '4. AI Math Assistant ("Pi") Disclaimer'}
               </h3>
               <p>
                 {isDe
-                  ? 'Verifizierte Lehrkräfte können eigene Kurse, Aufgaben und Videos erstellen. Die jeweilige Lehrkraft trägt die Verantwortung dafür, dass hochgeladene Inhalte keine Urheber- oder Persönlichkeitsrechte Dritter verletzen.'
-                  : 'Verified teachers may create private courses, exercises, and tutorial videos. Each author is responsible for ensuring that uploaded content does not infringe third-party copyrights or privacy rights.'}
+                  ? 'Der integrierte KI-Assistent „Pi“ dient ausschließlich als ergänzende Lernhilfe für mathematische Themen. KI-generierte Antworten, Formeln oder Bildauswertungen können unvollständig oder fehlerhaft sein. Sie ersetzen weder den Fachunterricht noch eine eigenständige Prüfung vor Klassenarbeiten oder Prüfungen. Bitte lade keine sensiblen personenbezogenen Daten oder Fotos fremder Personen in den Chat hoch.'
+                  : 'The integrated AI tutor "Pi" is provided solely as a supplementary educational aid for mathematics. AI-generated explanations, formulas, and image interpretations may contain inaccuracies or errors. They do not replace classroom instruction or independent verification prior to exams. Do not upload sensitive personal data or photos of identifiable individuals into the chat.'}
               </p>
             </section>
 
             <section className="space-y-1.5">
               <h3 className="text-[14px] font-semibold text-[#fafafa]">
-                {isDe ? '5. Urheberrecht & Unabhängigkeit' : '5. Copyright & Non-Affiliation'}
+                {isDe ? '5. Lehrerkurse & nutzergenerierte Inhalte' : '5. Teacher Courses & User-Generated Content'}
               </h3>
               <p>
                 {isDe
-                  ? 'Sämtlicher Quellcode, die Aufgaben, das UI-Design sowie das Pi-Maskottchen sind Eigenentwicklungen von Graph.rs(a). Graph.rs(a) steht in keiner Verbindung zu Duolingo, Inc., dem Bayerischen Staatsministerium für Unterricht und Kultus (LehrplanPLUS) oder anderen Lernplattformen.'
-                  : 'All source code, UI layouts, exercises, and Pi mascot artwork/animations are original creations of Graph.rs(a). Graph.rs(a) is not affiliated with, endorsed by, or connected to Duolingo, Inc., LehrplanPLUS, or any other third-party learning platform.'}
+                  ? 'Verifizierte Lehrkräfte können über das Lehrer-Studio eigene Kurse, Aufgaben und Erklärvideos bereitstellen. Die jeweilige Lehrkraft sichert zu, über alle erforderlichen Nutzungsrechte an hochgeladenen Materialien zu verfügen. Administratoren behalten sich das Recht vor, rechtswidrige oder gemeldete Inhalte ohne Vorankündigung zu entfernen.'
+                  : 'Verified teachers may publish private courses, exercises, and tutorial videos via Teacher Studio. Each creator warrants that they hold all necessary rights to any uploaded materials and that such content complies with applicable laws. Administrators reserve the right to remove unlawful or reported content without prior notice.'}
               </p>
             </section>
 
             <section className="space-y-1.5">
               <h3 className="text-[14px] font-semibold text-[#fafafa]">
-                {isDe ? '6. Beendigung & Kontolöschung' : '6. Termination & Account Deletion'}
+                {isDe ? '6. Urheberrecht, Open Source & Unabhängigkeit' : '6. Intellectual Property, License & Non-Affiliation'}
               </h3>
               <p>
                 {isDe
-                  ? 'Du kannst dein Konto jederzeit und ohne Angabe von Gründen direkt in den Einstellungen unter „Konto dauerhaft löschen“ vollständig aus unserer Datenbank entfernen.'
-                  : 'You may permanently delete your account and all associated data from our database at any time directly inside Settings under "Delete account permanently".'}
+                  ? 'Sämtlicher Quellcode, die Aufgaben, das Designsystem sowie die Illustrationen und Vektor-Animationen des Pi-Maskottchens sind Eigenentwicklungen von Graph.rs(a) (Quellcode lizenziert unter der MIT-Lizenz). Graph.rs(a) ist ein vollständig unabhängiges Projekt und steht in keinerlei Verbindung zu Duolingo, Inc., dem Bayerischen Staatsministerium für Unterricht und Kultus (LehrplanPLUS) oder anderen kommerziellen Lernplattformen.'
+                  : 'All source code, UI layouts, exercises, and Pi mascot artwork and vector animations are original works created for Graph.rs(a) (source code released under the MIT License). Graph.rs(a) is an independent project and is not affiliated with, endorsed by, sponsored by, or connected to Duolingo, Inc., the Bavarian State Ministry for Education (LehrplanPLUS), or any other third-party learning platform.'}
+              </p>
+            </section>
+
+            <section className="space-y-1.5">
+              <h3 className="text-[14px] font-semibold text-[#fafafa]">
+                {isDe ? '7. Verfügbarkeit & Haftungsbeschränkung' : '7. Availability, Warranty & Limitation of Liability'}
+              </h3>
+              <p>
+                {isDe
+                  ? 'Die App wird kostenlos im Ist-Zustand („as is“) ohne Garantie für ununterbrochene Verfügbarkeit, Datenverlustfreiheit oder Fehlerfreiheit bereitgestellt. Bei unentgeltlicher Bereitstellung ist die Haftung – außer bei Vorsatz, grober Fahrlässigkeit sowie Verletzung von Leben, Körper oder Gesundheit – im gesetzlich zulässigen Umfang ausgeschlossen.'
+                  : 'The App is provided free of charge on an "as is" and "as available" basis without warranties of uninterrupted availability or error-free operation. To the maximum extent permitted by applicable EU and German law, liability for slight negligence is excluded, except in cases of intent, gross negligence, or injury to life, body, or health.'}
+              </p>
+            </section>
+
+            <section className="space-y-1.5">
+              <h3 className="text-[14px] font-semibold text-[#fafafa]">
+                {isDe ? '8. Kündigung, Kontolöschung & Rechtswahl' : '8. Termination, Account Deletion & Governing Law'}
+              </h3>
+              <p>
+                {isDe
+                  ? 'Du kannst dein Konto jederzeit mit sofortiger Wirkung unter Einstellungen → „Konto dauerhaft löschen“ vollständig aus der Datenbank entfernen. Es gilt das Recht der Bundesrepublik Deutschland unter Berücksichtigung zwingender EU-Verbraucherschutzvorschriften. Sollten einzelne Bestimmungen unwirksam sein, bleibt die Wirksamkeit der übrigen Regelungen unberührt.'
+                  : 'You may permanently delete your account and all associated records at any time via Settings → "Delete account permanently". These Terms are governed by the laws of the Federal Republic of Germany and applicable EU law. If any provision is held invalid, the remaining provisions shall remain in full force and effect.'}
               </p>
             </section>
           </>
@@ -186,57 +213,118 @@ export const LegalModal: React.FC<LegalModalProps> = ({
           <>
             <section className="space-y-1.5">
               <h3 className="text-[14px] font-semibold text-[#fafafa]">
-                {isDe ? '1. Grundsätze (DSGVO)' : '1. Privacy Principles (GDPR)'}
+                {isDe ? '1. Verantwortlicher & Grundsätze (DSGVO)' : '1. Data Controller & GDPR Principles'}
               </h3>
               <p>
                 {isDe
-                  ? 'Wir verarbeiten personenbezogene Daten ausschließlich nach den Vorgaben der Datenschutz-Grundverordnung (DSGVO). Graph.rs(a) schaltet keine Werbung, verkauft keine Daten und verwendet keine Tracking-Cookies von Drittanbietern.'
-                  : 'We process personal data strictly in accordance with the EU General Data Protection Regulation (GDPR). Graph.rs(a) displays no ads, sells no data, and uses no third-party advertising or tracking cookies.'}
+                  ? 'Verantwortlich für die Datenverarbeitung im Rahmen dieses nicht-kommerziellen Bildungsprojekts ist das Graph.rs(a)-Projektteam (Kontakt & Repository siehe Impressum). Wir verarbeiten personenbezogene Daten strikt nach der Datenschutz-Grundverordnung (DSGVO). Es gibt keine Werbung, keinen Datenverkauf und keine Tracking-Cookies von Drittanbietern.'
+                  : 'The data controller for this non-commercial educational project is the Graph.rs(a) project team (see Imprint for project details). We process personal data strictly in compliance with the EU General Data Protection Regulation (GDPR). We do not serve ads, sell personal data, or use third-party advertising or analytics trackers.'}
               </p>
             </section>
 
             <section className="space-y-1.5">
               <h3 className="text-[14px] font-semibold text-[#fafafa]">
-                {isDe ? '2. Welche Daten gespeichert werden' : '2. Data We Store'}
+                {isDe ? '2. Verarbeitete Datenkategorien' : '2. Categories of Personal Data Processed'}
               </h3>
               <ul className="list-disc pl-4 space-y-1">
                 <li>
                   {isDe
-                    ? 'Kontodaten: E-Mail-Adresse, Anzeigename, Benutzername, optionales Profilbild, gewählte Schulform/Klassenstufe.'
-                    : 'Account data: email address, display name, username, optional avatar, selected school type and grade level.'}
+                    ? 'Konto- & Profildaten: E-Mail-Adresse, Passwort-Hash (verwaltet durch Supabase Auth), Anzeigename, Benutzername, optionales Profilbild, gewählte Schulform, Zweig und Klassenstufe.'
+                    : 'Account & Profile Data: email address, password hash (managed by Supabase Auth), display name, username, optional avatar image, selected school type, branch, and grade level.'}
                 </li>
                 <li>
                   {isDe
-                    ? 'Lerndaten: Abgeschlossene Lektionen, Übungsfehler, Video-Fortschritt, XP, Lernserie (Streak) und Liga-Rangliste.'
-                    : 'Learning data: completed lessons, exercise mistakes, tutorial watch progress, XP, streak, and league ranking.'}
+                    ? 'Lern- & Aktivitätsdaten: Abgeschlossene Lektionen, Punktzahlen, gespeicherte Übungsfehler, Video-Fortschritte, XP, tägliche Lernserien (Streak), Liga-Stufe und Kurs-Mitgliedschaften.'
+                    : 'Learning & Progress Data: completed lessons, scores, recorded exercise mistakes, video watch progress, XP, daily streaks, league tier, and course enrollments.'}
                 </li>
                 <li>
                   {isDe
-                    ? 'Pi-Assistent: Chat-Verläufe, Notizbücher und von dir im Chat hochgeladene Aufgabenbilder (jederzeit in der App löschbar).'
-                    : 'Pi Assistant: chat history, notebooks, and math problem photos you choose to upload (deletable anytime inside the app).'}
+                    ? 'Pi-Assistent & Notizbücher: Chat-Nachrichten, Sitzungstitel, Notizen sowie optional hochgeladene Fotos von Mathe-Aufgaben (jederzeit einzeln oder gesamt löschbar).'
+                    : 'Pi Assistant & Notebooks: chat messages, session titles, notebooks, and optional math problem photos you upload (individually or fully deletable at any time).'}
+                </li>
+                <li>
+                  {isDe
+                    ? 'Sicherheits- & Protokolldaten: Zeitstempel zur Durchsetzung von Rate-Limits und zum Schutz vor Missbrauch.'
+                    : 'Security & Abuse-Prevention Data: request timestamps used exclusively to enforce hourly rate limits and prevent abuse.'}
                 </li>
               </ul>
             </section>
 
             <section className="space-y-1.5">
               <h3 className="text-[14px] font-semibold text-[#fafafa]">
-                {isDe ? '3. Eingesetzte Dienste & Rechtsgrundlage' : '3. Infrastructure & Legal Basis'}
+                {isDe ? '3. Zwecke & Rechtsgrundlagen' : '3. Purposes & Legal Bases'}
               </h3>
               <p>
                 {isDe
-                  ? 'Die Verarbeitung erfolgt zur Bereitstellung der Lernplattform (Art. 6 Abs. 1 lit. b DSGVO) bzw. auf Basis deiner Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Als technische Infrastruktur kommen Supabase (Authentifizierung, PostgreSQL-Datenbank, Dateispeicher) und Vercel (Web-Hosting) zum Einsatz. Nachrichten und Bilder im Pi-Chat werden zur Beantwortung an KI-Inferenz-APIs übermittelt.'
-                  : 'Data is processed to provide the learning platform (Art. 6(1)(b) GDPR) or based on your consent (Art. 6(1)(a) GDPR). Technical infrastructure is provided by Supabase (authentication, PostgreSQL database, storage) and Vercel (web hosting). Messages and images sent to Pi are transmitted to AI inference APIs to generate responses.'}
+                  ? 'Die Verarbeitung erfolgt zur Bereitstellung der Lernfunktionen und Synchronisation deines Kontos (Art. 6 Abs. 1 lit. b DSGVO), auf Grundlage deiner Einwilligung für freiwillige Angaben, Profilbilder oder hochgeladene Chat-Bilder (Art. 6 Abs. 1 lit. a DSGVO) sowie auf Grundlage berechtigter Interessen an IT-Sicherheit und Missbrauchsabwehr (Art. 6 Abs. 1 lit. f DSGVO).'
+                  : 'We process data to deliver the learning platform and sync your account (Art. 6(1)(b) GDPR), based on your consent for optional profile details, avatars, or uploaded chat images (Art. 6(1)(a) GDPR), and based on legitimate interests in maintaining security and preventing abuse (Art. 6(1)(f) GDPR).'}
               </p>
             </section>
 
             <section className="space-y-1.5">
               <h3 className="text-[14px] font-semibold text-[#fafafa]">
-                {isDe ? '4. Deine Rechte (Auskunft, Export & Löschung)' : '4. Your Rights (Access, Export & Erasure)'}
+                {isDe ? '4. Auftragsverarbeiter & Drittanbieter' : '4. Infrastructure & Sub-Processors'}
+              </h3>
+              <ul className="list-disc pl-4 space-y-1">
+                <li>
+                  {isDe
+                    ? 'Supabase (Datenbank, Auth, Storage & Edge Functions): Speicherung von Konten, Fortschritten und hochgeladenen Medien, geschützt durch Row Level Security (RLS).'
+                    : 'Supabase (PostgreSQL, Auth, Storage & Edge Functions): stores accounts, learning progress, and uploaded media protected by strict Row Level Security (RLS).'}
+                </li>
+                <li>
+                  {isDe
+                    ? 'Vercel (Web-Hosting): Auslieferung der Web-App über verschlüsselte HTTPS-Verbindungen.'
+                    : 'Vercel (Web Hosting): serves the static web application over encrypted HTTPS connections.'}
+                </li>
+                <li>
+                  {isDe
+                    ? 'KI-Inferenz-APIs (Google Gemini / Groq / Mistral): Ausschließlich wenn du aktiv eine Nachricht an „Pi“ sendest, wird der Chat-Kontext (und ggf. das angehängte Mathe-Bild) zur Antwortgenerierung übermittelt.'
+                    : 'AI Inference APIs (Google Gemini / Groq / Mistral): only when you actively send a prompt to "Pi", your math prompt (and any attached problem image) is transmitted to generate an educational response.'}
+                </li>
+              </ul>
+            </section>
+
+            <section className="space-y-1.5">
+              <h3 className="text-[14px] font-semibold text-[#fafafa]">
+                {isDe ? '5. Cookies, Local Storage & Offline-PWA' : '5. Cookies, Local Storage & Offline PWA'}
               </h3>
               <p>
                 {isDe
-                  ? 'Du hast jederzeit das Recht auf Auskunft (Art. 15 DSGVO), Berichtigung (Art. 16), Datenübertragbarkeit (Art. 20 — direkter JSON-Export in den Einstellungen) sowie sofortige, vollständige Löschung deines Kontos und aller gespeicherten Daten (Art. 17 — „Konto dauerhaft löschen“ in den Einstellungen).'
-                  : 'You have the right to access (Art. 15 GDPR), rectify (Art. 16), export your data (Art. 20 — instant JSON export in Settings), and permanently erase your account and all stored data (Art. 17 — "Delete account permanently" in Settings).'}
+                  ? 'Graph.rs(a) verwendet ausschließlich technisch notwendigen lokalen Speicher (Local Storage & Service-Worker-Cache) zur Aufrechterhaltung deiner Anmeldung, Sprache, Theme-Wahl und Offline-Lernfähigkeit (§ 25 Abs. 2 TDDDG). Es werden keine Marketing- oder Tracking-Cookies gesetzt.'
+                  : 'Graph.rs(a) uses strictly necessary browser storage (Local Storage & Service Worker cache) solely to maintain your login session, theme/language preferences, and offline PWA functionality. No marketing, analytics, or cross-site tracking cookies are used.'}
+              </p>
+            </section>
+
+            <section className="space-y-1.5">
+              <h3 className="text-[14px] font-semibold text-[#fafafa]">
+                {isDe ? '6. Speicherdauer & sofortige Löschung' : '6. Data Retention & Instant Deletion'}
+              </h3>
+              <p>
+                {isDe
+                  ? 'Deine Daten werden nur so lange gespeichert, wie dein Benutzerkonto besteht. Über Einstellungen → „Konto dauerhaft löschen“ werden sämtliche Datenbank-Tabellen, deine Authentifizierungsdaten (`auth.users`) sowie deine gespeicherten Profil- und Chat-Bilder unmittelbar und unwiderruflich gelöscht.'
+                  : 'Your data is retained only for as long as your account remains active. Using Settings → "Delete account permanently" immediately and irreversibly purges all database records, your authentication account (`auth.users`), and your uploaded avatar and chat images.'}
+              </p>
+            </section>
+
+            <section className="space-y-1.5">
+              <h3 className="text-[14px] font-semibold text-[#fafafa]">
+                {isDe ? '7. Deine Betroffenenrechte (Art. 15–21 & 77 DSGVO)' : '7. Your Rights under GDPR (Art. 15–21 & 77)'}
+              </h3>
+              <p>
+                {isDe
+                  ? 'Du hast jederzeit das Recht auf Auskunft (Art. 15), Berichtigung (Art. 16), sofortige Löschung (Art. 17 — direkt in den Einstellungen), Einschränkung der Verarbeitung (Art. 18), Datenübertragbarkeit (Art. 20 — direkter JSON-Export in den Einstellungen), Widerspruch (Art. 21), Widerruf erteilter Einwilligungen (Art. 7 Abs. 3) sowie Beschwerde bei einer Datenschutz-Aufsichtsbehörde (Art. 77 DSGVO).'
+                  : 'You have the right to request access (Art. 15), rectification (Art. 16), immediate erasure (Art. 17 — self-service in Settings), restriction of processing (Art. 18), data portability (Art. 20 — instant JSON export in Settings), objection (Art. 21), withdrawal of consent (Art. 7(3)), and the right to lodge a complaint with a competent supervisory authority (Art. 77 GDPR).'}
+              </p>
+            </section>
+
+            <section className="space-y-1.5">
+              <h3 className="text-[14px] font-semibold text-[#fafafa]">
+                {isDe ? '8. Datensicherheit' : '8. Technical & Organizational Security'}
+              </h3>
+              <p>
+                {isDe
+                  ? 'Alle Verbindungen sind per TLS/HTTPS verschlüsselt. Der Datenbankzugriff ist auf Zeilenebene (PostgreSQL Row Level Security) abgesichert, und sensible Schreibvorgänge (Fortschritt, XP, Kontolöschung) laufen ausschließlich über serverseitig geprüfte Datenbankfunktionen.'
+                  : 'All data in transit is encrypted via TLS/HTTPS. Database access is strictly isolated via PostgreSQL Row Level Security (RLS), and sensitive operations (progress updates, XP, account deletion) are enforced exclusively through server-side validated RPC functions.'}
               </p>
             </section>
           </>
@@ -246,29 +334,40 @@ export const LegalModal: React.FC<LegalModalProps> = ({
           <>
             <section className="space-y-1.5">
               <h3 className="text-[14px] font-semibold text-[#fafafa]">
-                {isDe ? 'Projekt & Verantwortlichkeit' : 'Project & Responsibility'}
+                {isDe ? 'Angaben zum Projekt' : 'Project & Legal Notice'}
               </h3>
               <p>
                 {isDe
-                  ? 'Graph.rs(a) ist ein nicht-kommerzielles, schulisches Open-Source-Bildungsprojekt.'
-                  : 'Graph.rs(a) is a non-commercial, student-built open-source educational project.'}
+                  ? 'Graph.rs(a) ist ein nicht-kommerzielles, schulisches Open-Source-Bildungsprojekt ohne Gewinnerzielungsabsicht.'
+                  : 'Graph.rs(a) is a non-commercial, student-built open-source educational project operated without commercial intent.'}
               </p>
               <div className="rounded-xl border border-[#27272a] bg-[#141416] p-3.5 space-y-1 text-[#d4d4d8]">
-                <p className="font-semibold text-[#fafafa]">Graph.rs(a) Project</p>
-                <p>Repository: github.com/Lukas-eft/GraphRS_app</p>
-                <p>Web: graph-rs-app.vercel.app</p>
-                <p>{isDe ? 'Lizenz: MIT License (Copyright © 2026)' : 'License: MIT License (Copyright © 2026)'}</p>
+                <p className="font-semibold text-[#fafafa]">Graph.rs(a) · Version 1.2.1</p>
+                <p>Web: https://graph-rs-app.vercel.app</p>
+                <p>GitHub: https://github.com/Lukas-eft/GraphRS_app</p>
+                <p>{isDe ? 'Lizenz: MIT License · Copyright © 2026 Graph.rs(a) Contributors' : 'License: MIT License · Copyright © 2026 Graph.rs(a) Contributors'}</p>
               </div>
             </section>
 
             <section className="space-y-1.5">
               <h3 className="text-[14px] font-semibold text-[#fafafa]">
-                {isDe ? 'Marken- & Urheberrechtshinweis' : 'Trademark & Copyright Notice'}
+                {isDe ? 'Urheberrecht & Markenrechte' : 'Copyright & Trademark Notice'}
               </h3>
               <p>
                 {isDe
-                  ? 'Alle im Projekt verwendeten Marken- und Produktnamen Dritter (z. B. React, TypeScript, Supabase, KaTeX, Vercel) sind Eigentum der jeweiligen Rechteinhaber. Graph.rs(a) ist ein eigenständiges Projekt und steht in keiner Verbindung zu Duolingo, Inc. oder anderen kommerziellen Anbietern.'
-                  : 'All third-party product names and trademarks referenced in technical documentation (such as React, TypeScript, Supabase, KaTeX, and Vercel) belong to their respective owners. Graph.rs(a) is an independent project with no affiliation to Duolingo, Inc. or any other commercial learning platform.'}
+                  ? 'Der Quellcode von Graph.rs(a) steht unter der MIT-Lizenz. Alle eigenen Aufgaben, Layouts und das Pi-Maskottchen unterliegen dem Urheberrecht der Graph.rs(a) Contributors. Sämtliche erwähnten Marken- und Produktnamen Dritter (z. B. React, TypeScript, Vite, Tailwind CSS, Supabase, KaTeX, Vercel) sind Eigentum der jeweiligen Rechteinhaber.'
+                  : 'Graph.rs(a) source code is released under the MIT License. All original exercises, UI layouts, and Pi mascot artwork/animations are Copyright © 2026 Graph.rs(a) Contributors. All third-party product names and trademarks (including React, TypeScript, Vite, Tailwind CSS, Supabase, KaTeX, and Vercel) remain the property of their respective owners.'}
+              </p>
+            </section>
+
+            <section className="space-y-1.5">
+              <h3 className="text-[14px] font-semibold text-[#fafafa]">
+                {isDe ? 'Unabhängigkeitserklärung (Non-Affiliation)' : 'Non-Affiliation Statement'}
+              </h3>
+              <p>
+                {isDe
+                  ? 'Graph.rs(a) ist ein eigenständiges Bildungsprojekt und steht in keiner Verbindung zu Duolingo, Inc., dem Bayerischen Staatsministerium für Unterricht und Kultus (LehrplanPLUS) oder anderen kommerziellen Anbietern. Es werden keine geschützten fremden Grafiken, Texte oder Marken übernommen.'
+                  : 'Graph.rs(a) is an independent educational project and is not affiliated with, endorsed by, sponsored by, or associated with Duolingo, Inc., the Bavarian State Ministry for Education (LehrplanPLUS), or any other commercial platform. No copyrighted third-party characters, graphics, or proprietary assets are used.'}
               </p>
             </section>
           </>

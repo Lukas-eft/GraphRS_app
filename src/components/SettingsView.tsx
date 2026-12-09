@@ -1191,7 +1191,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       })()}
 
       <p className="text-center font-mono text-[10.5px] text-[#71717a] pb-2">
-        Graph.rs(a) · Version 1.0.0
+        Graph.rs(a) · Version 1.2.1
       </p>
       </div>
     </div>

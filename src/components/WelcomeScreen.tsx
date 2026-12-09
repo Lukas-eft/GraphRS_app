@@ -1,9 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { LANGUAGE_OPTIONS, useI18n } from '../lib/i18n';
+import type { LegalTab } from './LegalModal';
 
 interface WelcomeScreenProps {
   onLoginClick: () => void;
   onStartOnboarding: () => void;
+  onOpenLegal?: (tab: LegalTab) => void;
   onShowToast: (msg: string) => void;
 }
 
@@ -16,6 +18,7 @@ const HERO_FUNCTIONS = [
 export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
   onLoginClick,
   onStartOnboarding,
+  onOpenLegal,
   onShowToast,
 }) => {
   const { lang, setLang, t } = useI18n();
@@ -274,6 +277,34 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
             {t.welSupport}
           </button>
         </p>
+
+        {onOpenLegal && (
+          <div className="mt-2.5 flex items-center gap-2 text-[11px] text-[#71717a]">
+            <button
+              type="button"
+              onClick={() => onOpenLegal('terms')}
+              className="hover:text-[#d4d4d8] transition-colors cursor-pointer"
+            >
+              {lang === 'de' ? 'AGB' : 'Terms'}
+            </button>
+            <span>·</span>
+            <button
+              type="button"
+              onClick={() => onOpenLegal('privacy')}
+              className="hover:text-[#d4d4d8] transition-colors cursor-pointer"
+            >
+              {lang === 'de' ? 'Datenschutz' : 'Privacy'}
+            </button>
+            <span>·</span>
+            <button
+              type="button"
+              onClick={() => onOpenLegal('imprint')}
+              className="hover:text-[#d4d4d8] transition-colors cursor-pointer"
+            >
+              {lang === 'de' ? 'Impressum' : 'Imprint'}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

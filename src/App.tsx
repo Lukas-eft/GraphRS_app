@@ -2005,6 +2005,7 @@ export function App() {
                   setAuthModalOpen(true);
                 }}
                 onStartOnboarding={() => setView('onboarding')}
+                onOpenLegal={(tab) => setLegalModalTab(tab)}
                 onShowToast={showToast}
               />
             )}
