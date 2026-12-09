@@ -10,7 +10,7 @@
 
 **Mobile-first Math Learning Platform & PWA for School, Classroom, and Exam Prep**
 
-**[Live Demo → graph-rs-app.vercel.app](https://graph-rs-app.vercel.app/)**
+
 
 [![React](https://img.shields.io/badge/React-19-18181b?style=flat-square&logo=react&logoColor=61dafb)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-18181b?style=flat-square&logo=typescript&logoColor=3178c6)](https://www.typescriptlang.org/)
