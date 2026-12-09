@@ -5,6 +5,7 @@ import { AuthModal, type AuthModalMode } from './components/AuthModal';
 import { DisclaimerModal } from './components/DisclaimerModal';
 import { BottomNav, type MainNavTab } from './components/BottomNav';
 import { HomeView } from './components/HomeView';
+import { LegalModal, type LegalTab } from './components/LegalModal';
 import { LessonModal, type LessonMistakePayload } from './components/LessonModal';
 import { LigaView } from './components/LigaView';
 import { OnboardingFlow } from './components/OnboardingFlow';
@@ -28,6 +29,7 @@ import {
   completeLessonInDb,
   computeStreakFromActivity,
   deleteExerciseMistakesInDb,
+  deleteOwnAccountInDb,
   fetchAdminTeacherRequests,
   fetchMyTeacherRequests,
   fetchRealLeaderboard,
@@ -118,6 +120,7 @@ export function App() {
   const [authMode, setAuthMode] = useState<AuthModalMode>('login');
   const isPasswordRecoveryRef = useRef(false);
   const [addCourseOpen, setAddCourseOpen] = useState(false);
+  const [legalModalTab, setLegalModalTab] = useState<LegalTab | null>(null);
   const [teacherAppOpen, setTeacherAppOpen] = useState(false);
   const [pendingCourseSwitch, setPendingCourseSwitch] = useState<Course | null>(null);
   const [pendingLeaveCourse, setPendingLeaveCourse] = useState<Course | null>(null);
@@ -1514,6 +1517,27 @@ export function App() {
     showToast(t.toastLoggedOut);
   };
 
+  const handleDeleteAccount = async () => {
+    if (!userId) return;
+    await deleteOwnAccountInDb(userId);
+    setUserId(null);
+    setWorkspace(null);
+    setPendingCourseSwitch(null);
+    setPendingLeaveCourse(null);
+    setPendingSkipSection(null);
+    setStartedLessonInCourse(null);
+    setMyTeacherRequest(null);
+    setPendingTeacherRequestsCount(0);
+    setView('welcome');
+    showToast(
+      lang === 'en'
+        ? 'Your account and all data have been permanently deleted.'
+        : lang === 'ru'
+        ? 'Твой аккаунт и все данные навсегда удалены.'
+        : 'Dein Konto und alle Daten wurden dauerhaft gelöscht.'
+    );
+  };
+
   const handleAdminCatalogSynced = async () => {
     if (!userId) return;
     try {
@@ -2098,12 +2122,14 @@ export function App() {
                 onOpenAdmin={() => setView('admin')}
                 onOpenTeacherStudio={() => setView('teacher')}
                 onOpenTeacherApplication={() => setTeacherAppOpen(true)}
+                onOpenLegal={(tab) => setLegalModalTab(tab)}
                 onUpdateProfile={handleUpdateProfile}
                 onUpdateCurriculum={handleUpdateCurriculum}
                 onUploadAvatar={handleUploadAvatar}
                 onRemoveAvatar={handleRemoveAvatar}
                 onExportData={handleExportData}
                 onLogout={handleLogout}
+                onDeleteAccount={handleDeleteAccount}
               />
             )}
 
@@ -2162,6 +2188,7 @@ export function App() {
                 setAuthModalOpen(false);
                 setView('onboarding');
               }}
+              onOpenLegal={(tab) => setLegalModalTab(tab)}
               onClose={() => {
                 isPasswordRecoveryRef.current = false;
                 setAuthModalOpen(false);
@@ -2174,6 +2201,12 @@ export function App() {
                 }
                 handleAuthSuccess(uid, isSignup);
               }}
+            />
+
+            <LegalModal
+              open={Boolean(legalModalTab)}
+              initialTab={legalModalTab || 'terms'}
+              onClose={() => setLegalModalTab(null)}
             />
 
             <AddCourseModal

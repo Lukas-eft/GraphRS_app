@@ -9,6 +9,7 @@ import {
 } from '../lib/curriculum';
 import { LANGUAGE_OPTIONS, pickLang, useI18n } from '../lib/i18n';
 import type { Profile, TeacherRequest } from '../types/database';
+import type { LegalTab } from './LegalModal';
 
 interface SettingsViewProps {
   profile: Profile;
@@ -19,6 +20,7 @@ interface SettingsViewProps {
   onOpenAdmin?: () => void;
   onOpenTeacherStudio?: () => void;
   onOpenTeacherApplication?: () => void;
+  onOpenLegal?: (tab: LegalTab) => void;
   onUpdateProfile: (patch: Partial<Profile>, toastMsg?: string) => Promise<void>;
   onUpdateCurriculum: (
     schoolType: string,
@@ -29,6 +31,7 @@ interface SettingsViewProps {
   onRemoveAvatar?: () => Promise<void>;
   onExportData: () => void;
   onLogout: () => Promise<void>;
+  onDeleteAccount?: () => Promise<void>;
 }
 
 const GOAL_ITEMS = [
@@ -157,13 +160,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onOpenAdmin,
   onOpenTeacherStudio,
   onOpenTeacherApplication,
+  onOpenLegal,
   onUpdateProfile,
   onUpdateCurriculum,
   onUploadAvatar,
   onRemoveAvatar,
   onExportData,
   onLogout,
+  onDeleteAccount,
 }) => {
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [openCurriculumPicker, setOpenCurriculumPicker] = useState<
     null | 'school' | 'branch' | 'grade'
   >(null);
@@ -954,14 +963,232 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       </div>
 
-      {/* Destructive Action */}
-      <button
-        type="button"
-        onClick={onLogout}
-        className="w-full rounded-2xl border border-[#27272a] bg-[#141416] hover:border-[#dc2626]/60 hover:bg-[#dc2626]/10 py-3.5 text-[13px] font-semibold text-[#dc2626] transition-colors cursor-pointer"
-      >
-        {t.setLogout}
-      </button>
+      {/* Legal & Privacy */}
+      {onOpenLegal && (
+        <div className="space-y-2">
+          <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa] px-1">
+            {lang === 'en'
+              ? 'Legal & Privacy'
+              : lang === 'ru'
+              ? 'Правовая информация'
+              : 'Rechtliches & Datenschutz'}
+          </p>
+          <div className="rounded-2xl border border-[#27272a] bg-[#141416] divide-y divide-[#27272a] overflow-hidden">
+            <button
+              type="button"
+              onClick={() => onOpenLegal('terms')}
+              className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-[#18181b] transition-colors cursor-pointer"
+            >
+              <div className="text-left">
+                <p className="text-[13.5px] font-medium text-[#fafafa]">
+                  {lang === 'en'
+                    ? 'Terms & Conditions'
+                    : lang === 'ru'
+                    ? 'Условия использования'
+                    : 'Nutzungsbedingungen (AGB)'}
+                </p>
+                <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">
+                  {lang === 'en'
+                    ? 'Rules of use, AI disclaimer & copyright'
+                    : lang === 'ru'
+                    ? 'Правила, отказ от ответственности ИИ и права'
+                    : 'Nutzungsregeln, KI-Hinweis & Urheberrecht'}
+                </p>
+              </div>
+              <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#71717a" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="m9 18 6-6-6-6" />
+              </svg>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onOpenLegal('privacy')}
+              className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-[#18181b] transition-colors cursor-pointer"
+            >
+              <div className="text-left">
+                <p className="text-[13.5px] font-medium text-[#fafafa]">
+                  {lang === 'en'
+                    ? 'Privacy Policy (GDPR)'
+                    : lang === 'ru'
+                    ? 'Политика конфиденциальности (GDPR)'
+                    : 'Datenschutzerklärung (DSGVO)'}
+                </p>
+                <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">
+                  {lang === 'en'
+                    ? 'Stored data, processors & your rights'
+                    : lang === 'ru'
+                    ? 'Хранимые данные и твои права'
+                    : 'Gespeicherte Daten, Dienste & deine Rechte'}
+                </p>
+              </div>
+              <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#71717a" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="m9 18 6-6-6-6" />
+              </svg>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onOpenLegal('imprint')}
+              className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-[#18181b] transition-colors cursor-pointer"
+            >
+              <div className="text-left">
+                <p className="text-[13.5px] font-medium text-[#fafafa]">
+                  {lang === 'en'
+                    ? 'Imprint & Copyright'
+                    : lang === 'ru'
+                    ? 'Выходные данные и авторские права'
+                    : 'Impressum & Copyright'}
+                </p>
+                <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">
+                  {lang === 'en'
+                    ? 'Open-source license & non-affiliation notice'
+                    : lang === 'ru'
+                    ? 'Лицензия MIT и уведомление о независимости'
+                    : 'MIT-Lizenz & Unabhängigkeitshinweis'}
+                </p>
+              </div>
+              <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#71717a" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="m9 18 6-6-6-6" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Destructive Actions */}
+      <div className="space-y-2.5">
+        <button
+          type="button"
+          onClick={onLogout}
+          className="w-full rounded-2xl border border-[#27272a] bg-[#141416] hover:border-[#dc2626]/60 hover:bg-[#dc2626]/10 py-3.5 text-[13px] font-semibold text-[#dc2626] transition-colors cursor-pointer"
+        >
+          {t.setLogout}
+        </button>
+
+        {onDeleteAccount && (
+          <button
+            type="button"
+            onClick={() => {
+              setDeleteConfirmText('');
+              setDeleteError(null);
+              setDeleteModalOpen(true);
+            }}
+            className="w-full rounded-2xl border border-[#dc2626]/25 bg-[#dc2626]/5 hover:border-[#dc2626]/60 hover:bg-[#dc2626]/15 py-3 text-[12.5px] font-semibold text-[#dc2626] transition-colors cursor-pointer"
+          >
+            {lang === 'en'
+              ? 'Delete account permanently'
+              : lang === 'ru'
+              ? 'Удалить аккаунт навсегда'
+              : 'Konto dauerhaft löschen'}
+          </button>
+        )}
+      </div>
+
+      {deleteModalOpen && onDeleteAccount && (() => {
+        const expectedWord = lang === 'de' ? 'LÖSCHEN' : 'DELETE';
+        const canConfirm = deleteConfirmText.trim().toUpperCase() === expectedWord;
+        return (
+          <div
+            onClick={(e) => {
+              if (e.target === e.currentTarget && !deletingAccount) {
+                setDeleteModalOpen(false);
+              }
+            }}
+            className="fixed inset-0 z-[80] bg-[#09090b]/85 backdrop-blur-sm flex items-center justify-center p-5"
+          >
+            <div className="animate-modal-enter w-full max-w-[340px] rounded-[24px] border border-[#27272a] bg-[#141416] p-5 shadow-2xl space-y-4">
+              <div className="space-y-1.5">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#dc2626]">
+                  {lang === 'en' ? 'Irreversible Action' : lang === 'ru' ? 'Необратимо' : 'Unwiderruflich'}
+                </p>
+                <h4 className="text-[17px] font-bold tracking-tight text-[#fafafa]">
+                  {lang === 'en'
+                    ? 'Delete account permanently?'
+                    : lang === 'ru'
+                    ? 'Удалить аккаунт навсегда?'
+                    : 'Konto dauerhaft löschen?'}
+                </h4>
+                <p className="text-[12.5px] text-[#a1a1aa] leading-relaxed">
+                  {lang === 'en'
+                    ? 'Your account, email, progress, XP, streaks, Pi chats, notebooks, and uploaded images will be permanently erased from our database.'
+                    : lang === 'ru'
+                    ? 'Твой аккаунт, email, прогресс, XP, чаты с Пи, заметки и загруженные фото будут полностью удалены из базы данных.'
+                    : 'Dein Konto, deine E-Mail-Adresse, dein Lernfortschritt, XP, Streaks, Pi-Chats, Notizbücher und hochgeladenen Bilder werden vollständig und unwiderruflich aus der Datenbank gelöscht.'}
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="block text-[11px] font-medium text-[#a1a1aa]">
+                  {lang === 'en'
+                    ? `Type "${expectedWord}" to confirm:`
+                    : lang === 'ru'
+                    ? `Введи «${expectedWord}» для подтверждения:`
+                    : `Tippe „${expectedWord}“ zur Bestätigung ein:`}
+                </label>
+                <input
+                  type="text"
+                  value={deleteConfirmText}
+                  onChange={(e) => setDeleteConfirmText(e.target.value)}
+                  placeholder={expectedWord}
+                  autoComplete="off"
+                  spellCheck={false}
+                  className="w-full rounded-xl border border-[#27272a] bg-[#0e0e10] px-3 py-2.5 text-[13px] font-mono text-[#fafafa] placeholder:text-[#52525b] focus:outline-none focus:border-[#dc2626]/60"
+                />
+              </div>
+
+              {deleteError && (
+                <p className="text-[11.5px] text-[#dc2626] bg-[#dc2626]/10 border border-[#dc2626]/30 rounded-xl px-3 py-2">
+                  {deleteError}
+                </p>
+              )}
+
+              <div className="space-y-2 pt-1">
+                <button
+                  type="button"
+                  disabled={!canConfirm || deletingAccount}
+                  onClick={async () => {
+                    setDeletingAccount(true);
+                    setDeleteError(null);
+                    try {
+                      await onDeleteAccount();
+                      setDeleteModalOpen(false);
+                    } catch (err) {
+                      setDeleteError(
+                        err instanceof Error
+                          ? err.message
+                          : 'Konto konnte nicht gelöscht werden.'
+                      );
+                    } finally {
+                      setDeletingAccount(false);
+                    }
+                  }}
+                  className="w-full rounded-xl bg-[#dc2626] hover:bg-[#b91c1c] disabled:opacity-40 disabled:cursor-not-allowed text-[#fafafa] py-2.5 text-[13px] font-semibold transition-colors cursor-pointer"
+                >
+                  {deletingAccount
+                    ? lang === 'en'
+                      ? 'Deleting...'
+                      : lang === 'ru'
+                      ? 'Удаление...'
+                      : 'Wird gelöscht...'
+                    : lang === 'en'
+                    ? 'Permanently delete account'
+                    : lang === 'ru'
+                    ? 'Удалить навсегда'
+                    : 'Endgültig löschen'}
+                </button>
+                <button
+                  type="button"
+                  disabled={deletingAccount}
+                  onClick={() => setDeleteModalOpen(false)}
+                  className="w-full rounded-xl border border-[#27272a] bg-[#0e0e10] hover:bg-[#18181b] text-[#fafafa] py-2.5 text-[13px] font-semibold transition-colors cursor-pointer"
+                >
+                  {t.setCancel}
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       <p className="text-center font-mono text-[10.5px] text-[#71717a] pb-2">
         Graph.rs(a) · Version 1.0.0

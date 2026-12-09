@@ -9,6 +9,7 @@ import {
 } from '../lib/api';
 import { useI18n } from '../lib/i18n';
 import type { OnboardingDraft } from '../types/database';
+import type { LegalTab } from './LegalModal';
 
 export type AuthModalMode = 'login' | 'signup' | 'forgot' | 'reset';
 
@@ -18,6 +19,7 @@ interface AuthModalProps {
   onboardingDraft: OnboardingDraft;
   onModeChange: (mode: AuthModalMode) => void;
   onSwitchToOnboarding?: () => void;
+  onOpenLegal?: (tab: LegalTab) => void;
   onClose: () => void;
   onSuccess: (userId: string, isSignup: boolean) => void;
 }
@@ -64,10 +66,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onboardingDraft,
   onModeChange,
   onSwitchToOnboarding,
+  onOpenLegal,
   onClose,
   onSuccess,
 }) => {
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -278,6 +282,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
     if (password.length < 6) {
       setError(t.authPasswordMin);
+      return;
+    }
+    if (isSignup && !acceptedTerms) {
+      setError(
+        lang === 'en'
+          ? 'Please accept the Terms & Conditions and Privacy Policy to register.'
+          : lang === 'ru'
+          ? 'Пожалуйста, прими условия использования и политику конфиденциальности.'
+          : 'Bitte akzeptiere die Nutzungsbedingungen und Datenschutzerklärung.'
+      );
       return;
     }
 
@@ -883,6 +897,98 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               </div>
             </div>
           </div>
+
+          {isSignup && (
+            <label className="flex items-start gap-2.5 text-[11.5px] text-[#a1a1aa] leading-snug cursor-pointer select-none pt-0.5">
+              <input
+                type="checkbox"
+                checked={acceptedTerms}
+                onChange={(e) => setAcceptedTerms(e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded border-[#3f3f46] bg-[#0e0e10] accent-[#fafafa] shrink-0 cursor-pointer"
+              />
+              <span>
+                {lang === 'en' ? (
+                  <>
+                    I agree to the{' '}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        onOpenLegal?.('terms');
+                      }}
+                      className="text-[#fafafa] underline underline-offset-2 hover:text-[#d4d4d8] cursor-pointer"
+                    >
+                      Terms &amp; Conditions
+                    </button>{' '}
+                    and{' '}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        onOpenLegal?.('privacy');
+                      }}
+                      className="text-[#fafafa] underline underline-offset-2 hover:text-[#d4d4d8] cursor-pointer"
+                    >
+                      Privacy Policy
+                    </button>
+                    .
+                  </>
+                ) : lang === 'ru' ? (
+                  <>
+                    Я принимаю{' '}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        onOpenLegal?.('terms');
+                      }}
+                      className="text-[#fafafa] underline underline-offset-2 hover:text-[#d4d4d8] cursor-pointer"
+                    >
+                      Условия использования
+                    </button>{' '}
+                    и{' '}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        onOpenLegal?.('privacy');
+                      }}
+                      className="text-[#fafafa] underline underline-offset-2 hover:text-[#d4d4d8] cursor-pointer"
+                    >
+                      Политику конфиденциальности
+                    </button>
+                    .
+                  </>
+                ) : (
+                  <>
+                    Ich akzeptiere die{' '}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        onOpenLegal?.('terms');
+                      }}
+                      className="text-[#fafafa] underline underline-offset-2 hover:text-[#d4d4d8] cursor-pointer"
+                    >
+                      Nutzungsbedingungen
+                    </button>{' '}
+                    und{' '}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        onOpenLegal?.('privacy');
+                      }}
+                      className="text-[#fafafa] underline underline-offset-2 hover:text-[#d4d4d8] cursor-pointer"
+                    >
+                      Datenschutzerklärung
+                    </button>
+                    .
+                  </>
+                )}
+              </span>
+            </label>
+          )}
 
           {error && (
             <p className="text-[11.5px] text-[#dc2626] bg-[#dc2626]/10 border border-[#dc2626]/30 rounded-xl px-3 py-2">

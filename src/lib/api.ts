@@ -597,6 +597,38 @@ export async function signOutUser(): Promise<void> {
   await forceLocalSignOut();
 }
 
+export async function deleteOwnAccountInDb(userId: string): Promise<void> {
+  // Best-effort cleanup of user-owned storage files (avatars & Pi chat images)
+  const cleanBucketFolder = async (bucket: string) => {
+    try {
+      const { data: files } = await supabase.storage.from(bucket).list(userId, { limit: 100 });
+      if (files && files.length > 0) {
+        const paths = files.map((f) => `${userId}/${f.name}`);
+        await supabase.storage.from(bucket).remove(paths);
+      }
+    } catch {
+      // non-fatal
+    }
+  };
+
+  await Promise.allSettled([cleanBucketFolder('avatars'), cleanBucketFolder('pi-chat-images')]);
+
+  const { error } = await supabase.rpc('delete_own_account_secure');
+  if (error) {
+    throw new Error(
+      error.message ||
+        pickLang(
+          'Konto konnte nicht gelöscht werden.',
+          'Could not delete account.',
+          'Не удалось удалить аккаунт.'
+        )
+    );
+  }
+
+  clearWorkspaceSnapshot(userId);
+  await forceLocalSignOut();
+}
+
 export async function loadUserWorkspace(userId: string): Promise<WorkspaceData> {
   const cachedSnapshot = loadWorkspaceSnapshot(userId);
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
