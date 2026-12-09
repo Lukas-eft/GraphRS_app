@@ -6,6 +6,8 @@
 
 **Mobile-first Math Learning Platform & PWA for School, Classroom, and Exam Prep**
 
+**[Live Demo → graph-rs-app.vercel.app](https://graph-rs-app.vercel.app/)**
+
 [![React](https://img.shields.io/badge/React-19-18181b?style=flat-square&logo=react&logoColor=61dafb)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-18181b?style=flat-square&logo=typescript&logoColor=3178c6)](https://www.typescriptlang.org/)
 [![Vite](https://img.shields.io/badge/Vite-6-18181b?style=flat-square&logo=vite&logoColor=646cff)](https://vitejs.dev/)
@@ -135,6 +137,14 @@ GraphRS_app/
 ├── .env.example            # Environment variable template
 └── vite.config.ts
 ```
+
+---
+
+## Roadmap
+
+- Interactive graphing & function plotter directly inside lessons
+- Expanded curriculum coverage and additional exercise formats
+- Companion embedded display hardware integration using the Rust vector mascot engine
 
 ---
 
