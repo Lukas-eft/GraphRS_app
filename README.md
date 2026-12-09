@@ -156,6 +156,8 @@ GraphRS_app/
 
 - **Independent Educational Project:** **Graph.rs(a)** is an independent, non-commercial educational software project. It is **not affiliated with, endorsed by, sponsored by, or connected to** Duolingo, Inc., the Bavarian State Ministry for Education and Cultural Affairs (LehrplanPLUS), or any other third-party learning platform or brand.
 - **Original Assets & Code:** All source code, UI layouts, interactive exercises, and the **Pi** mascot illustrations and vector animations in this repository are original works created specifically for Graph.rs(a). No copyrighted assets, characters, audio, or proprietary materials from third-party applications are used or redistributed.
+- **Third-Party AI & Infrastructure Notices:** The optional **Pi** math assistant uses the [Google Gemini API](https://ai.google.dev/gemini-api/terms), [Groq API](https://groq.com/terms-of-use/), and [Mistral AI](https://mistral.ai/terms/) in compliance with EU AI Act transparency principles. Backend and hosting are powered by [Supabase](https://supabase.com/terms) and [Vercel](https://vercel.com/legal/terms).
+- **Privacy & Support Contact:** Graph.rs(a) is built with EU GDPR (DSGVO) compliance in mind, including self-service JSON data export and instant permanent account deletion inside Settings. For support, privacy, or takedown requests, contact [ilay.schoenknecht@gmail.com](mailto:ilay.schoenknecht@gmail.com).
 - **Trademarks:** All product names, logos, and trademarks mentioned in documentation (such as React, TypeScript, Vite, Tailwind CSS, Supabase, and KaTeX) are the property of their respective owners and are used solely for technical identification.
 
 ---

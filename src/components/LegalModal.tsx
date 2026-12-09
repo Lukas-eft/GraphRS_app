@@ -153,12 +153,12 @@ export const LegalModal: React.FC<LegalModalProps> = ({
 
             <section className="space-y-1.5">
               <h3 className="text-[14px] font-semibold text-[#fafafa]">
-                {isDe ? '4. KI-Lernassistent „Pi“ (Wichtiger Hinweis)' : '4. AI Math Assistant ("Pi") Disclaimer'}
+                {isDe ? '4. KI-Lernassistent „Pi“ & EU-KI-Verordnung (Transparenzhinweis)' : '4. AI Math Assistant ("Pi") & EU AI Act Transparency'}
               </h3>
               <p>
                 {isDe
-                  ? 'Der integrierte KI-Assistent „Pi“ dient ausschließlich als ergänzende Lernhilfe für mathematische Themen. KI-generierte Antworten, Formeln oder Bildauswertungen können unvollständig oder fehlerhaft sein. Sie ersetzen weder den Fachunterricht noch eine eigenständige Prüfung vor Klassenarbeiten oder Prüfungen. Bitte lade keine sensiblen personenbezogenen Daten oder Fotos fremder Personen in den Chat hoch.'
-                  : 'The integrated AI tutor "Pi" is provided solely as a supplementary educational aid for mathematics. AI-generated explanations, formulas, and image interpretations may contain inaccuracies or errors. They do not replace classroom instruction or independent verification prior to exams. Do not upload sensitive personal data or photos of identifiable individuals into the chat.'}
+                  ? 'Der integrierte Lernassistent „Pi“ ist ein KI-System im Sinne von Art. 50 der EU-KI-Verordnung (EU AI Act). Antworten werden automatisiert über externe KI-Schnittstellen (Google Gemini API, Groq API sowie optional Mistral AI) generiert und dienen ausschließlich als ergänzende Lernhilfe für Mathematik. Es findet keine automatisierte Entscheidungsfindung mit rechtlicher Wirkung (Art. 22 DSGVO) statt. KI-Antworten können Fehler enthalten und ersetzen weder Fachunterricht noch eigene Prüfung. Lade keine sensiblen personenbezogenen Daten oder Fotos fremder Personen hoch.'
+                  : 'The integrated math assistant "Pi" is an AI system within the meaning of Art. 50 of the EU AI Act. Replies are generated automatically via third-party AI inference APIs (Google Gemini API, Groq API, and optionally Mistral AI) strictly as a supplementary mathematics study aid. No automated decision-making with legal or similarly significant effect (Art. 22 GDPR) takes place. AI-generated outputs may contain errors and do not replace classroom instruction or independent verification. Do not upload sensitive personal data or photos of identifiable individuals.'}
               </p>
             </section>
 
@@ -212,12 +212,21 @@ export const LegalModal: React.FC<LegalModalProps> = ({
           <>
             <section className="space-y-1.5">
               <h3 className="text-[14px] font-semibold text-[#fafafa]">
-                {isDe ? '1. Verantwortlicher & Grundsätze (DSGVO)' : '1. Data Controller & GDPR Principles'}
+                {isDe ? '1. Verantwortlicher, Kontakt & Grundsätze (DSGVO)' : '1. Data Controller, Contact & GDPR Principles'}
               </h3>
               <p>
                 {isDe
-                  ? 'Verantwortlich für die Datenverarbeitung im Rahmen dieses nicht-kommerziellen Bildungsprojekts ist das Graph.rs(a)-Projektteam (Kontakt & Repository siehe Impressum). Wir verarbeiten personenbezogene Daten strikt nach der Datenschutz-Grundverordnung (DSGVO). Es gibt keine Werbung, keinen Datenverkauf und keine Tracking-Cookies von Drittanbietern.'
-                  : 'The data controller for this non-commercial educational project is the Graph.rs(a) project team (see Imprint for project details). We process personal data strictly in compliance with the EU General Data Protection Regulation (GDPR). We do not serve ads, sell personal data, or use third-party advertising or analytics trackers.'}
+                  ? 'Verantwortlich für die Datenverarbeitung im Rahmen dieses nicht-kommerziellen Bildungsprojekts ist das Graph.rs(a)-Projektteam. Bei Fragen zum Datenschutz, Auskunft oder Löschanfragen erreichst du uns jederzeit unter '
+                  : 'The data controller for this non-commercial educational project is the Graph.rs(a) project team. For any privacy, GDPR, or support inquiries, contact us anytime at '}
+                <a
+                  href="mailto:ilay.schoenknecht@gmail.com"
+                  className="text-[#fafafa] underline underline-offset-2 hover:text-[#d4d4d8]"
+                >
+                  ilay.schoenknecht@gmail.com
+                </a>
+                {isDe
+                  ? '. Wir verarbeiten personenbezogene Daten strikt nach der EU-Datenschutz-Grundverordnung (DSGVO). Es gibt keine Werbung, keinen Datenverkauf und keine Tracking-Cookies.'
+                  : '. We process personal data strictly in compliance with the EU General Data Protection Regulation (GDPR). We do not serve ads, sell data, or use tracking cookies.'}
               </p>
             </section>
 
@@ -262,23 +271,63 @@ export const LegalModal: React.FC<LegalModalProps> = ({
 
             <section className="space-y-1.5">
               <h3 className="text-[14px] font-semibold text-[#fafafa]">
-                {isDe ? '4. Auftragsverarbeiter & Drittanbieter' : '4. Infrastructure & Sub-Processors'}
+                {isDe ? '4. Auftragsverarbeiter, KI-APIs & Drittlandtransfer (Art. 44 ff. DSGVO)' : '4. Sub-Processors, AI APIs & International Transfers (GDPR Ch. V)'}
               </h3>
-              <ul className="list-disc pl-4 space-y-1">
+              <p>
+                {isDe
+                  ? 'Zur Bereitstellung der App nutzen wir spezialisierte Infrastruktur- und KI-Anbieter. Soweit Daten dabei in die USA oder andere Drittländer übermittelt werden, erfolgt dies auf Basis des EU-US Data Privacy Framework (DPF) oder EU-Standardvertragsklauseln (SCCs). Es gelten ergänzend die jeweiligen Nutzungs-, Urheberrechts- und Datenschutzbedingungen der Anbieter:'
+                  : 'We rely on specialized infrastructure and AI providers. Where data is transferred outside the EEA (e.g., to the US), transfers are safeguarded under the EU-US Data Privacy Framework (DPF) or EU Standard Contractual Clauses (SCCs). The respective terms, copyright notices, and privacy policies of these providers apply:'}
+              </p>
+              <ul className="list-disc pl-4 space-y-1.5 pt-1">
                 <li>
-                  {isDe
-                    ? 'Supabase (Datenbank, Auth, Storage & Edge Functions): Speicherung von Konten, Fortschritten und hochgeladenen Medien, geschützt durch Row Level Security (RLS).'
-                    : 'Supabase (PostgreSQL, Auth, Storage & Edge Functions): stores accounts, learning progress, and uploaded media protected by strict Row Level Security (RLS).'}
+                  <span className="text-[#e4e4e7] font-medium">Google Gemini API</span> —{' '}
+                  <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noopener noreferrer" className="text-[#fafafa] underline underline-offset-2 hover:text-[#d4d4d8]">
+                    API Terms
+                  </a>
+                  {' · '}
+                  <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" className="text-[#fafafa] underline underline-offset-2 hover:text-[#d4d4d8]">
+                    Privacy Policy
+                  </a>
                 </li>
                 <li>
-                  {isDe
-                    ? 'Vercel (Web-Hosting): Auslieferung der Web-App über verschlüsselte HTTPS-Verbindungen.'
-                    : 'Vercel (Web Hosting): serves the static web application over encrypted HTTPS connections.'}
+                  <span className="text-[#e4e4e7] font-medium">Groq API</span> —{' '}
+                  <a href="https://groq.com/terms-of-use/" target="_blank" rel="noopener noreferrer" className="text-[#fafafa] underline underline-offset-2 hover:text-[#d4d4d8]">
+                    Terms of Use
+                  </a>
+                  {' · '}
+                  <a href="https://groq.com/privacy-policy/" target="_blank" rel="noopener noreferrer" className="text-[#fafafa] underline underline-offset-2 hover:text-[#d4d4d8]">
+                    Privacy Policy
+                  </a>
                 </li>
                 <li>
-                  {isDe
-                    ? 'KI-Inferenz-APIs (Google Gemini / Groq / Mistral): Ausschließlich wenn du aktiv eine Nachricht an „Pi“ sendest, wird der Chat-Kontext (und ggf. das angehängte Mathe-Bild) zur Antwortgenerierung übermittelt.'
-                    : 'AI Inference APIs (Google Gemini / Groq / Mistral): only when you actively send a prompt to "Pi", your math prompt (and any attached problem image) is transmitted to generate an educational response.'}
+                  <span className="text-[#e4e4e7] font-medium">Mistral AI</span> —{' '}
+                  <a href="https://mistral.ai/terms/" target="_blank" rel="noopener noreferrer" className="text-[#fafafa] underline underline-offset-2 hover:text-[#d4d4d8]">
+                    Terms of Service
+                  </a>
+                  {' · '}
+                  <a href="https://mistral.ai/privacy-policy/" target="_blank" rel="noopener noreferrer" className="text-[#fafafa] underline underline-offset-2 hover:text-[#d4d4d8]">
+                    Privacy Policy
+                  </a>
+                </li>
+                <li>
+                  <span className="text-[#e4e4e7] font-medium">Supabase (Auth, DB &amp; Storage)</span> —{' '}
+                  <a href="https://supabase.com/terms" target="_blank" rel="noopener noreferrer" className="text-[#fafafa] underline underline-offset-2 hover:text-[#d4d4d8]">
+                    Terms
+                  </a>
+                  {' · '}
+                  <a href="https://supabase.com/privacy" target="_blank" rel="noopener noreferrer" className="text-[#fafafa] underline underline-offset-2 hover:text-[#d4d4d8]">
+                    Privacy Policy
+                  </a>
+                </li>
+                <li>
+                  <span className="text-[#e4e4e7] font-medium">Vercel (Hosting)</span> —{' '}
+                  <a href="https://vercel.com/legal/terms" target="_blank" rel="noopener noreferrer" className="text-[#fafafa] underline underline-offset-2 hover:text-[#d4d4d8]">
+                    Terms
+                  </a>
+                  {' · '}
+                  <a href="https://vercel.com/legal/privacy-policy" target="_blank" rel="noopener noreferrer" className="text-[#fafafa] underline underline-offset-2 hover:text-[#d4d4d8]">
+                    Privacy Policy
+                  </a>
                 </li>
               </ul>
             </section>
@@ -311,8 +360,17 @@ export const LegalModal: React.FC<LegalModalProps> = ({
               </h3>
               <p>
                 {isDe
-                  ? 'Du hast jederzeit das Recht auf Auskunft (Art. 15), Berichtigung (Art. 16), sofortige Löschung (Art. 17 — direkt in den Einstellungen), Einschränkung der Verarbeitung (Art. 18), Datenübertragbarkeit (Art. 20 — direkter JSON-Export in den Einstellungen), Widerspruch (Art. 21), Widerruf erteilter Einwilligungen (Art. 7 Abs. 3) sowie Beschwerde bei einer Datenschutz-Aufsichtsbehörde (Art. 77 DSGVO).'
-                  : 'You have the right to request access (Art. 15), rectification (Art. 16), immediate erasure (Art. 17 — self-service in Settings), restriction of processing (Art. 18), data portability (Art. 20 — instant JSON export in Settings), objection (Art. 21), withdrawal of consent (Art. 7(3)), and the right to lodge a complaint with a competent supervisory authority (Art. 77 GDPR).'}
+                  ? 'Du hast jederzeit das Recht auf Auskunft (Art. 15), Berichtigung (Art. 16), sofortige Löschung (Art. 17 — direkt in den Einstellungen), Einschränkung der Verarbeitung (Art. 18), Datenübertragbarkeit (Art. 20 — direkter JSON-Export in den Einstellungen), Widerspruch (Art. 21), Widerruf erteilter Einwilligungen (Art. 7 Abs. 3) sowie Beschwerde bei einer Datenschutz-Aufsichtsbehörde (Art. 77 DSGVO, z. B. '
+                  : 'You have the right to request access (Art. 15), rectification (Art. 16), immediate erasure (Art. 17 — self-service in Settings), restriction of processing (Art. 18), data portability (Art. 20 — instant JSON export in Settings), objection (Art. 21), withdrawal of consent (Art. 7(3)), and the right to lodge a complaint with an EU supervisory authority (Art. 77 GDPR, e.g. '}
+                <a
+                  href="https://www.lda.bayern.de/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[#fafafa] underline underline-offset-2 hover:text-[#d4d4d8]"
+                >
+                  BayLDA
+                </a>
+                {isDe ? ').' : ').'}
               </p>
             </section>
 
@@ -340,11 +398,85 @@ export const LegalModal: React.FC<LegalModalProps> = ({
                   ? 'Graph.rs(a) ist ein nicht-kommerzielles, schulisches Open-Source-Bildungsprojekt ohne Gewinnerzielungsabsicht.'
                   : 'Graph.rs(a) is a non-commercial, student-built open-source educational project operated without commercial intent.'}
               </p>
-              <div className="rounded-xl border border-[#27272a] bg-[#141416] p-3.5 space-y-1 text-[#d4d4d8]">
+              <div className="rounded-xl border border-[#27272a] bg-[#141416] p-3.5 space-y-1.5 text-[#d4d4d8]">
                 <p className="font-semibold text-[#fafafa]">Graph.rs(a) · Version 1.2.1</p>
-                <p>Web: https://graph-rs-app.vercel.app</p>
-                <p>GitHub: https://github.com/Lukas-eft/GraphRS_app</p>
+                <p>
+                  Support &amp; Datenschutz:{' '}
+                  <a
+                    href="mailto:ilay.schoenknecht@gmail.com"
+                    className="text-[#fafafa] underline underline-offset-2 hover:text-[#d4d4d8]"
+                  >
+                    ilay.schoenknecht@gmail.com
+                  </a>
+                </p>
+                <p>
+                  Web:{' '}
+                  <a
+                    href="https://graph-rs-app.vercel.app"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[#fafafa] underline underline-offset-2 hover:text-[#d4d4d8]"
+                  >
+                    graph-rs-app.vercel.app
+                  </a>
+                </p>
+                <p>
+                  GitHub:{' '}
+                  <a
+                    href="https://github.com/Lukas-eft/GraphRS_app"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[#fafafa] underline underline-offset-2 hover:text-[#d4d4d8]"
+                  >
+                    github.com/Lukas-eft/GraphRS_app
+                  </a>
+                </p>
                 <p>{isDe ? 'Lizenz: MIT License · Copyright © 2026 Graph.rs(a) Contributors' : 'License: MIT License · Copyright © 2026 Graph.rs(a) Contributors'}</p>
+              </div>
+            </section>
+
+            <section className="space-y-1.5">
+              <h3 className="text-[14px] font-semibold text-[#fafafa]">
+                {isDe ? 'KI-Drittanbieter & Urheberrechtshinweise' : 'Third-Party AI & Copyright Notices'}
+              </h3>
+              <p>
+                {isDe
+                  ? 'Der KI-Assistent „Pi“ nutzt API-Schnittstellen von Google (Gemini API), Groq und optional Mistral AI. Marken, Modelle und API-Bedingungen liegen bei den jeweiligen Anbietern:'
+                  : 'The "Pi" math assistant uses APIs provided by Google (Gemini API), Groq, and optionally Mistral AI. All trademarks, models, and API terms belong to their respective owners:'}
+              </p>
+              <div className="flex flex-wrap gap-2 pt-1">
+                <a
+                  href="https://ai.google.dev/gemini-api/terms"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-lg border border-[#27272a] bg-[#141416] hover:bg-[#18181b] px-2.5 py-1.5 text-[11.5px] font-medium text-[#fafafa] transition-colors"
+                >
+                  Google Gemini API Terms ↗
+                </a>
+                <a
+                  href="https://groq.com/terms-of-use/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-lg border border-[#27272a] bg-[#141416] hover:bg-[#18181b] px-2.5 py-1.5 text-[11.5px] font-medium text-[#fafafa] transition-colors"
+                >
+                  Groq Terms &amp; Legal ↗
+                </a>
+                <a
+                  href="https://mistral.ai/terms/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-lg border border-[#27272a] bg-[#141416] hover:bg-[#18181b] px-2.5 py-1.5 text-[11.5px] font-medium text-[#fafafa] transition-colors"
+                >
+                  Mistral AI Terms ↗
+                </a>
+                <a
+                  href="https://github.com/Lukas-eft/GraphRS_app/issues/new?title=Takedown+Request"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-lg border border-[#27272a] bg-[#141416] hover:bg-[#18181b] px-2.5 py-1.5 text-[11.5px] font-medium text-[#fafafa] transition-colors"
+                >
+                  Takedown / Copyright Inquiry ↗
+                </a>
               </div>
             </section>
 

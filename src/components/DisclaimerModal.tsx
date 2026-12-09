@@ -20,12 +20,12 @@ const SECTIONS = [
     body: 'We fully respect the intellectual property, copyrights, and trademarks of all third parties. If you are a rights holder or representative and believe that any content, layout, wording, or asset used in this school project infringes upon your rights or causes any concern, please submit a takedown request immediately using the link below. All valid requests will be reviewed with highest priority and affected content will be modified or removed without delay.',
   },
   {
-    title: '4. Educational Use & AI-Generated Content',
-    body: 'All math exercises, tutorials, progress metrics, and AI-assisted explanations ("Ask Pi") are provided strictly for personal practice and demonstration purposes on an "as-is" basis without warranty of any kind. AI-generated responses may occasionally contain inaccuracies and should not replace official school instruction or verified textbooks.',
+    title: '4. Educational Use & EU AI Act Transparency Notice',
+    body: 'All math exercises, tutorials, progress metrics, and AI-assisted explanations ("Ask Pi", powered by Google Gemini API and Groq API) are provided strictly for personal practice and demonstration purposes on an "as-is" basis without warranty of any kind. In accordance with EU AI Act transparency principles, all Pi chat replies are clearly marked as AI-generated and may occasionally contain inaccuracies. They do not replace official school instruction or verified textbooks.',
   },
   {
-    title: '5. Account Data & Privacy',
-    body: 'User accounts, learning progress, and chat histories are stored solely to demonstrate application functionality within the scope of this school project. You may delete your chats or export your learning data at any time from the app settings, or request complete account deletion via the repository contact.',
+    title: '5. Account Data, EU GDPR Privacy & Self-Service Deletion',
+    body: 'User accounts, learning progress, and chat histories are stored solely to provide application functionality in compliance with the EU GDPR (DSGVO). No ads or third-party tracking cookies are used. You can export all your data (JSON) or permanently erase your entire account and database records at any time directly inside Settings, or contact us at ilay.schoenknecht@gmail.com.',
   },
 ] as const;
 
@@ -71,7 +71,34 @@ export const DisclaimerModal: React.FC<DisclaimerModalProps> = ({ open, onAccept
             </section>
           ))}
 
-          {/* Direct Takedown Request Link */}
+          {/* Direct Takedown & Support Links */}
+          <a
+            href="mailto:ilay.schoenknecht@gmail.com?subject=Graph.rs(a)%20Support%20%2F%20Legal%20Inquiry"
+            className="w-full rounded-2xl border border-[#27272a] bg-[#141416] hover:bg-[#18181b] hover:border-[#3f3f46] px-4 py-3 text-[12.5px] font-medium text-[#fafafa] flex items-center justify-between gap-3 transition-colors"
+          >
+            <div className="min-w-0">
+              <p className="font-semibold text-[#fafafa]">Support &amp; Privacy Contact</p>
+              <p className="text-[11px] text-[#a1a1aa] truncate mt-0.5">
+                ilay.schoenknecht@gmail.com
+              </p>
+            </div>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="shrink-0 text-[#a1a1aa]"
+            >
+              <rect width="20" height="16" x="2" y="4" rx="2" />
+              <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+            </svg>
+          </a>
+
           <a
             href="https://github.com/Lukas-eft/GraphRS_app/issues/new?title=Takedown+Request"
             target="_blank"

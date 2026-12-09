@@ -257,7 +257,7 @@ const TRANSLATIONS = {
     welStart: "Los geht's!",
     welNeedHelp: 'Brauchst du Hilfe?',
     welSupport: 'Support',
-    welSupportToast: 'Support: support@graph.rs',
+    welSupportToast: 'Support: ilay.schoenknecht@gmail.com',
     welCanvasTitle: 'Tippen um Funktion zu wechseln',
 
     // OnboardingFlow
@@ -810,7 +810,7 @@ const TRANSLATIONS = {
     welStart: "Let's go!",
     welNeedHelp: 'Need help?',
     welSupport: 'Support',
-    welSupportToast: 'Support: support@graph.rs',
+    welSupportToast: 'Support: ilay.schoenknecht@gmail.com',
     welCanvasTitle: 'Tap to switch function',
 
     obBackAria: 'Back',
@@ -1359,7 +1359,7 @@ const TRANSLATIONS = {
     welStart: 'Начать!',
     welNeedHelp: 'Нужна помощь?',
     welSupport: 'Поддержка',
-    welSupportToast: 'Поддержка: support@graph.rs',
+    welSupportToast: 'Поддержка: ilay.schoenknecht@gmail.com',
     welCanvasTitle: 'Нажми, чтобы сменить функцию',
 
     obBackAria: 'Назад',
