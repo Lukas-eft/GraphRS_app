@@ -155,6 +155,8 @@ GraphRS_app/
 ## Thank You for Your Offer of Support
 
 - **[Welectron](https://www.welectron.com)**
+- **[Eckstein Education](https://eckstein-shop.de)**
+- **[Roboter-Bausatz.de (anzado GmbH)](https://www.roboter-bausatz.de)**
 
 ---
 
