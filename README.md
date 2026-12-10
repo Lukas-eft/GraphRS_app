@@ -154,11 +154,7 @@ GraphRS_app/
 
 ## Thank You for Your Offer of Support
 
-<div align="center">
-  <a href="https://www.welectron.com" target="_blank" rel="noopener noreferrer">
-    <img src="docs/welectron-logo.png" alt="Welectron" height="44" />
-  </a>
-</div>
+- **[Welectron](https://www.welectron.com)**
 
 ---
 
