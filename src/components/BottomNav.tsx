@@ -55,11 +55,13 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeView, theme, onSelec
             />
           </svg>
 
-          {/* Smooth Sliding Active Pill Indicator (hidden on center Pi orb which highlights itself) */}
+          {/* Smooth Sliding Active Pill Indicator */}
           <span
             aria-hidden="true"
-            className={`pointer-events-none absolute left-1.5 top-[28px] bottom-[6px] w-[calc((100%-12px)/5)] rounded-full bg-[#27272a]/85 border border-[#3f3f46] shadow-sm transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-              isPiActive ? 'opacity-0 scale-90' : 'opacity-100 scale-100'
+            className={`pointer-events-none absolute left-1.5 w-[calc((100%-12px)/5)] bg-[#27272a]/85 border border-[#3f3f46] shadow-sm transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              isPiActive
+                ? 'top-[7px] bottom-[6px] rounded-t-[36px] rounded-b-[25px]'
+                : 'top-[28px] bottom-[6px] rounded-full'
             }`}
             style={{ transform: `translateX(${activeIdx * 100}%)` }}
           />
@@ -117,33 +119,23 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeView, theme, onSelec
             </span>
           </button>
 
-          {/* Tab 3 (Center Raised Orb): Frag Pi */}
+          {/* Tab 3 (Center Raised Dome): Frag Pi */}
           <button
             type="button"
             onClick={() => onSelectTab('pi')}
             aria-label={t.navAskPi}
-            className={`relative z-10 flex flex-col items-center justify-end gap-1.5 pb-[11px] h-full transition-colors duration-200 cursor-pointer group ${
-              isPiActive ? 'text-[#fafafa]' : 'text-[#a1a1aa] hover:text-[#fafafa]'
+            className={`relative z-10 flex flex-col items-center justify-end gap-1 pb-[13px] h-full transition-colors duration-200 cursor-pointer group ${
+              isPiActive ? 'text-[#fafafa]' : 'text-[#e4e4e7] hover:text-[#fafafa]'
             }`}
           >
-            <span
-              className={`w-[44px] h-[44px] rounded-full flex items-center justify-center transition-all duration-200 group-hover:scale-105 group-active:scale-95 ${
-                isPiActive
-                  ? 'keep-dark-btn bg-[#fafafa] text-[#09090b] border border-[#fafafa] shadow-[0_0_22px_rgba(255,255,255,0.22)]'
-                  : 'bg-[#18181b] text-[#fafafa] border border-[#3f3f46] shadow-[0_0_16px_rgba(255,255,255,0.07),inset_0_1px_0_rgba(255,255,255,0.12)] group-hover:border-[#52525b]'
-              }`}
-            >
+            <span className="flex items-center justify-center transition-transform duration-200 group-hover:scale-105 group-active:scale-95">
               <PiMascot
                 state={isPiActive ? 'happy' : 'default'}
-                theme={isPiActive ? 'currentColor' : theme}
-                size={30}
+                theme={theme}
+                size={46}
               />
             </span>
-            <span
-              className={`text-[10.5px] leading-none whitespace-nowrap ${
-                isPiActive ? 'font-semibold text-[#fafafa]' : 'font-medium'
-              }`}
-            >
+            <span className={`text-[10.5px] leading-none whitespace-nowrap ${isPiActive ? 'font-semibold' : 'font-medium'}`}>
               {t.navAskPi}
             </span>
           </button>
