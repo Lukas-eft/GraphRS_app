@@ -11,6 +11,7 @@ import { LigaView } from './components/LigaView';
 import { OnboardingFlow } from './components/OnboardingFlow';
 import { PiChatView } from './components/PiChatView';
 import { PiMascot } from './components/mascot/PiMascot';
+import { PiThinkingLoader } from './components/mascot/PiThinkingLoader';
 import { ProfilView } from './components/ProfilView';
 import {
   SectionCelebrationModal,
@@ -1965,11 +1966,11 @@ export function App() {
         } ${isLight ? 'phone-light' : ''}`}
       >
         {booting ? (
-          <div className="flex-1 flex flex-col items-center justify-center gap-3 bg-[#09090b]">
-            <div className="font-mono text-[24px] font-extrabold tracking-tight text-[#fafafa]">
-              Graph.rs<sup className="text-[#dc2626] font-extrabold ml-0.5 text-[15px]">(a)</sup>
+          <div className="flex-1 flex flex-col items-center justify-center gap-2 bg-[#09090b]">
+            <PiThinkingLoader theme={theme} variant="full" />
+            <div className="font-mono text-[22px] font-extrabold tracking-tight text-[#fafafa]">
+              Graph.rs<sup className="text-[#dc2626] font-extrabold ml-0.5 text-[14px]">(a)</sup>
             </div>
-            <div className="w-6 h-6 rounded-full border-2 border-[#27272a] border-t-[#fafafa] animate-spin" />
           </div>
         ) : (
           <>

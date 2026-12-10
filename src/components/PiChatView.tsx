@@ -1,8 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
-import { Quantum } from 'ldrs/react';
-import 'ldrs/react/Quantum.css';
+import { PiThinkingLoader } from './mascot/PiThinkingLoader';
 import {
   AccountRevokedError,
   PiRateLimitError,
@@ -2323,9 +2322,8 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
         className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-5 pt-4 pb-4 space-y-5"
       >
         {loadingHistory ? (
-          <div className="h-full flex flex-col items-center justify-center gap-4 py-10">
-            <PiMascot state="thinking" theme={theme} size={74} />
-            <Quantum size="28" speed="1.6" color={loaderColor} />
+          <div className="h-full flex flex-col items-center justify-center py-10">
+            <PiThinkingLoader theme={theme} variant="full" />
           </div>
         ) : messages.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center text-center py-6 space-y-4">
@@ -2579,10 +2577,7 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
                     />
                   </div>
                 ) : (
-                  <div className="py-1 flex items-center gap-2.5">
-                    <Quantum size="20" speed="1.65" color={loaderColor} />
-                    <span className="text-[12.5px] text-[#a1a1aa]">{t.piThinking}</span>
-                  </div>
+                  <PiThinkingLoader theme={theme} variant="inline" label={t.piThinking} />
                 )}
               </div>
             )}
