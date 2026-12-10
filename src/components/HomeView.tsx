@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useI18n } from '../lib/i18n';
 import type { Course, ExerciseMistake, Lesson, UserLessonProgress } from '../types/database';
+import { PiMascot } from './mascot/PiMascot';
 
 // Module-level session memory: smooth auto-scroll runs ONLY once per full page/app load;
 // switching tabs and returning restores scrollTop instantaneously without re-animating.
@@ -387,17 +388,97 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
                   const leftPct = `${(pos.x / 350) * 100}%`;
                   const isCenteredNode = pos.x === 175;
-                  const quoteOnRight = pos.x < 175;
                   const quotePoolLang = lang === 'en' ? 'en' : lang === 'ru' ? 'ru' : 'de';
                   const quoteSeed = section.sectionIndex * 7 + idx;
 
-                  const quoteStyle: React.CSSProperties = quoteOnRight
-                    ? { left: '57%', right: '3%', top: `${pos.y}px` }
-                    : { left: '3%', right: '57%', top: `${pos.y}px` };
+                  // Exactly ONE motivational quote per section: top right (opposite node 0)
+                  const showTopRightQuote = idx === 0 && !isCenteredNode;
+                  const topRightQuote = isCompleted
+                    ? COMPLETED_QUOTES[quotePoolLang][
+                        quoteSeed % COMPLETED_QUOTES[quotePoolLang].length
+                      ]
+                    : isActive
+                    ? ACTIVE_QUOTES[quotePoolLang][quoteSeed % ACTIVE_QUOTES[quotePoolLang].length]
+                    : UPCOMING_QUOTES[quotePoolLang][
+                        quoteSeed % UPCOMING_QUOTES[quotePoolLang].length
+                      ];
+
+                  // Pi mascot on the middle left (opposite node 1, where "On a roll" was)
+                  const showMiddleLeftPi = idx === 1 && !isCenteredNode;
+
+                  // Daily goal widget on the bottom right (opposite node 2) in the active section
+                  const showDailyGoalWidget =
+                    idx === 2 &&
+                    !isCenteredNode &&
+                    (secHasActive || (allDone && section.sectionIndex === sections[0]?.sectionIndex));
+                  const safeGoal = Math.max(1, dailyLessonsGoal);
+                  const remainingToday = Math.max(0, safeGoal - completedTodayCount);
+                  const goalPct = Math.min(100, Math.round((completedTodayCount / safeGoal) * 100));
+
+                  const sideDecorations = (
+                    <>
+                      {showTopRightQuote && (
+                        <p
+                          style={{ left: '57%', right: '3%', top: `${pos.y}px` }}
+                          className={`pointer-events-none absolute -translate-y-1/2 text-left text-[12.5px] font-medium leading-snug ${
+                            isActive
+                              ? 'text-[#a1a1aa]'
+                              : isCompleted
+                              ? 'text-[#71717a]'
+                              : 'text-[#52525b]'
+                          }`}
+                        >
+                          {topRightQuote}
+                        </p>
+                      )}
+
+                      {showMiddleLeftPi && (
+                        <div
+                          style={{ left: '4%', right: '56%', top: `${pos.y}px` }}
+                          className="pointer-events-none absolute -translate-y-1/2 flex items-center justify-center"
+                        >
+                          <PiMascot
+                            state={secDone || isCompleted ? 'happy' : 'default'}
+                            theme="currentColor"
+                            size={76}
+                            className="text-[#fafafa]"
+                          />
+                        </div>
+                      )}
+
+                      {showDailyGoalWidget && (
+                        <div
+                          style={{ left: '53%', right: '1%', top: `${pos.y}px` }}
+                          className="pointer-events-none absolute -translate-y-1/2 rounded-2xl border border-[#27272a] bg-[#141416] px-3 py-2.5"
+                        >
+                          <p className="text-[11.5px] font-semibold text-[#fafafa] leading-tight">
+                            {t.homeDailyGoal}
+                          </p>
+                          <p className="mt-1 text-[10.5px] text-[#a1a1aa] leading-snug">
+                            {remainingToday === 0
+                              ? lang === 'en'
+                                ? 'Goal reached today!'
+                                : lang === 'ru'
+                                ? 'Цель на сегодня выполнена!'
+                                : 'Tagesziel erreicht!'
+                              : lang === 'en'
+                              ? `${remainingToday} ${remainingToday === 1 ? 'lesson' : 'lessons'} left.`
+                              : lang === 'ru'
+                              ? `Осталось: ${remainingToday}`
+                              : `Noch ${remainingToday} ${remainingToday === 1 ? 'Lektion' : 'Lektionen'}.`}
+                          </p>
+                          <div className="mt-2 h-1.5 w-full rounded-full bg-[#27272a] overflow-hidden">
+                            <div
+                              className="h-full rounded-full bg-[#fafafa] transition-all duration-300"
+                              style={{ width: `${Math.max(goalPct, completedTodayCount > 0 ? 12 : 6)}%` }}
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  );
 
                   if (isActive) {
-                    const activeQuote =
-                      ACTIVE_QUOTES[quotePoolLang][quoteSeed % ACTIVE_QUOTES[quotePoolLang].length];
                     return (
                       <React.Fragment key={lesson.id}>
                         <button
@@ -430,25 +511,12 @@ export const HomeView: React.FC<HomeViewProps> = ({
                             {lesson.title}
                           </span>
                         </button>
-                        {!isCenteredNode && (
-                          <p
-                            style={quoteStyle}
-                            className={`pointer-events-none absolute -translate-y-1/2 text-[12.5px] font-medium text-[#a1a1aa] leading-snug ${
-                              quoteOnRight ? 'text-left' : 'text-right'
-                            }`}
-                          >
-                            {activeQuote}
-                          </p>
-                        )}
+                        {sideDecorations}
                       </React.Fragment>
                     );
                   }
 
                   if (isCompleted) {
-                    const completedQuote =
-                      COMPLETED_QUOTES[quotePoolLang][
-                        quoteSeed % COMPLETED_QUOTES[quotePoolLang].length
-                      ];
                     return (
                       <React.Fragment key={lesson.id}>
                         <div
@@ -471,25 +539,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
                             <polyline points="20 6 9 17 4 12" />
                           </svg>
                         </div>
-                        {!isCenteredNode && (
-                          <p
-                            style={quoteStyle}
-                            className={`pointer-events-none absolute -translate-y-1/2 text-[12.5px] font-medium text-[#71717a] leading-snug ${
-                              quoteOnRight ? 'text-left' : 'text-right'
-                            }`}
-                          >
-                            {completedQuote}
-                          </p>
-                        )}
+                        {sideDecorations}
                       </React.Fragment>
                     );
                   }
-
-                  const showUpcomingQuote = !isCenteredNode && !isBonus && idx % 2 === 0;
-                  const upcomingQuote =
-                    UPCOMING_QUOTES[quotePoolLang][
-                      quoteSeed % UPCOMING_QUOTES[quotePoolLang].length
-                    ];
 
                   return (
                     <React.Fragment key={lesson.id}>
@@ -548,16 +601,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                         )}
                       </button>
 
-                      {showUpcomingQuote && (
-                        <p
-                          style={quoteStyle}
-                          className={`pointer-events-none absolute -translate-y-1/2 text-[12px] font-medium text-[#52525b] leading-snug ${
-                            quoteOnRight ? 'text-left' : 'text-right'
-                          }`}
-                        >
-                          {upcomingQuote}
-                        </p>
-                      )}
+                      {sideDecorations}
 
                       {isBonus && (
                         <span
