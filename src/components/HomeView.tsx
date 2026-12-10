@@ -379,16 +379,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                           style={{ left: leftPct, top: `${pos.y - 44}px` }}
                           className="absolute -translate-x-1/2 flex flex-col items-center group cursor-pointer z-10"
                         >
-                          <div className="relative w-[88px] h-[88px] flex items-center justify-center">
-                            {/* Soft white ambient glow behind active START button */}
-                            <span
-                              aria-hidden="true"
-                              className="pointer-events-none absolute inset-2 rounded-full bg-[#fafafa]/18 blur-xl transition-opacity duration-300 group-hover:bg-[#fafafa]/25"
-                            />
-                            <span
-                              aria-hidden="true"
-                              className="pointer-events-none absolute inset-[9px] rounded-full border border-[#fafafa]/15"
-                            />
+                          <div className="relative w-[76px] h-[76px] flex items-center justify-center">
                             <div className="home-star-btn relative z-10 w-[64px] h-[64px] rounded-full bg-[#fafafa] text-[#18181b] flex items-center justify-center tactile-star-shadow group-hover:scale-105 group-active:translate-y-0.5 transition-transform">
                               <svg
                                 xmlns="http://www.w3.org/2000/svg"
