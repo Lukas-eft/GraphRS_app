@@ -117,12 +117,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
     return Array.from(map.values()).sort((a, b) => a.sectionIndex - b.sectionIndex);
   }, [orderedLessons, course?.unit_title]);
 
-  const totalCount = Math.max(orderedLessons.length, 1);
-  const completedCount = orderedLessons.filter(
-    (l) => lessonProgress[l.id]?.status === 'completed'
-  ).length;
-  const overallProgressPct = Math.round((completedCount / totalCount) * 100);
-
   const activeLesson =
     orderedLessons.find((l) => lessonProgress[l.id]?.status !== 'completed') || null;
   const allDone = orderedLessons.length > 0 && !activeLesson;
@@ -386,35 +380,16 @@ export const HomeView: React.FC<HomeViewProps> = ({
                           className="absolute -translate-x-1/2 flex flex-col items-center group cursor-pointer z-10"
                         >
                           <div className="relative w-[88px] h-[88px] flex items-center justify-center">
-                            <svg
-                              viewBox="0 0 88 88"
-                              className="absolute inset-0 w-full h-full -rotate-90"
-                            >
-                              <circle
-                                cx="44"
-                                cy="44"
-                                r="41"
-                                fill="none"
-                                stroke="rgba(255,255,255,0.08)"
-                                strokeWidth="2.2"
-                                className="home-active-ring-track"
-                              />
-                              <circle
-                                cx="44"
-                                cy="44"
-                                r="41"
-                                fill="none"
-                                stroke="#fafafa"
-                                strokeWidth="2.5"
-                                strokeDasharray="258"
-                                strokeDashoffset={Math.round(
-                                  258 - (258 * Math.max(8, overallProgressPct)) / 100
-                                )}
-                                strokeLinecap="round"
-                                className="home-active-ring-fill"
-                              />
-                            </svg>
-                            <div className="home-star-btn w-[64px] h-[64px] rounded-full bg-[#fafafa] text-[#18181b] flex items-center justify-center tactile-star-shadow group-hover:scale-105 group-active:translate-y-0.5 transition-transform">
+                            {/* Soft white ambient glow behind active START button */}
+                            <span
+                              aria-hidden="true"
+                              className="pointer-events-none absolute inset-2 rounded-full bg-[#fafafa]/18 blur-xl transition-opacity duration-300 group-hover:bg-[#fafafa]/25"
+                            />
+                            <span
+                              aria-hidden="true"
+                              className="pointer-events-none absolute inset-[9px] rounded-full border border-[#fafafa]/15"
+                            />
+                            <div className="home-star-btn relative z-10 w-[64px] h-[64px] rounded-full bg-[#fafafa] text-[#18181b] flex items-center justify-center tactile-star-shadow group-hover:scale-105 group-active:translate-y-0.5 transition-transform">
                               <svg
                                 xmlns="http://www.w3.org/2000/svg"
                                 width="23"
