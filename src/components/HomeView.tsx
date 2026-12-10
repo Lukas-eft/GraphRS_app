@@ -50,9 +50,27 @@ interface MapSection {
 }
 
 // Collision-free S-curve positions inside 350px canvas:
-// Left-center (118) leaves 186px on right; right-center (232) leaves 186px on left;
+// Left-center (112) leaves generous open room on right; right-center (238) leaves open room on left;
 // final bonus node sits cleanly centered (175) with label underneath.
 const STEP_Y = 124;
+
+const COMPLETED_QUOTES = {
+  de: ['Stark gelöst', 'Sauber!', 'Läuft bei dir', 'Sitzt perfekt', 'Top Tempo', 'Drangeblieben'],
+  en: ['Clean solve', 'Nailed it', 'On a roll', 'Locked in', 'Sharp work', 'Great pace'],
+  ru: ['Чётко!', 'Отлично', 'В ритме', 'Уверенно', 'Сильно', 'Так держать'],
+} as const;
+
+const ACTIVE_QUOTES = {
+  de: ['Du bist dran', 'Bleib im Flow', 'Nächster Schritt', 'Mach weiter so'],
+  en: ['Your turn', 'Stay in flow', 'Next step', 'Keep the momentum'],
+  ru: ['Твой ход', 'В потоке', 'Следующий шаг', 'Двигайся дальше'],
+} as const;
+
+const UPCOMING_QUOTES = {
+  de: ['Gleich geschafft', 'Fast dort', 'Stück für Stück', 'Bleib neugierig'],
+  en: ['Just ahead', 'Almost there', 'Step by step', 'Stay curious'],
+  ru: ['Уже близко', 'Шаг за шагом', 'Почти у цели', 'Дальше интереснее'],
+} as const;
 
 function getNodePosition(
   localIdx: number,
@@ -368,8 +386,18 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   const isLocked = !isCompleted && !isActive;
 
                   const leftPct = `${(pos.x / 350) * 100}%`;
+                  const isCenteredNode = pos.x === 175;
+                  const quoteOnRight = pos.x < 175;
+                  const quotePoolLang = lang === 'en' ? 'en' : lang === 'ru' ? 'ru' : 'de';
+                  const quoteSeed = section.sectionIndex * 7 + idx;
+
+                  const quoteStyle: React.CSSProperties = quoteOnRight
+                    ? { left: '57%', right: '3%', top: `${pos.y}px` }
+                    : { left: '3%', right: '57%', top: `${pos.y}px` };
 
                   if (isActive) {
+                    const activeQuote =
+                      ACTIVE_QUOTES[quotePoolLang][quoteSeed % ACTIVE_QUOTES[quotePoolLang].length];
                     return (
                       <React.Fragment key={lesson.id}>
                         <button
@@ -402,11 +430,25 @@ export const HomeView: React.FC<HomeViewProps> = ({
                             {lesson.title}
                           </span>
                         </button>
+                        {!isCenteredNode && (
+                          <p
+                            style={quoteStyle}
+                            className={`pointer-events-none absolute -translate-y-1/2 text-[12.5px] font-medium text-[#a1a1aa] leading-snug ${
+                              quoteOnRight ? 'text-left' : 'text-right'
+                            }`}
+                          >
+                            {activeQuote}
+                          </p>
+                        )}
                       </React.Fragment>
                     );
                   }
 
                   if (isCompleted) {
+                    const completedQuote =
+                      COMPLETED_QUOTES[quotePoolLang][
+                        quoteSeed % COMPLETED_QUOTES[quotePoolLang].length
+                      ];
                     return (
                       <React.Fragment key={lesson.id}>
                         <div
@@ -429,9 +471,25 @@ export const HomeView: React.FC<HomeViewProps> = ({
                             <polyline points="20 6 9 17 4 12" />
                           </svg>
                         </div>
+                        {!isCenteredNode && (
+                          <p
+                            style={quoteStyle}
+                            className={`pointer-events-none absolute -translate-y-1/2 text-[12.5px] font-medium text-[#71717a] leading-snug ${
+                              quoteOnRight ? 'text-left' : 'text-right'
+                            }`}
+                          >
+                            {completedQuote}
+                          </p>
+                        )}
                       </React.Fragment>
                     );
                   }
+
+                  const showUpcomingQuote = !isCenteredNode && !isBonus && idx % 2 === 0;
+                  const upcomingQuote =
+                    UPCOMING_QUOTES[quotePoolLang][
+                      quoteSeed % UPCOMING_QUOTES[quotePoolLang].length
+                    ];
 
                   return (
                     <React.Fragment key={lesson.id}>
@@ -489,6 +547,17 @@ export const HomeView: React.FC<HomeViewProps> = ({
                           </svg>
                         )}
                       </button>
+
+                      {showUpcomingQuote && (
+                        <p
+                          style={quoteStyle}
+                          className={`pointer-events-none absolute -translate-y-1/2 text-[12px] font-medium text-[#52525b] leading-snug ${
+                            quoteOnRight ? 'text-left' : 'text-right'
+                          }`}
+                        >
+                          {upcomingQuote}
+                        </p>
+                      )}
 
                       {isBonus && (
                         <span

@@ -179,6 +179,7 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
   const [dockSide, setDockSide] = useState<'left' | 'right'>('right');
   const [noteText, setNoteText] = useState('');
   const [strokeCount, setStrokeCount] = useState(0);
+  const [redoCount, setRedoCount] = useState(0);
   const [eraserCursor, setEraserCursor] = useState<{ x: number; y: number } | null>(null);
   const [pencilOnly, setPencilOnly] = useState<boolean>(() => {
     try {
@@ -201,6 +202,7 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const strokesRef = useRef<StrokeRecord[]>([]);
+  const redoStrokesRef = useRef<StrokeRecord[]>([]);
   const activeStrokeRef = useRef<StrokeRecord | null>(null);
   const activeStrokePointerIdRef = useRef<number | null>(null);
   const activeStrokePointerTypeRef = useRef<SupportedPointerType | null>(null);
@@ -296,6 +298,7 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
   // Reset scratchpad cleanly when moving to a new question
   useEffect(() => {
     strokesRef.current = [];
+    redoStrokesRef.current = [];
     activeStrokeRef.current = null;
     activeStrokePointerIdRef.current = null;
     activeStrokePointerTypeRef.current = null;
@@ -303,6 +306,7 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
     touchPointersRef.current.clear();
     pinchStartRef.current = null;
     setStrokeCount(0);
+    setRedoCount(0);
     setNoteText('');
     setZoom(1);
     setPan({ x: 0, y: 0 });
@@ -605,6 +609,7 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
 
     if (!discardCancelledTouch && finishedStroke) {
       strokesRef.current.push(finishedStroke);
+      redoStrokesRef.current = [];
       if (pType === 'touch') {
         lastCommittedTouchStrokeRef.current = {
           time: performance.now(),
@@ -612,6 +617,7 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
         };
       }
       setStrokeCount(strokesRef.current.length);
+      setRedoCount(0);
     }
     redrawCanvas();
   };
@@ -650,26 +656,26 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
 
   const handleUndo = () => {
     if (strokesRef.current.length === 0) return;
-    strokesRef.current.pop();
+    const popped = strokesRef.current.pop();
+    if (popped) {
+      redoStrokesRef.current.push(popped);
+    }
     setStrokeCount(strokesRef.current.length);
+    setRedoCount(redoStrokesRef.current.length);
     redrawCanvas();
   };
 
-  const handleClear = () => {
-    if (mode === 'draw') {
-      strokesRef.current = [];
-      activeStrokeRef.current = null;
-      activeStrokePointerIdRef.current = null;
-      activeStrokePointerTypeRef.current = null;
-      lastCommittedTouchStrokeRef.current = null;
-      setStrokeCount(0);
-      redrawCanvas();
-    } else {
-      setNoteText('');
+  const handleRedo = () => {
+    if (redoStrokesRef.current.length === 0) return;
+    const restored = redoStrokesRef.current.pop();
+    if (restored) {
+      strokesRef.current.push(restored);
     }
+    setStrokeCount(strokesRef.current.length);
+    setRedoCount(redoStrokesRef.current.length);
+    redrawCanvas();
   };
 
-  const hasContent = mode === 'draw' ? strokeCount > 0 : noteText.trim().length > 0;
   const gridPx = Math.max(8, 16 * zoom);
 
   return (
@@ -768,40 +774,56 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
-          {mode === 'draw' && strokeCount > 0 && (
-            <button
-              type="button"
-              onClick={handleUndo}
-              title="Rückgängig"
-              aria-label="Rückgängig"
-              className="w-6 h-6 rounded-lg border border-[#27272a] bg-[#09090b] hover:bg-[#18181b] flex items-center justify-center text-[#a1a1aa] hover:text-[#fafafa] transition-colors cursor-pointer"
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="12"
-                height="12"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
+          {mode === 'draw' && (
+            <div className="inline-flex items-center rounded-lg border border-[#27272a] bg-[#09090b] overflow-hidden shrink-0">
+              <button
+                type="button"
+                disabled={strokeCount === 0}
+                onClick={handleUndo}
+                title={lang === 'en' ? 'Undo' : lang === 'ru' ? 'Назад' : 'Rückgängig'}
+                aria-label={lang === 'en' ? 'Undo' : lang === 'ru' ? 'Назад' : 'Rückgängig'}
+                className="w-7 h-6 flex items-center justify-center text-[#a1a1aa] hover:text-[#fafafa] hover:bg-[#18181b] disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-[#a1a1aa] transition-colors cursor-pointer disabled:cursor-default"
               >
-                <path d="M3 7v6h6" />
-                <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13" />
-              </svg>
-            </button>
-          )}
-          {hasContent && (
-            <button
-              type="button"
-              onClick={handleClear}
-              title="Leeren"
-              aria-label="Notizfeld leeren"
-              className="rounded-lg border border-[#27272a] bg-[#09090b] hover:bg-[#18181b] px-2 h-6 text-[10.5px] font-medium text-[#a1a1aa] hover:text-[#fafafa] transition-colors cursor-pointer"
-            >
-              Leeren
-            </button>
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="12"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.1"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M3 7v6h6" />
+                  <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13" />
+                </svg>
+              </button>
+              <div className="w-px h-3.5 bg-[#27272a]" />
+              <button
+                type="button"
+                disabled={redoCount === 0}
+                onClick={handleRedo}
+                title={lang === 'en' ? 'Redo' : lang === 'ru' ? 'Вперёд' : 'Vorwärts'}
+                aria-label={lang === 'en' ? 'Redo' : lang === 'ru' ? 'Вперёд' : 'Vorwärts'}
+                className="w-7 h-6 flex items-center justify-center text-[#a1a1aa] hover:text-[#fafafa] hover:bg-[#18181b] disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-[#a1a1aa] transition-colors cursor-pointer disabled:cursor-default"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="12"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.1"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M21 7v6h-6" />
+                  <path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13" />
+                </svg>
+              </button>
+            </div>
           )}
         </div>
       </div>
