@@ -160,6 +160,13 @@ GraphRS_app/
 
 ---
 
+## Special Thanks
+
+- **Sebastian Helmel**
+- **Lyska Radovskii**
+
+---
+
 ## Disclaimer & Copyright
 
 - **Independent Educational Project:** **Graph.rs(a)** is an independent, non-commercial educational software project. It is **not affiliated with, endorsed by, sponsored by, or connected to** Duolingo, Inc., the Bavarian State Ministry for Education and Cultural Affairs (LehrplanPLUS), or any other third-party learning platform or brand.
