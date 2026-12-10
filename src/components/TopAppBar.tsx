@@ -8,10 +8,13 @@ interface TopAppBarProps {
   currentUserId?: string | null;
   streakDays: number;
   streakActive?: boolean;
+  dailyLessonsGoal?: number;
+  completedTodayCount?: number;
   onSelectCourse: (course: Course) => void;
   onRequestLeaveCourse?: (course: Course) => void;
   onOpenAddCourse: () => void;
   onStreakClick: () => void;
+  onDailyGoalClick?: () => void;
 }
 
 export const TopAppBar: React.FC<TopAppBarProps> = ({
@@ -20,10 +23,13 @@ export const TopAppBar: React.FC<TopAppBarProps> = ({
   currentUserId = null,
   streakDays,
   streakActive = false,
+  dailyLessonsGoal = 3,
+  completedTodayCount = 0,
   onSelectCourse,
   onRequestLeaveCourse,
   onOpenAddCourse,
   onStreakClick,
+  onDailyGoalClick,
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -41,22 +47,26 @@ export const TopAppBar: React.FC<TopAppBarProps> = ({
 
   const currentLabel = activeCourse?.title || 'Mathematik I.';
   const isCustomActive = activeCourse ? !activeCourse.is_default : false;
+  const safeGoal = Math.max(1, dailyLessonsGoal);
+  const dailyPct = Math.min(100, Math.round((completedTodayCount / safeGoal) * 100));
+  const ringCircumference = 2 * Math.PI * 7.5;
+  const ringOffset = ringCircumference - (ringCircumference * Math.max(dailyPct > 0 ? 10 : 0, dailyPct)) / 100;
 
   return (
-    <div className="relative z-20 flex items-center justify-between px-5 pt-4 pb-3 min-h-[54px] shrink-0">
-      {/* Course Dropdown Pill */}
-      <div ref={wrapperRef} className="relative">
+    <div className="relative z-20 flex items-center justify-between gap-2 px-5 pt-4 pb-3 min-h-[54px] shrink-0">
+      {/* Course Dropdown Pill — uses full available width before truncating */}
+      <div ref={wrapperRef} className="relative flex-1 min-w-0">
         <button
           type="button"
           onClick={(e) => {
             e.stopPropagation();
             setMenuOpen((prev) => !prev);
           }}
-          className="inline-flex items-center gap-1.5 rounded-full border border-[#27272a] bg-[#141416] hover:bg-[#18181b] px-3 py-1.5 text-[12.5px] font-semibold text-[#fafafa] transition-colors cursor-pointer"
+          className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-[#27272a] bg-[#141416] hover:bg-[#18181b] px-3 py-1.5 text-[12.5px] font-semibold text-[#fafafa] transition-colors cursor-pointer"
         >
           <span
             className={
-              isCustomActive ? 'text-[12px] font-semibold truncate max-w-[145px]' : 'truncate max-w-[145px]'
+              isCustomActive ? 'text-[12px] font-semibold truncate' : 'truncate'
             }
           >
             {currentLabel}
@@ -216,29 +226,65 @@ export const TopAppBar: React.FC<TopAppBarProps> = ({
         )}
       </div>
 
-      {/* Streak Only (always right-aligned, red flame SVG when active today) */}
-      <button
-        type="button"
-        onClick={onStreakClick}
-        className="ml-auto flex items-center gap-1.5 rounded-full px-2.5 py-1 hover:bg-[#18181b] transition-colors cursor-pointer"
-        title={`${streakDays} ${streakDays === 1 ? t.ligaDay : t.ligaDays} ${t.topStreakSuffix}`}
-      >
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          width="19"
-          height="19"
-          viewBox="0 0 24 24"
-          fill={streakActive ? 'currentColor' : 'none'}
-          stroke="currentColor"
-          strokeWidth="1.9"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className={`shrink-0 ${streakActive ? 'streak-flame-active' : 'text-[#fafafa]'}`}
+      {/* Right Cluster: Compact Daily Goal Ring + Streak Flame */}
+      <div className="shrink-0 flex items-center gap-1">
+        <button
+          type="button"
+          onClick={onDailyGoalClick}
+          className="flex items-center gap-1.5 rounded-full px-2 py-1 hover:bg-[#18181b] transition-colors cursor-pointer"
+          title={`${t.homeDailyGoal}: ${completedTodayCount}/${safeGoal}`}
         >
-          <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
-        </svg>
-        <span className="text-[15px] font-semibold text-[#fafafa]">{streakDays}</span>
-      </button>
+          <svg width="18" height="18" viewBox="0 0 20 20" className="-rotate-90 shrink-0">
+            <circle
+              cx="10"
+              cy="10"
+              r="7.5"
+              fill="none"
+              stroke="#27272a"
+              strokeWidth="2.4"
+              className="home-active-ring-track"
+            />
+            <circle
+              cx="10"
+              cy="10"
+              r="7.5"
+              fill="none"
+              stroke="#fafafa"
+              strokeWidth="2.4"
+              strokeDasharray={ringCircumference}
+              strokeDashoffset={ringOffset}
+              strokeLinecap="round"
+              className="home-active-ring-fill transition-all duration-500"
+            />
+          </svg>
+          <span className="text-[12px] font-mono font-semibold text-[#a1a1aa] tabular-nums">
+            {completedTodayCount}/{safeGoal}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onStreakClick}
+          className="flex items-center gap-1 rounded-full px-2 py-1 hover:bg-[#18181b] transition-colors cursor-pointer"
+          title={`${streakDays} ${streakDays === 1 ? t.ligaDay : t.ligaDays} ${t.topStreakSuffix}`}
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill={streakActive ? 'currentColor' : 'none'}
+            stroke="currentColor"
+            strokeWidth="1.9"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className={`shrink-0 ${streakActive ? 'streak-flame-active' : 'text-[#fafafa]'}`}
+          >
+            <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
+          </svg>
+          <span className="text-[14.5px] font-semibold text-[#fafafa] tabular-nums">{streakDays}</span>
+        </button>
+      </div>
     </div>
   );
 };

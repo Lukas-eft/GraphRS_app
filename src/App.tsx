@@ -2001,12 +2001,23 @@ export function App() {
                   currentUserId={userId}
                   streakDays={liveStreakDays}
                   streakActive={isStreakActiveToday}
+                  dailyLessonsGoal={workspace.profile.daily_lessons_goal}
+                  completedTodayCount={completedTodayCount}
                   onSelectCourse={handleSelectCourse}
                   onRequestLeaveCourse={(course) => {
                     playTapSound();
                     setPendingLeaveCourse(course);
                   }}
                   onOpenAddCourse={() => setAddCourseOpen(true)}
+                  onDailyGoalClick={() => {
+                    const goal = Math.max(1, workspace.profile.daily_lessons_goal);
+                    const rem = Math.max(0, goal - completedTodayCount);
+                    showToast(
+                      rem === 0
+                        ? `${t.homeGoalDoneTitle} (${completedTodayCount}/${goal})`
+                        : `${t.homeDailyGoal}: ${completedTodayCount}/${goal} · ${t.homeGoalLeftPrefix} ${rem} ${rem === 1 ? t.homeGoalLesson : t.homeGoalLessons}`
+                    );
+                  }}
                   onStreakClick={() => {
                     if (isStreakActiveToday) {
                       showToast(

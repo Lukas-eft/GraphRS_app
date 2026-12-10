@@ -85,54 +85,19 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const activeNodeRef = useRef<HTMLButtonElement>(null);
   const { lang, t } = useI18n();
   const orderedLessons = useMemo(() => {
-    const sorted = [...lessons].sort((a, b) => {
+    return [...lessons].sort((a, b) => {
       const secDiff = (a.section_index ?? 1) - (b.section_index ?? 1);
       return secDiff !== 0 ? secDiff : a.sort_order - b.sort_order;
     });
+  }, [lessons]);
 
-    if (recentMistakes.length === 0 || !onStartMistakesPractice || sorted.length === 0) {
-      return sorted;
-    }
-
-    const uniqueMistakeCount = Math.min(
+  const uniqueMistakeCount = useMemo(() => {
+    if (recentMistakes.length === 0 || !onStartMistakesPractice) return 0;
+    return Math.min(
       6,
       new Set(recentMistakes.map((m) => `${m.lesson_id}:${m.question_index}`)).size
     );
-    if (uniqueMistakeCount === 0) return sorted;
-
-    const firstIncompleteIdx = sorted.findIndex((l) => lessonProgress[l.id]?.status !== 'completed');
-    const insertIdx = firstIncompleteIdx >= 0 ? firstIncompleteIdx : sorted.length;
-    const anchorLesson = sorted[Math.min(insertIdx, sorted.length - 1)];
-
-    const mistakesNode: Lesson = {
-      id: '__mistakes_practice__',
-      course_id: anchorLesson.course_id,
-      section_index: anchorLesson.section_index ?? 1,
-      section_title: anchorLesson.section_title,
-      unit_label: lang === 'en' ? 'Review' : lang === 'ru' ? 'Повтор' : 'Wiederholung',
-      title:
-        lang === 'en'
-          ? 'Practice weak spots'
-          : lang === 'ru'
-          ? 'Тренировка ошибок'
-          : 'Deine Schwächen üben',
-      subtitle: '',
-      duration_minutes: Math.max(3, uniqueMistakeCount),
-      xp_reward: 30,
-      node_type: 'lesson',
-      related_tutorial_id: null,
-      sort_order: anchorLesson.sort_order - 0.5,
-      questions: Array.from({ length: uniqueMistakeCount }, () => ({
-        prompt: '',
-        formula: '',
-        options: [],
-        correctAnswer: '',
-        explanation: '',
-      })),
-    };
-
-    return [...sorted.slice(0, insertIdx), mistakesNode, ...sorted.slice(insertIdx)];
-  }, [lessons, recentMistakes, onStartMistakesPractice, lessonProgress, lang]);
+  }, [recentMistakes, onStartMistakesPractice]);
 
   const sections = useMemo<MapSection[]>(() => {
     const map = new Map<number, MapSection>();
@@ -201,13 +166,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
   // Keep saved scroll position updated when switching course or clicking Home tab while on Home
   useEffect(() => {
     void scrollTrigger;
-  }, [scrollTrigger]);
-
-  const remainingToday = Math.max(0, dailyLessonsGoal - completedTodayCount);
-  const dailyPct = Math.min(
-    100,
-    Math.round((completedTodayCount / Math.max(1, dailyLessonsGoal)) * 100)
-  );
+    void dailyLessonsGoal;
+    void completedTodayCount;
+  }, [scrollTrigger, dailyLessonsGoal, completedTodayCount]);
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
@@ -229,6 +190,66 @@ export const HomeView: React.FC<HomeViewProps> = ({
         }}
         className="animate-view-enter flex-1 overflow-y-auto no-scrollbar px-5 pt-1 pb-36 space-y-6 max-w-[540px] mx-auto w-full"
       >
+        {/* Dedicated, collision-free Weaknesses Practice card above the path */}
+        {uniqueMistakeCount > 0 && onStartMistakesPractice && (
+          <button
+            type="button"
+            onClick={onStartMistakesPractice}
+            className="w-full rounded-2xl border border-[#27272a] bg-[#141416] hover:bg-[#18181b] hover:border-[#3f3f46] px-4 py-3.5 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-full bg-[#fafafa] text-[#18181b] flex items-center justify-center shrink-0">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M14.4 14.4 9.6 9.6" />
+                  <path d="M18.657 21.485a2 2 0 1 1-2.829-2.828l-1.767 1.768a2 2 0 1 1-2.829-2.829l6.364-6.364a2 2 0 1 1 2.829 2.829l-1.768 1.767a2 2 0 1 1 2.828 2.829z" />
+                  <path d="m21.5 21.5-1.4-1.4" />
+                  <path d="M3.9 3.9 2.5 2.5" />
+                  <path d="M6.404 12.768a2 2 0 1 1-2.829-2.829l1.768-1.767a2 2 0 1 1-2.828-2.829l2.828-2.828a2 2 0 1 1 2.829 2.828l1.767-1.768a2 2 0 1 1 2.829 2.829z" />
+                </svg>
+              </div>
+              <div className="min-w-0">
+                <p className="text-[13.5px] font-semibold text-[#fafafa] truncate">
+                  {lang === 'en'
+                    ? 'Practice weak spots'
+                    : lang === 'ru'
+                    ? 'Тренировка ошибок'
+                    : 'Deine Schwächen üben'}
+                </p>
+                <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">
+                  {uniqueMistakeCount}{' '}
+                  {lang === 'en' ? 'tasks' : lang === 'ru' ? 'зад.' : 'Aufgaben'} ·{' '}
+                  {Math.max(3, uniqueMistakeCount)} Min.
+                </p>
+              </div>
+            </div>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="text-[#a1a1aa] shrink-0"
+            >
+              <path d="M5 12h14" />
+              <path d="m12 5 7 7-7 7" />
+            </svg>
+          </button>
+        )}
+
         <div>
           <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
             {t.homePath}
@@ -257,26 +278,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
           const secLocked =
             !secDone && !secHasActive && Boolean(activeLesson) && section.sectionIndex > activeSecIdx;
           const secHeight = Math.max(248, totalSec * STEP_Y + 62);
-
-          // Place "Dein Tagesziel" strictly on a non-bonus, non-active neighbor node
-          const activeLocalIdx = section.lessons.findIndex((l) => l.id === activeLesson?.id);
-          let dailyLocalIdx = -1;
-          if (secHasActive && totalSec >= 3) {
-            if (activeLocalIdx + 1 < totalSec - 1) {
-              dailyLocalIdx = activeLocalIdx + 1;
-            } else if (activeLocalIdx - 1 >= 0) {
-              dailyLocalIdx = activeLocalIdx - 1;
-            }
-          }
-          const dailyPos =
-            dailyLocalIdx >= 0
-              ? getNodePosition(
-                  dailyLocalIdx,
-                  totalSec,
-                  section.lessons[dailyLocalIdx].node_type === 'bonus'
-                )
-              : null;
-          const dailyOnRight = dailyPos ? dailyPos.x < 175 : false;
 
           return (
             <div key={section.sectionIndex} className="space-y-4">
@@ -375,152 +376,71 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   const leftPct = `${(pos.x / 350) * 100}%`;
 
                   if (isActive) {
-                    const isMistakesNode = lesson.id === '__mistakes_practice__';
-                    const handleOpenActive = () => {
-                      if (isMistakesNode && onStartMistakesPractice) {
-                        onStartMistakesPractice();
-                      } else {
-                        onStartLesson(lesson);
-                      }
-                    };
-                    const calloutOnRight = pos.x <= 175;
-                    const isFinalBonus = isBonus && idx === totalSec - 1;
-                    const showSideCard = !isFinalBonus;
                     return (
                       <React.Fragment key={lesson.id}>
                         <button
                           ref={activeNodeRef}
                           type="button"
-                          onClick={handleOpenActive}
-                          style={{ left: leftPct, top: `${pos.y - 46}px` }}
+                          onClick={() => onStartLesson(lesson)}
+                          style={{ left: leftPct, top: `${pos.y - 44}px` }}
                           className="absolute -translate-x-1/2 flex flex-col items-center group cursor-pointer z-10"
                         >
-                          <div className="relative w-[92px] h-[92px] flex items-center justify-center">
+                          <div className="relative w-[88px] h-[88px] flex items-center justify-center">
                             <svg
-                              viewBox="0 0 92 92"
+                              viewBox="0 0 88 88"
                               className="absolute inset-0 w-full h-full -rotate-90"
                             >
                               <circle
-                                cx="46"
-                                cy="46"
-                                r="43"
+                                cx="44"
+                                cy="44"
+                                r="41"
                                 fill="none"
-                                stroke="#27272a"
-                                strokeWidth="2"
+                                stroke="rgba(255,255,255,0.08)"
+                                strokeWidth="2.2"
                                 className="home-active-ring-track"
                               />
                               <circle
-                                cx="46"
-                                cy="46"
-                                r="43"
+                                cx="44"
+                                cy="44"
+                                r="41"
                                 fill="none"
                                 stroke="#fafafa"
                                 strokeWidth="2.5"
-                                strokeDasharray="270"
+                                strokeDasharray="258"
                                 strokeDashoffset={Math.round(
-                                  270 - (270 * Math.max(8, overallProgressPct)) / 100
+                                  258 - (258 * Math.max(8, overallProgressPct)) / 100
                                 )}
                                 strokeLinecap="round"
                                 className="home-active-ring-fill"
                               />
                             </svg>
-                            <div className="home-star-btn w-[62px] h-[58px] -mt-[5px] rounded-[24px] bg-[#fafafa] text-[#18181b] flex items-center justify-center tactile-star-shadow group-hover:scale-105 group-active:translate-y-0.5 transition-transform">
-                              {isMistakesNode ? (
-                                <svg
-                                  xmlns="http://www.w3.org/2000/svg"
-                                  width="23"
-                                  height="23"
-                                  viewBox="0 0 24 24"
-                                  fill="none"
-                                  stroke="currentColor"
-                                  strokeWidth="2.2"
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                >
-                                  <path d="M14.4 14.4 9.6 9.6" />
-                                  <path d="M18.657 21.485a2 2 0 1 1-2.829-2.828l-1.767 1.768a2 2 0 1 1-2.829-2.829l6.364-6.364a2 2 0 1 1 2.829 2.829l-1.768 1.767a2 2 0 1 1 2.828 2.829z" />
-                                  <path d="m21.5 21.5-1.4-1.4" />
-                                  <path d="M3.9 3.9 2.5 2.5" />
-                                  <path d="M6.404 12.768a2 2 0 1 1-2.829-2.829l1.768-1.767a2 2 0 1 1-2.828-2.829l2.828-2.828a2 2 0 1 1 2.829 2.828l1.767-1.768a2 2 0 1 1 2.829 2.829z" />
-                                </svg>
-                              ) : (
-                                <svg
-                                  xmlns="http://www.w3.org/2000/svg"
-                                  width="23"
-                                  height="23"
-                                  viewBox="0 0 24 24"
-                                  fill="currentColor"
-                                  stroke="currentColor"
-                                  strokeWidth="1.2"
-                                  strokeLinejoin="round"
-                                >
-                                  <polygon points="12 2.5 14.9 8.4 21.4 9.3 16.7 13.9 17.8 20.4 12 17.3 6.2 20.4 7.3 13.9 2.6 9.3 9.1 8.4 12 2.5" />
-                                </svg>
-                              )}
+                            <div className="home-star-btn w-[64px] h-[64px] rounded-full bg-[#fafafa] text-[#18181b] flex items-center justify-center tactile-star-shadow group-hover:scale-105 group-active:translate-y-0.5 transition-transform">
+                              <svg
+                                xmlns="http://www.w3.org/2000/svg"
+                                width="23"
+                                height="23"
+                                viewBox="0 0 24 24"
+                                fill="currentColor"
+                                stroke="currentColor"
+                                strokeWidth="1.2"
+                                strokeLinejoin="round"
+                              >
+                                <polygon points="12 2.5 14.9 8.4 21.4 9.3 16.7 13.9 17.8 20.4 12 17.3 6.2 20.4 7.3 13.9 2.6 9.3 9.1 8.4 12 2.5" />
+                              </svg>
                             </div>
                           </div>
                           <span className="mt-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[#fafafa]">
                             {t.homeStart}
                           </span>
-                          {isFinalBonus && (
-                            <span className="mt-0.5 max-w-[200px] truncate text-[11px] font-medium text-[#a1a1aa]">
-                              {lesson.title}
-                            </span>
-                          )}
+                          <span className="mt-0.5 max-w-[168px] truncate text-[11px] font-medium text-[#a1a1aa]">
+                            {lesson.title}
+                          </span>
                         </button>
-
-                        {showSideCard && (
-                          <button
-                            type="button"
-                            onClick={handleOpenActive}
-                            style={{ top: `${Math.max(4, pos.y - 44)}px` }}
-                            className={`absolute ${
-                              calloutOnRight ? 'right-0' : 'left-0'
-                            } w-[124px] sm:w-[132px] text-left rounded-2xl border border-[#27272a] bg-[#141416] hover:border-[#3f3f46] p-2.5 sm:p-3 transition-colors cursor-pointer z-10`}
-                          >
-                            <p className="text-[9px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
-                              {isMistakesNode
-                                ? lesson.unit_label
-                                : lang === 'en'
-                                ? 'Up next'
-                                : lang === 'ru'
-                                ? 'Далее'
-                                : "Weiter geht's"}
-                            </p>
-                            <p className="text-[12px] sm:text-[12.5px] font-bold text-[#fafafa] mt-1 leading-snug break-words">
-                              {lesson.title}
-                            </p>
-                            <div className="flex items-center justify-between gap-1 mt-2 text-[10.5px] text-[#a1a1aa]">
-                              <span>
-                                {lesson.questions.length}{' '}
-                                {lang === 'en' ? 'tasks' : lang === 'ru' ? 'зад.' : 'Aufg.'} ·{' '}
-                                {lesson.duration_minutes}m
-                              </span>
-                              <svg
-                                xmlns="http://www.w3.org/2000/svg"
-                                width="12"
-                                height="12"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="2.2"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                className="text-[#fafafa] shrink-0"
-                              >
-                                <path d="M5 12h14" />
-                                <path d="m12 5 7 7-7 7" />
-                              </svg>
-                            </div>
-                          </button>
-                        )}
                       </React.Fragment>
                     );
                   }
 
                   if (isCompleted) {
-                    const showCongrats =
-                      idx === secCompletedCount - 1 && idx !== dailyLocalIdx && !(isBonus && idx === totalSec - 1);
                     return (
                       <React.Fragment key={lesson.id}>
                         <div
@@ -543,16 +463,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
                             <polyline points="20 6 9 17 4 12" />
                           </svg>
                         </div>
-                        {showCongrats && (
-                          <span
-                            style={{ top: `${pos.y - 9}px` }}
-                            className={`pointer-events-none absolute ${
-                              pos.x < 175 ? 'right-4 text-right' : 'left-4 text-left'
-                            } text-[12px] font-medium text-[#a1a1aa]`}
-                          >
-                            {t.homeWellDone}
-                          </span>
-                        )}
                       </React.Fragment>
                     );
                   }
@@ -625,43 +535,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     </React.Fragment>
                   );
                 })}
-
-                {/* Side Widget: Dein Tagesziel (strictly opposite its anchor node, zero overlap) */}
-                {secHasActive && dailyPos && (
-                  <div
-                    style={{ top: `${dailyPos.y - 26}px` }}
-                    className={`absolute ${
-                      dailyOnRight ? 'right-0 text-right' : 'left-0 text-left'
-                    } w-[134px] space-y-1.5 pointer-events-none`}
-                  >
-                    <p className="text-[12px] font-semibold text-[#e4e4e7]">{t.homeDailyGoal}</p>
-                    <p className="text-[11px] text-[#a1a1aa] leading-relaxed">
-                      {remainingToday === 0 ? (
-                        <>
-                          {t.homeGoalDoneTitle}
-                          <br />
-                          {t.homeGoalDoneSub}
-                        </>
-                      ) : (
-                        <>
-                          {t.homeGoalLeftPrefix} {remainingToday} {remainingToday === 1 ? t.homeGoalLesson : t.homeGoalLessons}.
-                          <br />
-                          {t.homeGoalAlmostThere}
-                        </>
-                      )}
-                    </p>
-                    <div
-                      className={`h-1.5 w-24 rounded-full bg-[#27272a] overflow-hidden mt-2 ${
-                        dailyOnRight ? 'ml-auto' : ''
-                      }`}
-                    >
-                      <div
-                        className="progress-bar-fill h-full rounded-full bg-[#a1a1aa] transition-all duration-500"
-                        style={{ width: `${Math.max(12, dailyPct)}%` }}
-                      />
-                    </div>
-                  </div>
-                )}
               </div>
             </div>
           );
