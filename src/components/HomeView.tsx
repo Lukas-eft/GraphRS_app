@@ -357,10 +357,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
                       <path
                         key={`${lesson.id}-path`}
                         d={`M${p1.x} ${p1.y + 30} C ${p1.x} ${midY + 14}, ${p2.x} ${midY - 14}, ${p2.x} ${p2.y - 30}`}
-                        stroke={isDone ? '#52525b' : '#27272a'}
-                        strokeWidth="3"
+                        stroke={isDone ? '#a1a1aa' : '#27272a'}
+                        strokeWidth={isDone ? '3' : '2.5'}
                         strokeLinecap="round"
-                        strokeDasharray="6 8"
+                        strokeDasharray={isDone ? undefined : '6 8'}
                       />
                     );
                   })}
@@ -447,7 +447,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                           style={{ left: leftPct, top: `${pos.y - 32}px` }}
                           title={`${lesson.title} · Abgeschlossen`}
                           aria-label={`${lesson.title} abgeschlossen`}
-                          className="absolute -translate-x-1/2 w-16 h-16 rounded-full border border-[#3f3f46] bg-[#27272a] flex items-center justify-center text-[#fafafa] cursor-default"
+                          className="absolute -translate-x-1/2 w-16 h-16 rounded-full border border-[#52525b] bg-[#27272a] shadow-[0_3px_12px_rgba(0,0,0,0.35)] flex items-center justify-center text-[#fafafa] cursor-default"
                         >
                           <svg
                             xmlns="http://www.w3.org/2000/svg"
@@ -486,7 +486,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                           }
                         }}
                         style={{ left: leftPct, top: `${pos.y - 32}px` }}
-                        className="absolute -translate-x-1/2 w-16 h-16 rounded-full border border-[#27272a] bg-[#141416] hover:border-[#3f3f46] flex items-center justify-center text-[#71717a] transition-colors cursor-pointer"
+                        className="absolute -translate-x-1/2 w-16 h-16 rounded-full border border-[#27272a]/70 bg-[#0e0e10] opacity-75 hover:opacity-100 hover:border-[#3f3f46] flex items-center justify-center text-[#52525b] transition-all cursor-pointer"
                         title={lesson.title}
                       >
                         {isBonus ? (
