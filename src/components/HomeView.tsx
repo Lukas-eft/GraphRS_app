@@ -437,19 +437,41 @@ export const HomeView: React.FC<HomeViewProps> = ({
                           style={{ left: '4%', right: '56%', top: `${pos.y}px` }}
                           className="pointer-events-none absolute -translate-y-1/2 flex flex-col items-center justify-center"
                         >
-                          <div className="relative mb-1 flex flex-col items-center">
-                            <div className="rounded-full border border-[#27272a] bg-[#141416] px-2.5 py-0.5 font-mono text-[11px] font-semibold tracking-tight text-[#e4e4e7]">
+                          <div className="relative -mb-1 flex items-center justify-center">
+                            <svg
+                              viewBox="0 0 120 68"
+                              className="w-[106px] h-[60px] overflow-visible"
+                              aria-hidden="true"
+                            >
+                              <path
+                                d="M30 42 C18 42 12 35 13 26 C13 18 20 12 29 12 C33 5 43 3 52 7 C59 2 72 3 78 10 C89 8 101 14 103 24 C109 29 107 40 97 42 C94 46 86 48 79 45 C73 49 62 49 56 45 C48 49 36 48 30 42 Z"
+                                className="fill-[#141416] stroke-[#3f3f46]"
+                                strokeWidth="1.6"
+                                strokeLinejoin="round"
+                              />
+                              <circle
+                                cx="49"
+                                cy="54"
+                                r="3.6"
+                                className="fill-[#141416] stroke-[#3f3f46]"
+                                strokeWidth="1.5"
+                              />
+                              <circle
+                                cx="54"
+                                cy="62"
+                                r="2.2"
+                                className="fill-[#141416] stroke-[#3f3f46]"
+                                strokeWidth="1.4"
+                              />
+                            </svg>
+                            <span className="absolute top-[16px] left-1/2 -translate-x-1/2 whitespace-nowrap font-mono text-[10.5px] font-semibold tracking-tight text-[#fafafa]">
                               1 + 1 = 3
-                            </div>
-                            <div className="mt-1 flex flex-col items-center gap-0.5 -translate-x-2">
-                              <span className="w-1.5 h-1.5 rounded-full border border-[#27272a] bg-[#141416]" />
-                              <span className="w-1 h-1 rounded-full border border-[#27272a] bg-[#141416] translate-x-1" />
-                            </div>
+                            </span>
                           </div>
                           <PiMascot
                             state="thinking"
                             theme="currentColor"
-                            size={70}
+                            size={66}
                             className="text-[#fafafa]"
                           />
                         </div>
@@ -457,26 +479,26 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
                       {showDailyGoalWidget && (
                         <div
-                          style={{ left: '53%', right: '1%', top: `${pos.y}px` }}
-                          className="pointer-events-none absolute -translate-y-1/2 rounded-2xl border border-[#27272a] bg-[#141416] px-3 py-2.5"
+                          style={{ left: '56%', right: '2%', top: `${pos.y}px` }}
+                          className="pointer-events-none absolute -translate-y-1/2 rounded-xl border border-[#27272a] bg-[#141416] px-2.5 py-2"
                         >
-                          <p className="text-[11.5px] font-semibold text-[#fafafa] leading-tight">
+                          <p className="text-[11px] font-semibold text-[#fafafa] leading-tight">
                             {t.homeDailyGoal}
                           </p>
-                          <p className="mt-1 text-[10.5px] text-[#a1a1aa] leading-snug">
+                          <p className="mt-0.5 text-[10px] text-[#a1a1aa] leading-snug">
                             {remainingToday === 0
                               ? lang === 'en'
-                                ? 'Goal reached today!'
+                                ? 'Goal reached!'
                                 : lang === 'ru'
-                                ? 'Цель на сегодня выполнена!'
-                                : 'Tagesziel erreicht!'
+                                ? 'Цель выполнена!'
+                                : 'Ziel erreicht!'
                               : lang === 'en'
-                              ? `${remainingToday} ${remainingToday === 1 ? 'lesson' : 'lessons'} left.`
+                              ? `${remainingToday} ${remainingToday === 1 ? 'lesson' : 'lessons'} left`
                               : lang === 'ru'
                               ? `Осталось: ${remainingToday}`
-                              : `Noch ${remainingToday} ${remainingToday === 1 ? 'Lektion' : 'Lektionen'}.`}
+                              : `Noch ${remainingToday} ${remainingToday === 1 ? 'Lektion' : 'Lektionen'}`}
                           </p>
-                          <div className="mt-2 h-1.5 w-full rounded-full bg-[#27272a] overflow-hidden">
+                          <div className="mt-1.5 h-1 w-full rounded-full bg-[#27272a] overflow-hidden">
                             <div
                               className="h-full rounded-full bg-[#fafafa] transition-all duration-300"
                               style={{ width: `${Math.max(goalPct, completedTodayCount > 0 ? 12 : 6)}%` }}
