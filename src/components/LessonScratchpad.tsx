@@ -768,55 +768,6 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
-          {mode === 'draw' && (
-            <button
-              type="button"
-              onClick={() => setPencilOnlyMode(!pencilOnly)}
-              aria-pressed={pencilOnly}
-              title={
-                pencilOnly
-                  ? lang === 'en'
-                    ? 'Apple Pencil mode on (palm rejection active — click to allow finger drawing)'
-                    : lang === 'ru'
-                    ? 'Режим стилуса вкл. (защита от ладони активна)'
-                    : 'Nur Apple Pencil aktiv (Handballenerkennung an — tippen für Finger)'
-                  : lang === 'en'
-                  ? 'Finger & Pencil drawing (click for Pencil-only palm rejection)'
-                  : lang === 'ru'
-                  ? 'Рисование пальцем и стилусом (нажмите для режима только стилус)'
-                  : 'Finger & Stift aktiv (tippen für Nur-Apple-Pencil-Modus)'
-              }
-              aria-label={
-                lang === 'en'
-                  ? 'Toggle Apple Pencil only mode'
-                  : lang === 'ru'
-                  ? 'Переключить режим только стилус'
-                  : 'Nur-Apple-Pencil-Modus umschalten'
-              }
-              className={`h-6 px-1.5 rounded-lg border inline-flex items-center gap-1 text-[10.5px] font-medium transition-colors cursor-pointer ${
-                pencilOnly
-                  ? 'keep-dark-btn border-[#fafafa] bg-[#fafafa] text-[#18181b]'
-                  : 'border-[#27272a] bg-[#09090b] text-[#a1a1aa] hover:text-[#fafafa] hover:bg-[#18181b]'
-              }`}
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="11"
-                height="11"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.1"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="shrink-0"
-              >
-                <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
-                <path d="m15 5 4 4" />
-              </svg>
-              <span className="hidden sm:inline">Pencil</span>
-            </button>
-          )}
           {mode === 'draw' && strokeCount > 0 && (
             <button
               type="button"
