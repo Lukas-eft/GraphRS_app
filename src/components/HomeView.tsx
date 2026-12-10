@@ -435,12 +435,21 @@ export const HomeView: React.FC<HomeViewProps> = ({
                       {showMiddleLeftPi && (
                         <div
                           style={{ left: '4%', right: '56%', top: `${pos.y}px` }}
-                          className="pointer-events-none absolute -translate-y-1/2 flex items-center justify-center"
+                          className="pointer-events-none absolute -translate-y-1/2 flex flex-col items-center justify-center"
                         >
+                          <div className="relative mb-1 flex flex-col items-center">
+                            <div className="rounded-full border border-[#27272a] bg-[#141416] px-2.5 py-0.5 font-mono text-[11px] font-semibold tracking-tight text-[#e4e4e7]">
+                              1 + 1 = 3
+                            </div>
+                            <div className="mt-1 flex flex-col items-center gap-0.5 -translate-x-2">
+                              <span className="w-1.5 h-1.5 rounded-full border border-[#27272a] bg-[#141416]" />
+                              <span className="w-1 h-1 rounded-full border border-[#27272a] bg-[#141416] translate-x-1" />
+                            </div>
+                          </div>
                           <PiMascot
-                            state={secDone || isCompleted ? 'happy' : 'default'}
+                            state="thinking"
                             theme="currentColor"
-                            size={76}
+                            size={70}
                             className="text-[#fafafa]"
                           />
                         </div>
