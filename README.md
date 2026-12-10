@@ -152,7 +152,7 @@ GraphRS_app/
 
 ---
 
-## Supported by
+## Thank You for Your Offer of Support
 
 <div align="center">
   <a href="https://www.welectron.com" target="_blank" rel="noopener noreferrer">
