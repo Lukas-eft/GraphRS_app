@@ -542,6 +542,50 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               />
             </button>
           </div>
+
+          {/* Schwächen üben (optional) */}
+          {(() => {
+            const weaknessEnabled = profile.show_weakness_practice !== false;
+            return (
+              <div className="px-4 py-3.5 flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-[13.5px] font-medium text-[#fafafa]">
+                    {pickLang('Schwächen üben', 'Practice weak spots', 'Тренировка ошибок', lang)}
+                  </p>
+                  <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">
+                    {pickLang(
+                      'Fehler-Wiederholung auf dem Lernpfad anzeigen',
+                      'Show weakness review card on the learning path',
+                      'Показывать повторение ошибок на пути обучения',
+                      lang
+                    )}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={weaknessEnabled}
+                  onClick={() =>
+                    onUpdateProfile(
+                      { show_weakness_practice: !weaknessEnabled },
+                      !weaknessEnabled
+                        ? pickLang('Schwächen üben aktiviert', 'Weakness practice enabled', 'Тренировка ошибок включена', lang)
+                        : pickLang('Schwächen üben ausgeblendet', 'Weakness practice hidden', 'Тренировка ошибок скрыта', lang)
+                    )
+                  }
+                  className={`relative w-10 h-6 rounded-full transition-colors cursor-pointer shrink-0 ${
+                    weaknessEnabled ? 'bg-[#fafafa]' : 'bg-[#27272a]'
+                  }`}
+                >
+                  <span
+                    className={`absolute top-0.5 w-5 h-5 rounded-full transition-all ${
+                      weaknessEnabled ? 'right-0.5 bg-[#09090b]' : 'left-0.5 bg-[#a1a1aa]'
+                    }`}
+                  />
+                </button>
+              </div>
+            );
+          })()}
         </div>
       </div>
 

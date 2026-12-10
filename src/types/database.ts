@@ -13,6 +13,7 @@ export interface Profile {
   daily_reminder: boolean;
   sound_effects: boolean;
   haptic_feedback: boolean;
+  show_weakness_practice?: boolean;
   theme: 'dark' | 'light';
   active_course_id: string;
   streak_days: number;

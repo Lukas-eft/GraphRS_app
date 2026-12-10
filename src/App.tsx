@@ -2082,7 +2082,11 @@ export function App() {
                 course={activeCourse}
                 lessons={activeCourseLessons}
                 lessonProgress={workspace.lessonProgress}
-                recentMistakes={mistakesPausedAfterPractice ? [] : activeCourseMistakes}
+                recentMistakes={
+                  mistakesPausedAfterPractice || workspace.profile.show_weakness_practice === false
+                    ? []
+                    : activeCourseMistakes
+                }
                 dailyLessonsGoal={workspace.profile.daily_lessons_goal}
                 completedTodayCount={completedTodayCount}
                 scrollTrigger={homeScrollTrigger}
