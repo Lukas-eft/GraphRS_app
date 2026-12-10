@@ -344,9 +344,10 @@ export const LessonModal: React.FC<LessonModalProps> = ({
     }
   };
 
-  const progressPct = finished
-    ? 100
-    : Math.round((completedCount / Math.max(1, baseQuestions.length)) * 100);
+  const activeSegmentIdx = Math.min(
+    completedCount,
+    Math.max(0, baseQuestions.length - 1)
+  );
 
   const handleAskPiExplain = () => {
     if (!currentQ || !selectedOption || !onAskPiExplain) return;
@@ -586,12 +587,30 @@ export const LessonModal: React.FC<LessonModalProps> = ({
       ) : (
         <div className="flex-1 min-h-0 px-4 py-3 flex flex-col gap-2.5 overflow-hidden bg-[#09090b] max-w-[680px] mx-auto w-full">
           <div className="space-y-2.5 shrink-0">
-            {/* Progress bar */}
-            <div className="h-1.5 w-full rounded-full bg-[#27272a] overflow-hidden">
-              <div
-                className="progress-bar-fill h-full rounded-full bg-[#fafafa] transition-all duration-300"
-                style={{ width: `${Math.max(8, progressPct)}%` }}
-              />
+            {/* Segmented Dotted Progress Bar */}
+            <div
+              className="flex items-center gap-1.5 w-full"
+              role="progressbar"
+              aria-valuenow={completedCount}
+              aria-valuemin={0}
+              aria-valuemax={baseQuestions.length}
+            >
+              {baseQuestions.map((_, idx) => {
+                const isDoneSeg = idx < completedCount;
+                const isCurrentSeg = !finished && idx === activeSegmentIdx;
+                return (
+                  <div
+                    key={idx}
+                    className={`h-1.5 flex-1 rounded-full transition-all duration-300 ${
+                      isDoneSeg
+                        ? 'progress-bar-fill bg-[#fafafa]'
+                        : isCurrentSeg
+                        ? 'progress-bar-fill bg-[#fafafa] shadow-[0_0_8px_rgba(255,255,255,0.4)]'
+                        : 'bg-[#27272a]'
+                    }`}
+                  />
+                );
+              })}
             </div>
 
             {/* Top Feedback Card (clean monochrome layout, no UI shifting) */}
