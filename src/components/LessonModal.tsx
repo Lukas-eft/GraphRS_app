@@ -715,8 +715,13 @@ export const LessonModal: React.FC<LessonModalProps> = ({
 
             {/* Mascot + Question Header */}
             <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-2xl border border-[#27272a] bg-[#141416] flex items-center justify-center shrink-0">
-                <PiMascot state={mascotMood} theme={theme} size={40} />
+              <div className="flex items-center justify-center shrink-0">
+                <PiMascot
+                  state={mascotMood}
+                  theme="currentColor"
+                  size={62}
+                  className="text-[#fafafa]"
+                />
               </div>
               <div className="min-w-0 flex-1">
                 <h3 className="text-[15.5px] font-bold text-[#fafafa] leading-snug">
