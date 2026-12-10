@@ -164,6 +164,7 @@ GraphRS_app/
 
 - **Sebastian Helmel**
 - **Lyska Radovskii**
+- *…and many more*
 
 ---
 
