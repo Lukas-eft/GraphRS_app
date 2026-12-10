@@ -79,8 +79,8 @@ export interface LessonQuestion {
   prompt: string;
   formula: string;
   tableData?: {
-    x: string[];
-    fx: string[];
+    x: Array<string | number>;
+    fx: Array<string | number>;
   };
   options: string[];
   correctAnswer: string;
