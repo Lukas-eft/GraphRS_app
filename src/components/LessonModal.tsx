@@ -35,14 +35,16 @@ interface LessonModalProps {
 function deduplicateOptions(options: string[], correctAnswer: string): string[] {
   const seen = new Set<string>();
   const unique: string[] = [];
-  for (const opt of options) {
+  for (const rawOpt of options) {
+    const opt = String(rawOpt ?? '');
     if (!seen.has(opt)) {
       seen.add(opt);
       unique.push(opt);
     }
   }
-  if (correctAnswer && !seen.has(correctAnswer)) {
-    unique.unshift(correctAnswer);
+  const safeCorrect = String(correctAnswer ?? '');
+  if (safeCorrect && !seen.has(safeCorrect)) {
+    unique.unshift(safeCorrect);
   }
   return unique;
 }
@@ -53,7 +55,7 @@ function deduplicateOptions(options: string[], correctAnswer: string): string[] 
  * and returns normalized accepted answers if eligible.
  */
 function extractCleanTypedAnswers(rawAnswer: string): string[] | null {
-  const stripped = rawAnswer.replace(/^\$+|\$+$/g, '').trim();
+  const stripped = String(rawAnswer ?? '').replace(/^\$+|\$+$/g, '').trim();
   if (!stripped || stripped.length > 24) return null;
 
   // 1. Plain integer, decimal, or simple fraction: e.g. -4, 12.5, 3,5, 3/4, -7/2
@@ -165,6 +167,8 @@ export const LessonModal: React.FC<LessonModalProps> = ({
     setTypedError(null);
     setHintRevealed(false);
     setFirstTryCorrectCount(0);
+    setSkipMistakesCount(0);
+    setSkipTestFailed(false);
     setWrongIndices(new Set());
     setMascotMood('thinking');
     setFinished(false);
@@ -273,6 +277,8 @@ export const LessonModal: React.FC<LessonModalProps> = ({
     setTypedError(null);
     setHintRevealed(false);
     setFirstTryCorrectCount(0);
+    setSkipMistakesCount(0);
+    setSkipTestFailed(false);
     setWrongIndices(new Set());
     setSkipMistakesCount(0);
     setSkipTestFailed(false);
@@ -711,7 +717,9 @@ export const LessonModal: React.FC<LessonModalProps> = ({
             )}
 
             {/* Optional Value Table (LaTeX Headers & Values) */}
-            {currentQ?.tableData && (
+            {currentQ?.tableData &&
+              Array.isArray(currentQ.tableData.x) &&
+              Array.isArray(currentQ.tableData.fx) && (
               <div className="rounded-2xl border border-[#27272a] bg-[#141416] overflow-hidden text-xs">
                 <div
                   className="grid border-b border-[#27272a] text-[#a1a1aa]"
@@ -731,7 +739,7 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                           : 'text-[#fafafa] font-semibold'
                       }`}
                     >
-                      <MathFormula math={val} />
+                      <MathFormula math={String(val ?? '')} />
                     </div>
                   ))}
                 </div>
@@ -745,7 +753,8 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                     <MathFormula math="f(x)" />
                   </div>
                   {currentQ.tableData.fx.map((val, i) => {
-                    const isBlank = val === '?';
+                    const cellStr = String(val ?? '');
+                    const isBlank = cellStr.trim() === '?';
                     return (
                       <div
                         key={i}
@@ -753,7 +762,9 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                           i < currentQ.tableData!.fx.length - 1 ? 'border-r border-[#27272a]' : ''
                         } ${isBlank ? 'font-bold bg-[#27272a]/70' : ''}`}
                       >
-                        <MathFormula math={isBlank && isCorrect ? currentQ.correctAnswer : val} />
+                        <MathFormula
+                          math={isBlank && isCorrect ? String(currentQ.correctAnswer ?? '') : cellStr}
+                        />
                       </div>
                     );
                   })}

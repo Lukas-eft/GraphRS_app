@@ -64,7 +64,7 @@ const MATH_ALLOWED_WORDS = new Set([
  * Converts Unicode / plain-text math notation into clean LaTeX for KaTeX.
  * If the string already contains LaTeX commands (\frac, \sqrt, etc.), preserves them cleanly.
  */
-export function toLatex(input: string): string {
+export function toLatex(input: string | number | null | undefined): string {
   let s = String(input ?? '').trim();
 
   // Strip surrounding $...$ if passed directly into MathFormula
@@ -168,8 +168,8 @@ export function toLatex(input: string): string {
 /**
  * Returns true if the entire string is a pure math expression (or wrapped in $...$).
  */
-export function isPureMath(text: string): boolean {
-  const t = text.trim();
+export function isPureMath(text: string | number | null | undefined): boolean {
+  const t = String(text ?? '').trim();
   if (!t) return false;
   if (t.startsWith('$') && t.endsWith('$') && t.indexOf('$', 1) === t.length - 1) {
     return true;
@@ -191,7 +191,7 @@ export function isPureMath(text: string): boolean {
 }
 
 interface MathFormulaProps {
-  math: string;
+  math: string | number | null | undefined;
   displayMode?: boolean;
   className?: string;
 }
@@ -201,12 +201,13 @@ export const MathFormula: React.FC<MathFormulaProps> = ({
   displayMode = false,
   className = '',
 }) => {
-  const pure = isPureMath(math);
+  const safeMath = String(math ?? '');
+  const pure = isPureMath(safeMath);
 
   const html = useMemo(() => {
     if (!pure) return '';
     try {
-      const rendered = katex.renderToString(toLatex(math), {
+      const rendered = katex.renderToString(toLatex(safeMath), {
         displayMode,
         throwOnError: false,
         strict: false,
@@ -215,14 +216,14 @@ export const MathFormula: React.FC<MathFormulaProps> = ({
     } catch {
       return '';
     }
-  }, [math, displayMode, pure]);
+  }, [safeMath, displayMode, pure]);
 
   if (!pure) {
-    return <SmartMath text={math} className={className} />;
+    return <SmartMath text={safeMath} className={className} />;
   }
 
   if (!html) {
-    return <span className={className}>{math}</span>;
+    return <span className={className}>{safeMath}</span>;
   }
 
   return <span className={className} dangerouslySetInnerHTML={{ __html: html }} />;
@@ -233,7 +234,7 @@ const INLINE_MATH_REGEX =
   /((?:∫[^\s.,;]+(?:\s+[^\s.,;]+)?\s*dx)|(?<![A-Za-zÄÖÜäöüß])(?:[fFgGT]'*'?\([^)]+\)(?:\s*=\s*[-+]?[\d,a-zA-Z²³⁴ˣ·+\-/()°∞π]+(?:\s*[+\-·/]\s*[-+]?[\d,a-zA-Z²³⁴ˣ()°∞π]+)*)?)|(?<![A-Za-zÄÖÜäöüß])(?:(?:log₁₀|log₂|sin|cos|tan|ln)\([^)]+\)(?:\s*=\s*[-+]?[\d,/√]+)?)|(?:√\([^)]+\)|√\d+)|(?<![A-Za-zÄÖÜäöüß])(?:[SPQ]\([^)]+\))|(?:\([+-]?\d+(?:,\s*[+-]?\d+)+\)\s*·\s*\([+-]?\d+(?:,\s*[+-]?\d+)+\))|(?:\([+-]?\d+\|[+-]?\d+\))|(?<![A-Za-zÄÖÜäöüß])(?:(?:[-+]?\d+[a-zA-Z²³⁴ˣ]*|[a-zA-ZαβγμΔ][²³⁴ˣ₀₁₂₃]?)(?:\s*[+\-·]\s*(?:\d+[a-zA-Z²³⁴ˣ]*|[a-zA-Z][²³⁴ˣ]?))*\s*(?:=|≠|≤|≥|<|>|→)\s*[-+]?[\d,a-zA-Z²³⁴ˣ·+\-/()°∞π]+(?:\s*[+\-·/]\s*[-+]?[\d,a-zA-Z²³⁴ˣ()°∞π]+)*)(?![A-Za-zÄÖÜäöüß])|(?<![A-Za-zÄÖÜäöüß])(?:[-+]\d+(?:,\d+)?[a-zA-Z²³⁴ˣ]*|\d+[a-zA-Z][²³⁴ˣ]?|\d+\/\d+|\d+(?:,\d+)?°)(?![A-Za-zÄÖÜäöüß]))/g;
 
 interface SmartMathProps {
-  text: string;
+  text: string | number | null | undefined;
   displayMode?: boolean;
   className?: string;
 }
@@ -249,13 +250,15 @@ export const SmartMath: React.FC<SmartMathProps> = ({
   displayMode = false,
   className = '',
 }) => {
-  if (isPureMath(text)) {
-    return <MathFormula math={text} displayMode={displayMode} className={className} />;
+  const safeText = String(text ?? '');
+
+  if (isPureMath(safeText)) {
+    return <MathFormula math={safeText} displayMode={displayMode} className={className} />;
   }
 
   // Deterministic explicit $...$ LaTeX parsing (zero ambiguity!)
-  if (text.includes('$')) {
-    const segments = text.split(/(\$[^$]+\$)/g);
+  if (safeText.includes('$')) {
+    const segments = safeText.split(/(\$[^$]+\$)/g);
     return (
       <span className={className}>
         {segments.map((seg, idx) => {
@@ -274,7 +277,7 @@ export const SmartMath: React.FC<SmartMathProps> = ({
     );
   }
 
-  const parts = text.split(INLINE_MATH_REGEX);
+  const parts = safeText.split(INLINE_MATH_REGEX);
 
   return (
     <span className={className}>

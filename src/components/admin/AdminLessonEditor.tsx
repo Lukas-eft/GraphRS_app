@@ -401,8 +401,8 @@ export const AdminLessonEditor: React.FC<AdminLessonEditorProps> = ({
           formula: q.formula.trim(),
           tableData: q.tableData
             ? {
-                x: q.tableData.x.map((v) => v.trim()),
-                fx: q.tableData.fx.map((v) => v.trim()),
+                x: q.tableData.x.map((v) => String(v ?? '').trim()),
+                fx: q.tableData.fx.map((v) => String(v ?? '').trim()),
               }
             : undefined,
           options: cleanedOpts,

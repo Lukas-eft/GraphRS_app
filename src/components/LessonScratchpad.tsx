@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useI18n } from '../lib/i18n';
 
 interface LessonScratchpadProps {
   theme: 'dark' | 'light';
@@ -38,6 +39,40 @@ const SIZE_SCALES = [
 
 const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 3.0;
+const PENCIL_ONLY_STORAGE_KEY = 'graphrs_scratchpad_pencil_only';
+const PALM_CONTACT_THRESHOLD_PX = 28;
+const PEN_GRACE_WINDOW_MS = 1200;
+const ACCIDENTAL_TOUCH_UNDO_MS = 450;
+
+type SupportedPointerType = 'pen' | 'touch' | 'mouse';
+
+function normalizePointerType(rawType: string): SupportedPointerType {
+  if (rawType === 'pen' || rawType === 'mouse') return rawType;
+  return 'touch';
+}
+
+function isLargePalmContact(e: React.PointerEvent<HTMLCanvasElement>): boolean {
+  if (normalizePointerType(e.pointerType) !== 'touch') return false;
+  return e.width > PALM_CONTACT_THRESHOLD_PX || e.height > PALM_CONTACT_THRESHOLD_PX;
+}
+
+function safeSetPointerCapture(el: HTMLCanvasElement, pointerId: number): void {
+  try {
+    el.setPointerCapture(pointerId);
+  } catch {
+    // Ignore capture errors on synthetic or cancelled pointers
+  }
+}
+
+function safeReleasePointerCapture(el: HTMLCanvasElement, pointerId: number): void {
+  try {
+    if (el.hasPointerCapture?.(pointerId)) {
+      el.releasePointerCapture(pointerId);
+    }
+  } catch {
+    // Ignore capture release errors
+  }
+}
 
 function getToolStyle(tool: ToolKind, sizeMult: number) {
   switch (tool) {
@@ -129,6 +164,7 @@ function ApplePencilSvg({ color }: { color: string }) {
 }
 
 export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, resetKey }) => {
+  const { lang } = useI18n();
   const [mode, setMode] = useState<'draw' | 'type'>('draw');
   const [tool, setTool] = useState<ToolKind>('pen');
   const [swatchId, setSwatchId] = useState<string>('auto');
@@ -144,15 +180,36 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
   const [noteText, setNoteText] = useState('');
   const [strokeCount, setStrokeCount] = useState(0);
   const [eraserCursor, setEraserCursor] = useState<{ x: number; y: number } | null>(null);
+  const [pencilOnly, setPencilOnly] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(PENCIL_ONLY_STORAGE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const pencilOnlyRef = useRef<boolean>(pencilOnly);
+  const setPencilOnlyMode = useCallback((next: boolean) => {
+    pencilOnlyRef.current = next;
+    setPencilOnly(next);
+    try {
+      localStorage.setItem(PENCIL_ONLY_STORAGE_KEY, next ? '1' : '0');
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const strokesRef = useRef<StrokeRecord[]>([]);
   const activeStrokeRef = useRef<StrokeRecord | null>(null);
+  const activeStrokePointerIdRef = useRef<number | null>(null);
+  const activeStrokePointerTypeRef = useRef<SupportedPointerType | null>(null);
+  const lastPenActivityRef = useRef<number>(0);
+  const lastCommittedTouchStrokeRef = useRef<{ time: number; stroke: StrokeRecord } | null>(null);
   const dockSwipeRef = useRef<{ startX: number; moved: boolean } | null>(null);
 
-  // Multi-touch pinch-to-zoom & two-finger pan tracking
-  const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+  // Strict touch-only pinch-to-zoom & pan tracking (never mixes pen/palm pointers)
+  const touchPointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
   const pinchStartRef = useRef<{
     dist: number;
     zoom: number;
@@ -240,7 +297,10 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
   useEffect(() => {
     strokesRef.current = [];
     activeStrokeRef.current = null;
-    pointersRef.current.clear();
+    activeStrokePointerIdRef.current = null;
+    activeStrokePointerTypeRef.current = null;
+    lastCommittedTouchStrokeRef.current = null;
+    touchPointersRef.current.clear();
     pinchStartRef.current = null;
     setStrokeCount(0);
     setNoteText('');
@@ -249,6 +309,21 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
     setColorPopoverOpen(false);
     setEraserCursor(null);
   }, [resetKey]);
+
+  // Prevent iPadOS Safari native palm gestures / scroll / loupe on canvas
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || mode !== 'draw') return;
+    const preventTouchDefault = (ev: TouchEvent) => {
+      if (ev.cancelable) ev.preventDefault();
+    };
+    canvas.addEventListener('touchstart', preventTouchDefault, { passive: false });
+    canvas.addEventListener('touchmove', preventTouchDefault, { passive: false });
+    return () => {
+      canvas.removeEventListener('touchstart', preventTouchDefault);
+      canvas.removeEventListener('touchmove', preventTouchDefault);
+    };
+  }, [mode]);
 
   // Redraw whenever zoom, pan, or container size changes
   useEffect(() => {
@@ -288,37 +363,19 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
     y: (screenY - pan.y) / zoom,
   });
 
-  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (colorPopoverOpen) setColorPopoverOpen(false);
-    e.currentTarget.setPointerCapture(e.pointerId);
-    const rect = e.currentTarget.getBoundingClientRect();
-    const sx = e.clientX - rect.left;
-    const sy = e.clientY - rect.top;
-
-    pointersRef.current.set(e.pointerId, { x: sx, y: sy });
-
-    // Two-finger pinch-to-zoom & pan
-    if (pointersRef.current.size === 2) {
-      activeStrokeRef.current = null;
-      setEraserCursor(null);
-      const pts = Array.from(pointersRef.current.values());
-      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
-      pinchStartRef.current = {
-        dist: Math.max(10, dist),
-        zoom,
-        panX: pan.x,
-        panY: pan.y,
-        midX: (pts[0].x + pts[1].x) / 2,
-        midY: (pts[0].y + pts[1].y) / 2,
-      };
-      return;
-    }
-
+  const beginStroke = (
+    pointerId: number,
+    pointerType: SupportedPointerType,
+    sx: number,
+    sy: number,
+    rect: DOMRect
+  ) => {
     if (tool === 'eraser' && sx >= 0 && sy >= 0 && sx <= rect.width && sy <= rect.height) {
       setEraserCursor({ x: sx, y: sy });
     }
-
     const drawColor = tool === 'highlighter' ? highlighterColor : activeColor;
+    activeStrokePointerIdRef.current = pointerId;
+    activeStrokePointerTypeRef.current = pointerType;
     activeStrokeRef.current = {
       tool,
       color: drawColor,
@@ -328,62 +385,259 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
     redrawCanvas();
   };
 
+  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (colorPopoverOpen) setColorPopoverOpen(false);
+    const canvas = e.currentTarget;
+    const rect = canvas.getBoundingClientRect();
+    const sx = e.clientX - rect.left;
+    const sy = e.clientY - rect.top;
+    const pType = normalizePointerType(e.pointerType);
+
+    // 1. Apple Pencil / Stylus always has absolute priority and preempts any palm/touch state
+    if (pType === 'pen') {
+      const now = performance.now();
+      lastPenActivityRef.current = now;
+      if (!pencilOnlyRef.current) {
+        setPencilOnlyMode(true);
+      }
+
+      // Cancel any ongoing 2-finger pinch immediately when pen touches down
+      pinchStartRef.current = null;
+      touchPointersRef.current.clear();
+
+      // Discard accidental active touch/palm stroke
+      if (activeStrokeRef.current && activeStrokePointerTypeRef.current === 'touch') {
+        if (activeStrokePointerIdRef.current !== null) {
+          safeReleasePointerCapture(canvas, activeStrokePointerIdRef.current);
+        }
+        activeStrokeRef.current = null;
+        activeStrokePointerIdRef.current = null;
+        activeStrokePointerTypeRef.current = null;
+      }
+
+      // Roll back an accidental single-touch mark committed moments before the pen landed
+      const lastTouch = lastCommittedTouchStrokeRef.current;
+      if (
+        lastTouch &&
+        now - lastTouch.time < ACCIDENTAL_TOUCH_UNDO_MS &&
+        strokesRef.current.length > 0 &&
+        strokesRef.current[strokesRef.current.length - 1] === lastTouch.stroke
+      ) {
+        strokesRef.current.pop();
+        lastCommittedTouchStrokeRef.current = null;
+        setStrokeCount(strokesRef.current.length);
+      }
+
+      safeSetPointerCapture(canvas, e.pointerId);
+      beginStroke(e.pointerId, 'pen', sx, sy, rect);
+      return;
+    }
+
+    // 2. Touch input (fingers + potential resting palm on iPad/tablet)
+    if (pType === 'touch') {
+      // Reject palm-sized contact areas immediately without blocking pen input
+      if (isLargePalmContact(e)) return;
+
+      // Never allow touch to interrupt or override an active stylus stroke
+      if (activeStrokePointerTypeRef.current === 'pen') return;
+
+      const recentlyUsedPen = performance.now() - lastPenActivityRef.current < PEN_GRACE_WINDOW_MS;
+
+      if (pencilOnlyRef.current) {
+        // In Apple Pencil mode, touch never draws — only clean two-finger pinch-zoom when pen is idle
+        if (recentlyUsedPen || touchPointersRef.current.size >= 2) return;
+        touchPointersRef.current.set(e.pointerId, { x: sx, y: sy });
+        if (touchPointersRef.current.size === 2) {
+          setEraserCursor(null);
+          const pts = Array.from(touchPointersRef.current.values());
+          const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+          pinchStartRef.current = {
+            dist: Math.max(10, dist),
+            zoom,
+            panX: pan.x,
+            panY: pan.y,
+            midX: (pts[0].x + pts[1].x) / 2,
+            midY: (pts[0].y + pts[1].y) / 2,
+          };
+        }
+        return;
+      }
+
+      // Ignore stray single-finger/palm taps right after using a stylus even if toggled off
+      if (recentlyUsedPen) return;
+
+      if (touchPointersRef.current.size < 2) {
+        touchPointersRef.current.set(e.pointerId, { x: sx, y: sy });
+      }
+
+      // Two-finger pinch-to-zoom & pan (strictly between two valid non-palm touch pointers)
+      if (touchPointersRef.current.size === 2) {
+        if (activeStrokePointerTypeRef.current === 'touch') {
+          activeStrokeRef.current = null;
+          activeStrokePointerIdRef.current = null;
+          activeStrokePointerTypeRef.current = null;
+        }
+        setEraserCursor(null);
+        const pts = Array.from(touchPointersRef.current.values());
+        const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        pinchStartRef.current = {
+          dist: Math.max(10, dist),
+          zoom,
+          panX: pan.x,
+          panY: pan.y,
+          midX: (pts[0].x + pts[1].x) / 2,
+          midY: (pts[0].y + pts[1].y) / 2,
+        };
+        redrawCanvas();
+        return;
+      }
+
+      if (!activeStrokeRef.current) {
+        safeSetPointerCapture(canvas, e.pointerId);
+        beginStroke(e.pointerId, 'touch', sx, sy, rect);
+      }
+      return;
+    }
+
+    // 3. Mouse input
+    if (e.button !== 0 || activeStrokeRef.current) return;
+    safeSetPointerCapture(canvas, e.pointerId);
+    beginStroke(e.pointerId, 'mouse', sx, sy, rect);
+  };
+
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const sx = e.clientX - rect.left;
     const sy = e.clientY - rect.top;
     const insideCanvas = sx >= 0 && sy >= 0 && sx <= rect.width && sy <= rect.height;
+    const pType = normalizePointerType(e.pointerType);
 
-    if (pointersRef.current.has(e.pointerId)) {
-      pointersRef.current.set(e.pointerId, { x: sx, y: sy });
+    if (pType === 'pen') {
+      lastPenActivityRef.current = performance.now();
     }
 
-    // Handle active pinch-zoom & pan
-    if (pointersRef.current.size === 2 && pinchStartRef.current) {
-      const pts = Array.from(pointersRef.current.values());
-      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
-      const midX = (pts[0].x + pts[1].x) / 2;
-      const midY = (pts[0].y + pts[1].y) / 2;
-      const start = pinchStartRef.current;
-      const nextZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, start.zoom * (dist / start.dist)));
-      const worldMidX = (start.midX - start.panX) / start.zoom;
-      const worldMidY = (start.midY - start.panY) / start.zoom;
-      setZoom(nextZoom);
-      setPan({
-        x: midX - worldMidX * nextZoom,
-        y: midY - worldMidY * nextZoom,
-      });
+    // 1. Active stroke updates ONLY from the exact owning pointerId
+    if (activeStrokeRef.current && e.pointerId === activeStrokePointerIdRef.current) {
+      if (tool === 'eraser' && !colorPopoverOpen && insideCanvas) {
+        setEraserCursor({ x: sx, y: sy });
+      } else if (eraserCursor) {
+        setEraserCursor(null);
+      }
+
+      const coalesced =
+        typeof e.nativeEvent.getCoalescedEvents === 'function'
+          ? e.nativeEvent.getCoalescedEvents()
+          : [];
+      const events = coalesced.length > 0 ? coalesced : [e.nativeEvent];
+      let added = false;
+      for (const ev of events) {
+        const cx = ev.clientX - rect.left;
+        const cy = ev.clientY - rect.top;
+        if (cx < 0 || cy < 0 || cx > rect.width || cy > rect.height) continue;
+        const pt = toWorldPoint(cx, cy);
+        const pts = activeStrokeRef.current.points;
+        const last = pts[pts.length - 1];
+        if (!last || Math.abs(last.x - pt.x) > 0.05 || Math.abs(last.y - pt.y) > 0.05) {
+          pts.push(pt);
+          added = true;
+        }
+      }
+      if (added) {
+        redrawCanvas();
+      }
       return;
     }
 
-    // Only show eraser circle strictly inside the canvas bounds (never under header or over popover)
-    if (tool === 'eraser' && !colorPopoverOpen && insideCanvas) {
+    // 2. While Apple Pencil is actively drawing, ignore all palm/touch move events
+    if (activeStrokePointerTypeRef.current === 'pen' && pType === 'touch') {
+      return;
+    }
+
+    // 3. Two-finger pinch-zoom & pan tracking (touch-only)
+    if (pType === 'touch' && touchPointersRef.current.has(e.pointerId)) {
+      touchPointersRef.current.set(e.pointerId, { x: sx, y: sy });
+      if (touchPointersRef.current.size === 2 && pinchStartRef.current) {
+        const pts = Array.from(touchPointersRef.current.values());
+        const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        const midX = (pts[0].x + pts[1].x) / 2;
+        const midY = (pts[0].y + pts[1].y) / 2;
+        const start = pinchStartRef.current;
+        const nextZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, start.zoom * (dist / start.dist)));
+        const worldMidX = (start.midX - start.panX) / start.zoom;
+        const worldMidY = (start.midY - start.panY) / start.zoom;
+        setZoom(nextZoom);
+        setPan({
+          x: midX - worldMidX * nextZoom,
+          y: midY - worldMidY * nextZoom,
+        });
+      }
+      return;
+    }
+
+    // 4. Hover eraser cursor for stylus/mouse only
+    if (pType !== 'touch' && tool === 'eraser' && !colorPopoverOpen && insideCanvas) {
       setEraserCursor({ x: sx, y: sy });
     } else if (eraserCursor) {
       setEraserCursor(null);
     }
+  };
 
-    if (!activeStrokeRef.current || !insideCanvas) return;
-    activeStrokeRef.current.points.push(toWorldPoint(sx, sy));
+  const finishPointer = (e: React.PointerEvent<HTMLCanvasElement>, cancelled: boolean) => {
+    const pType = normalizePointerType(e.pointerType);
+    if (pType === 'touch') {
+      touchPointersRef.current.delete(e.pointerId);
+      if (touchPointersRef.current.size < 2) {
+        pinchStartRef.current = null;
+      }
+    }
+
+    safeReleasePointerCapture(e.currentTarget, e.pointerId);
+
+    // Never allow a lifted palm or unrelated touch to cut off an active Apple Pencil stroke
+    if (e.pointerId !== activeStrokePointerIdRef.current) return;
+
+    const finishedStroke = activeStrokeRef.current;
+    const discardCancelledTouch = cancelled && pType === 'touch';
+
+    activeStrokeRef.current = null;
+    activeStrokePointerIdRef.current = null;
+    activeStrokePointerTypeRef.current = null;
+
+    if (!discardCancelledTouch && finishedStroke) {
+      strokesRef.current.push(finishedStroke);
+      if (pType === 'touch') {
+        lastCommittedTouchStrokeRef.current = {
+          time: performance.now(),
+          stroke: finishedStroke,
+        };
+      }
+      setStrokeCount(strokesRef.current.length);
+    }
     redrawCanvas();
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    pointersRef.current.delete(e.pointerId);
-    if (pointersRef.current.size < 2) {
-      pinchStartRef.current = null;
-    }
-    if (!activeStrokeRef.current) return;
-    strokesRef.current.push(activeStrokeRef.current);
-    activeStrokeRef.current = null;
-    setStrokeCount(strokesRef.current.length);
-    redrawCanvas();
+    finishPointer(e, false);
+  };
+
+  const handlePointerCancel = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    finishPointer(e, true);
   };
 
   const handlePointerLeave = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    setEraserCursor(null);
-    if (pointersRef.current.has(e.pointerId)) {
-      handlePointerUp(e);
+    const pType = normalizePointerType(e.pointerType);
+    if (pType !== 'touch') {
+      setEraserCursor(null);
+    }
+    try {
+      if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+        return;
+      }
+    } catch {
+      // ignore
+    }
+    if (e.pointerId === activeStrokePointerIdRef.current || touchPointersRef.current.has(e.pointerId)) {
+      finishPointer(e, false);
     }
   };
 
@@ -405,6 +659,9 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
     if (mode === 'draw') {
       strokesRef.current = [];
       activeStrokeRef.current = null;
+      activeStrokePointerIdRef.current = null;
+      activeStrokePointerTypeRef.current = null;
+      lastCommittedTouchStrokeRef.current = null;
       setStrokeCount(0);
       redrawCanvas();
     } else {
@@ -511,6 +768,55 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
+          {mode === 'draw' && (
+            <button
+              type="button"
+              onClick={() => setPencilOnlyMode(!pencilOnly)}
+              aria-pressed={pencilOnly}
+              title={
+                pencilOnly
+                  ? lang === 'en'
+                    ? 'Apple Pencil mode on (palm rejection active — click to allow finger drawing)'
+                    : lang === 'ru'
+                    ? 'Режим стилуса вкл. (защита от ладони активна)'
+                    : 'Nur Apple Pencil aktiv (Handballenerkennung an — tippen für Finger)'
+                  : lang === 'en'
+                  ? 'Finger & Pencil drawing (click for Pencil-only palm rejection)'
+                  : lang === 'ru'
+                  ? 'Рисование пальцем и стилусом (нажмите для режима только стилус)'
+                  : 'Finger & Stift aktiv (tippen für Nur-Apple-Pencil-Modus)'
+              }
+              aria-label={
+                lang === 'en'
+                  ? 'Toggle Apple Pencil only mode'
+                  : lang === 'ru'
+                  ? 'Переключить режим только стилус'
+                  : 'Nur-Apple-Pencil-Modus umschalten'
+              }
+              className={`h-6 px-1.5 rounded-lg border inline-flex items-center gap-1 text-[10.5px] font-medium transition-colors cursor-pointer ${
+                pencilOnly
+                  ? 'keep-dark-btn border-[#fafafa] bg-[#fafafa] text-[#18181b]'
+                  : 'border-[#27272a] bg-[#09090b] text-[#a1a1aa] hover:text-[#fafafa] hover:bg-[#18181b]'
+              }`}
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="11"
+                height="11"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.1"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="shrink-0"
+              >
+                <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+                <path d="m15 5 4 4" />
+              </svg>
+              <span className="hidden sm:inline">Pencil</span>
+            </button>
+          )}
           {mode === 'draw' && strokeCount > 0 && (
             <button
               type="button"
@@ -578,9 +884,15 @@ export const LessonScratchpad: React.FC<LessonScratchpadProps> = ({ theme, reset
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
-            onPointerCancel={handlePointerUp}
+            onPointerCancel={handlePointerCancel}
             onPointerLeave={handlePointerLeave}
-            className={`absolute inset-0 w-full h-full touch-none ${
+            onContextMenu={(e) => e.preventDefault()}
+            style={{
+              touchAction: 'none',
+              WebkitUserSelect: 'none',
+              WebkitTouchCallout: 'none',
+            }}
+            className={`absolute inset-0 w-full h-full touch-none select-none ${
               tool === 'eraser' && !colorPopoverOpen ? 'cursor-none' : 'cursor-crosshair'
             }`}
           />
