@@ -25,6 +25,10 @@ export interface Profile {
   onboarding_completed: boolean;
   is_admin?: boolean;
   is_teacher?: boolean;
+  is_developer?: boolean;
+  is_banned?: boolean;
+  ban_reason?: string | null;
+  banned_at?: string | null;
   teacher_request_blocked?: boolean;
   created_at: string;
   updated_at: string;
@@ -267,6 +271,22 @@ export interface PiRateLimitStatus {
   resetAt: string | null;
 }
 
+export interface AdminManagedUser {
+  id: string;
+  full_name: string;
+  username: string;
+  email: string | null;
+  total_xp: number;
+  streak_days: number;
+  is_teacher: boolean;
+  is_admin: boolean;
+  is_developer: boolean;
+  is_banned: boolean;
+  ban_reason: string | null;
+  banned_at: string | null;
+  created_at: string;
+}
+
 export type AppView =
   | 'welcome'
   | 'onboarding'
@@ -277,4 +297,5 @@ export type AppView =
   | 'profil'
   | 'settings'
   | 'admin'
+  | 'developer'
   | 'teacher';

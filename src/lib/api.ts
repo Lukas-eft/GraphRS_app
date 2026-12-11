@@ -13,6 +13,7 @@ import {
 } from './offlineStore';
 import type {
   AdminCourseMember,
+  AdminManagedUser,
   AdminUserSuggestion,
   Course,
   DailyActivity,
@@ -3050,5 +3051,70 @@ export async function adminDevResetOwnProgress(resetStats = false): Promise<void
   });
   if (error) {
     throw new Error(error.message || 'Reset failed.');
+  }
+}
+
+export async function adminDevSetOwnStats(params: {
+  totalXp?: number | null;
+  streakDays?: number | null;
+}): Promise<void> {
+  const { error } = await supabase.rpc('admin_dev_set_own_stats', {
+    p_total_xp: params.totalXp ?? null,
+    p_streak_days: params.streakDays ?? null,
+  });
+  if (error) {
+    throw new Error(error.message || 'Stats update failed.');
+  }
+}
+
+export async function adminDevUnlockCourseLessons(courseId: string): Promise<number> {
+  const { data, error } = await supabase.rpc('admin_dev_unlock_course_lessons', {
+    p_course_id: courseId,
+  });
+  if (error) {
+    throw new Error(error.message || 'Unlock failed.');
+  }
+  return Number((data as { unlocked_count?: number } | null)?.unlocked_count ?? 0);
+}
+
+export async function fetchAdminUsers(query = ''): Promise<AdminManagedUser[]> {
+  const { data, error } = await supabase.rpc('admin_list_users', {
+    p_query: query,
+  });
+  if (error) {
+    throw new Error(error.message || 'Failed to load users.');
+  }
+  return (data || []) as AdminManagedUser[];
+}
+
+export async function updateAdminUserRoles(params: {
+  targetUserId: string;
+  isTeacher: boolean;
+  isAdmin: boolean;
+  isDeveloper: boolean;
+}): Promise<void> {
+  const { error } = await supabase.rpc('admin_update_user_roles', {
+    p_target_user_id: params.targetUserId,
+    p_is_teacher: params.isTeacher,
+    p_is_admin: params.isAdmin,
+    p_is_developer: params.isDeveloper,
+  });
+  if (error) {
+    throw new Error(error.message || 'Failed to update roles.');
+  }
+}
+
+export async function setAdminUserBan(params: {
+  targetUserId: string;
+  banned: boolean;
+  reason?: string;
+}): Promise<void> {
+  const { error } = await supabase.rpc('admin_set_user_ban', {
+    p_target_user_id: params.targetUserId,
+    p_banned: params.banned,
+    p_reason: params.reason ?? null,
+  });
+  if (error) {
+    throw new Error(error.message || 'Failed to update ban status.');
   }
 }

@@ -5,9 +5,11 @@ import type { Course, Lesson, Tutorial } from '../../types/database';
 import { AdminCourseMembers } from './AdminCourseMembers';
 import { AdminLessonEditor } from './AdminLessonEditor';
 import { AdminTeacherRequests } from './AdminTeacherRequests';
+import { AdminUsersManager } from './AdminUsersManager';
 import { AdminVideoManager } from './AdminVideoManager';
 
 interface AdminPanelViewProps {
+  currentUserId: string;
   compact?: boolean;
   onBack: () => void;
   onPreviewLesson: (lesson: Lesson) => void;
@@ -18,6 +20,7 @@ interface AdminPanelViewProps {
 }
 
 export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
+  currentUserId,
   compact = false,
   onBack,
   onPreviewLesson,
@@ -26,8 +29,8 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
   onPendingTeacherCountChange,
   onShowToast,
 }) => {
-  const { t } = useI18n();
-  const [tab, setTab] = useState<'lessons' | 'videos' | 'members' | 'teachers'>('lessons');
+  const { lang, t } = useI18n();
+  const [tab, setTab] = useState<'lessons' | 'videos' | 'members' | 'users' | 'teachers'>('lessons');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [courses, setCourses] = useState<Course[]>([]);
@@ -60,7 +63,8 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
     void reloadCatalog();
   }, []);
 
-  const tabIdx = tab === 'lessons' ? 0 : tab === 'videos' ? 1 : tab === 'members' ? 2 : 3;
+  const tabIdx =
+    tab === 'lessons' ? 0 : tab === 'videos' ? 1 : tab === 'members' ? 2 : tab === 'users' ? 3 : 4;
 
   return (
     <div className="animate-view-enter flex-1 flex flex-col min-h-0 overflow-hidden bg-[#09090b]">
@@ -99,15 +103,15 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
             <p className="text-[12.5px] text-[#a1a1aa] mt-0.5">{t.admSubtitle}</p>
           </div>
 
-          {/* 4-Tab Sliding Segmented Control */}
+          {/* 5-Tab Sliding Segmented Control */}
           <div
-            className={`theme-segmented-track relative grid grid-cols-4 rounded-xl border border-[#27272a] bg-[#141416] p-1 ${
-              compact ? 'w-full' : 'w-full sm:w-[480px]'
+            className={`theme-segmented-track relative grid grid-cols-5 rounded-xl border border-[#27272a] bg-[#141416] p-1 ${
+              compact ? 'w-full' : 'w-full sm:w-[560px]'
             }`}
           >
             <div
               aria-hidden="true"
-              className="theme-segmented-slider pointer-events-none absolute top-1 bottom-1 left-1 w-[calc((100%-8px)/4)] rounded-lg bg-[#27272a] shadow-sm transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+              className="theme-segmented-slider pointer-events-none absolute top-1 bottom-1 left-1 w-[calc((100%-8px)/5)] rounded-lg bg-[#27272a] shadow-sm transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
               style={{
                 transform: `translateX(${tabIdx * 100}%)`,
               }}
@@ -196,6 +200,32 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
 
             <button
               type="button"
+              onClick={() => setTab('users')}
+              className={`relative z-10 flex items-center justify-center gap-1 rounded-lg py-1.5 ${
+                compact ? 'text-[10.5px]' : 'text-[12px]'
+              } font-semibold transition-colors cursor-pointer ${
+                tab === 'users' ? 'text-[#fafafa]' : 'text-[#a1a1aa] hover:text-[#fafafa]'
+              }`}
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="13"
+                height="13"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="shrink-0"
+              >
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10" />
+              </svg>
+              <span className="truncate">{lang === 'en' ? 'Users' : lang === 'ru' ? 'Люди' : 'Nutzer'}</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setTab('teachers')}
               className={`relative z-10 flex items-center justify-center gap-1 rounded-lg py-1.5 ${
                 compact ? 'text-[11px]' : 'text-[12px]'
@@ -233,7 +263,12 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
 
       {/* Main Workspace */}
       <div className="flex-1 min-h-0 overflow-hidden p-4 md:p-5">
-        {tab === 'teachers' ? (
+        {tab === 'users' ? (
+          <AdminUsersManager
+            currentUserId={currentUserId}
+            onShowToast={onShowToast}
+          />
+        ) : tab === 'teachers' ? (
           <AdminTeacherRequests
             onPendingCountChange={(count) => {
               setPendingTeacherCount(count);

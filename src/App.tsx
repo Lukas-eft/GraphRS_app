@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AddCourseModal } from './components/AddCourseModal';
 import { AdminPanelView } from './components/admin/AdminPanelView';
+import { DeveloperPanelView } from './components/admin/DeveloperPanelView';
 import { AuthModal, type AuthModalMode } from './components/AuthModal';
 import { DisclaimerModal } from './components/DisclaimerModal';
 import { BottomNav, type MainNavTab } from './components/BottomNav';
@@ -28,6 +29,8 @@ import { WelcomeScreen } from './components/WelcomeScreen';
 import {
   AccountRevokedError,
   adminDevResetOwnProgress,
+  adminDevSetOwnStats,
+  adminDevUnlockCourseLessons,
   applyPendingOAuthOnboarding,
   completeLessonInDb,
   computeStreakFromActivity,
@@ -1586,7 +1589,7 @@ export function App() {
   };
 
   const handleDevReplayTour = () => {
-    if (!userId || !workspace?.profile.is_admin) return;
+    if (!userId || !workspace?.profile.is_admin || !workspace?.profile.is_developer) return;
     try {
       localStorage.removeItem(`graphrs_home_tour_done:${userId}`);
     } catch {
@@ -1597,7 +1600,7 @@ export function App() {
   };
 
   const handleDevResetOnboarding = async () => {
-    if (!userId || !workspace?.profile.is_admin) return;
+    if (!userId || !workspace?.profile.is_admin || !workspace?.profile.is_developer) return;
     try {
       localStorage.removeItem(`graphrs_home_tour_done:${userId}`);
     } catch {
@@ -1614,8 +1617,18 @@ export function App() {
     setView('onboarding');
   };
 
+  const handleDevResetDisclaimer = () => {
+    if (!workspace?.profile.is_admin || !workspace?.profile.is_developer) return;
+    try {
+      localStorage.removeItem('graphrs_disclaimer_accepted');
+    } catch {
+      // ignore storage errors
+    }
+    setDisclaimerAccepted(false);
+  };
+
   const handleDevResetLessons = async (resetStats: boolean) => {
-    if (!userId || !workspace?.profile.is_admin) return;
+    if (!userId || !workspace?.profile.is_admin || !workspace?.profile.is_developer) return;
     try {
       await adminDevResetOwnProgress(resetStats);
       const fresh = await loadUserWorkspace(userId);
@@ -1639,8 +1652,43 @@ export function App() {
     }
   };
 
+  const handleDevUnlockActiveCourse = async () => {
+    if (!userId || !workspace?.profile.is_admin || !workspace?.profile.is_developer) return;
+    const courseId = activeCourse?.id || workspace.profile.active_course_id;
+    if (!courseId) return;
+    try {
+      const count = await adminDevUnlockCourseLessons(courseId);
+      const fresh = await loadUserWorkspace(userId);
+      setWorkspace(fresh);
+      showToast(
+        lang === 'en'
+          ? `Unlocked ${count} lessons in active course.`
+          : `${count} Lektionen im aktiven Kurs freigeschaltet.`
+      );
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Freischalten fehlgeschlagen.');
+    }
+  };
+
+  const handleDevSetOwnStats = async (params: {
+    totalXp?: number | null;
+    streakDays?: number | null;
+  }) => {
+    if (!userId || !workspace?.profile.is_admin || !workspace?.profile.is_developer) return;
+    try {
+      await adminDevSetOwnStats(params);
+      const fresh = await loadUserWorkspace(userId);
+      setWorkspace(fresh);
+      showToast(
+        lang === 'en' ? 'Own XP & streak updated.' : 'Eigene XP & Streak aktualisiert.'
+      );
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Update fehlgeschlagen.');
+    }
+  };
+
   const handleDevClearLocalFlags = () => {
-    if (!workspace?.profile.is_admin) return;
+    if (!workspace?.profile.is_admin || !workspace?.profile.is_developer) return;
     try {
       const keysToRemove: string[] = [];
       for (let i = 0; i < localStorage.length; i++) {
@@ -1681,6 +1729,7 @@ export function App() {
 
   const effectiveView: AppView =
     (view === 'admin' && !workspace?.profile.is_admin) ||
+    (view === 'developer' && !(workspace?.profile.is_admin && workspace?.profile.is_developer)) ||
     (view === 'teacher' && !workspace?.profile.is_teacher)
       ? 'home'
       : view;
@@ -1688,6 +1737,7 @@ export function App() {
     effectiveView === 'welcome' ||
     effectiveView === 'onboarding' ||
     effectiveView === 'admin' ||
+    effectiveView === 'developer' ||
     effectiveView === 'teacher' ||
     !workspace;
 
@@ -2325,6 +2375,11 @@ export function App() {
                 pendingTeacherRequestsCount={pendingTeacherRequestsCount}
                 onBack={() => setView('profil')}
                 onOpenAdmin={() => setView('admin')}
+                onOpenDeveloper={
+                  workspace.profile.is_admin && workspace.profile.is_developer
+                    ? () => setView('developer')
+                    : undefined
+                }
                 onOpenTeacherStudio={() => setView('teacher')}
                 onOpenTeacherApplication={() => setTeacherAppOpen(true)}
                 onOpenLegal={(tab) => setLegalModalTab(tab)}
@@ -2335,19 +2390,12 @@ export function App() {
                 onExportData={handleExportData}
                 onLogout={handleLogout}
                 onDeleteAccount={handleDeleteAccount}
-                onDevReplayTour={workspace.profile.is_admin ? handleDevReplayTour : undefined}
-                onDevResetOnboarding={
-                  workspace.profile.is_admin ? handleDevResetOnboarding : undefined
-                }
-                onDevResetLessons={workspace.profile.is_admin ? handleDevResetLessons : undefined}
-                onDevClearLocalFlags={
-                  workspace.profile.is_admin ? handleDevClearLocalFlags : undefined
-                }
               />
             )}
 
-            {effectiveView === 'admin' && workspace && workspace.profile.is_admin && (
+            {effectiveView === 'admin' && workspace && userId && workspace.profile.is_admin && (
               <AdminPanelView
+                currentUserId={userId}
                 compact={isCompactAdmin}
                 onBack={() => setView('profil')}
                 onPreviewLesson={(lesson) => setPreviewLessonModal(lesson)}
@@ -2357,6 +2405,31 @@ export function App() {
                 onShowToast={showToast}
               />
             )}
+
+            {effectiveView === 'developer' &&
+              workspace &&
+              workspace.profile.is_admin &&
+              workspace.profile.is_developer && (
+                <DeveloperPanelView
+                  profile={workspace.profile}
+                  activeCourse={activeCourse}
+                  completedLessonsCount={
+                    activeCourseLessons.filter(
+                      (l) => workspace.lessonProgress[l.id]?.status === 'completed'
+                    ).length
+                  }
+                  totalLessonsCount={activeCourseLessons.length}
+                  onBack={() => setView('settings')}
+                  onReplayTour={handleDevReplayTour}
+                  onResetOnboarding={handleDevResetOnboarding}
+                  onResetDisclaimer={handleDevResetDisclaimer}
+                  onResetLessons={handleDevResetLessons}
+                  onUnlockActiveCourse={handleDevUnlockActiveCourse}
+                  onSetOwnStats={handleDevSetOwnStats}
+                  onClearLocalFlags={handleDevClearLocalFlags}
+                  onShowToast={showToast}
+                />
+              )}
 
             {effectiveView === 'teacher' &&
               workspace &&

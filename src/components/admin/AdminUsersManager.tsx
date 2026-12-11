@@ -1,0 +1,430 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  fetchAdminUsers,
+  setAdminUserBan,
+  updateAdminUserRoles,
+} from '../../lib/api';
+import { useI18n } from '../../lib/i18n';
+import type { AdminManagedUser } from '../../types/database';
+
+interface AdminUsersManagerProps {
+  currentUserId: string;
+  onShowToast: (msg: string) => void;
+}
+
+export const AdminUsersManager: React.FC<AdminUsersManagerProps> = ({
+  currentUserId,
+  onShowToast,
+}) => {
+  const { lang } = useI18n();
+  const [query, setQuery] = useState('');
+  const [users, setUsers] = useState<AdminManagedUser[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busyUserId, setBusyUserId] = useState<string | null>(null);
+  const [banningUser, setBanningUser] = useState<AdminManagedUser | null>(null);
+  const [banReason, setBanReason] = useState('');
+
+  const loadUsers = useCallback(async (search: string) => {
+    setLoading(true);
+    try {
+      const list = await fetchAdminUsers(search);
+      setUsers(list);
+    } catch (err) {
+      onShowToast(err instanceof Error ? err.message : 'Nutzer konnten nicht geladen werden.');
+    } finally {
+      setLoading(false);
+    }
+  }, [onShowToast]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void loadUsers(query);
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [query, loadUsers]);
+
+  const handleSetRoles = async (
+    u: AdminManagedUser,
+    next: { isTeacher: boolean; isAdmin: boolean; isDeveloper: boolean }
+  ) => {
+    setBusyUserId(u.id);
+    try {
+      await updateAdminUserRoles({
+        targetUserId: u.id,
+        isTeacher: next.isTeacher,
+        isAdmin: next.isAdmin,
+        isDeveloper: next.isDeveloper,
+      });
+      setUsers((prev) =>
+        prev.map((item) =>
+          item.id === u.id
+            ? {
+                ...item,
+                is_teacher: next.isTeacher,
+                is_admin: next.isAdmin,
+                is_developer: next.isDeveloper,
+              }
+            : item
+        )
+      );
+      onShowToast(
+        lang === 'en'
+          ? `Roles updated for @${u.username || u.full_name}.`
+          : lang === 'ru'
+          ? `Роли обновлены для @${u.username || u.full_name}.`
+          : `Rollen für @${u.username || u.full_name} aktualisiert.`
+      );
+    } catch (err) {
+      onShowToast(err instanceof Error ? err.message : 'Rollen konnten nicht geändert werden.');
+    } finally {
+      setBusyUserId(null);
+    }
+  };
+
+  const handleToggleBan = async (u: AdminManagedUser, banned: boolean, reason?: string) => {
+    setBusyUserId(u.id);
+    try {
+      await setAdminUserBan({
+        targetUserId: u.id,
+        banned,
+        reason,
+      });
+      setUsers((prev) =>
+        prev.map((item) =>
+          item.id === u.id
+            ? {
+                ...item,
+                is_banned: banned,
+                ban_reason: banned ? reason?.trim() || null : null,
+                banned_at: banned ? new Date().toISOString() : null,
+              }
+            : item
+        )
+      );
+      setBanningUser(null);
+      setBanReason('');
+      onShowToast(
+        banned
+          ? lang === 'en'
+            ? `@${u.username || u.full_name} has been banned.`
+            : lang === 'ru'
+            ? `@${u.username || u.full_name} заблокирован.`
+            : `@${u.username || u.full_name} wurde gebannt.`
+          : lang === 'en'
+          ? `@${u.username || u.full_name} has been unbanned.`
+          : lang === 'ru'
+          ? `@${u.username || u.full_name} разблокирован.`
+          : `@${u.username || u.full_name} wurde entbannt.`
+      );
+    } catch (err) {
+      onShowToast(err instanceof Error ? err.message : 'Ban-Status konnte nicht geändert werden.');
+    } finally {
+      setBusyUserId(null);
+    }
+  };
+
+  return (
+    <div className="h-full flex flex-col gap-3 min-h-0 max-w-3xl mx-auto w-full">
+      {/* Search Bar */}
+      <div className="shrink-0 flex items-center gap-2">
+        <div className="relative flex-1">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#71717a]"
+          >
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.3-4.3" />
+          </svg>
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={
+              lang === 'en'
+                ? 'Search by @username, name, or email...'
+                : lang === 'ru'
+                ? 'Поиск по @username, имени или email...'
+                : 'Nach @Username, Name oder E-Mail suchen...'
+            }
+            className="w-full rounded-xl border border-[#27272a] bg-[#141416] pl-9 pr-3 py-2 text-[12.5px] text-[#fafafa] placeholder:text-[#71717a] focus:outline-none focus:border-[#3f3f46]"
+          />
+        </div>
+        <button
+          type="button"
+          onClick={() => void loadUsers(query)}
+          className="shrink-0 rounded-xl border border-[#27272a] bg-[#141416] hover:bg-[#18181b] px-3 py-2 text-[12px] font-semibold text-[#a1a1aa] hover:text-[#fafafa] transition-colors cursor-pointer"
+        >
+          {lang === 'en' ? 'Refresh' : lang === 'ru' ? 'Обновить' : 'Aktualisieren'}
+        </button>
+      </div>
+
+      {/* Role Legend */}
+      <div className="shrink-0 flex flex-wrap items-center gap-1.5 text-[10.5px] text-[#a1a1aa]">
+        <span>{lang === 'en' ? 'Roles:' : lang === 'ru' ? 'Роли:' : 'Rollen:'}</span>
+        <span className="rounded-md border border-[#27272a] bg-[#141416] px-1.5 py-0.5 text-[#a1a1aa]">
+          Student
+        </span>
+        <span className="rounded-md border border-[#27272a] bg-[#141416] px-1.5 py-0.5 text-[#e4e4e7]">
+          Teacher
+        </span>
+        <span className="rounded-md border border-[#3f3f46] bg-[#18181b] px-1.5 py-0.5 text-[#fafafa]">
+          Admin
+        </span>
+        <span className="rounded-md border border-[#3f3f46] bg-[#18181b] px-1.5 py-0.5 font-mono text-[#fafafa]">
+          Developer
+        </span>
+        <span className="text-[#71717a]">
+          · {lang === 'en' ? 'Dev Panel requires Admin + Developer' : 'Dev-Panel benötigt Admin + Developer'}
+        </span>
+      </div>
+
+      {/* Users List */}
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-2.5 pb-6">
+        {loading ? (
+          <div className="flex items-center justify-center py-12">
+            <div className="w-5 h-5 rounded-full border-2 border-[#27272a] border-t-[#fafafa] animate-spin" />
+          </div>
+        ) : users.length === 0 ? (
+          <div className="rounded-2xl border border-[#27272a] bg-[#141416] p-6 text-center text-[12.5px] text-[#a1a1aa]">
+            {lang === 'en' ? 'No users found.' : lang === 'ru' ? 'Пользователи не найдены.' : 'Keine Nutzer gefunden.'}
+          </div>
+        ) : (
+          users.map((u) => {
+            const isSelf = u.id === currentUserId;
+            const isStudentOnly = !u.is_teacher && !u.is_admin && !u.is_developer;
+            const isBusy = busyUserId === u.id;
+
+            return (
+              <div
+                key={u.id}
+                className={`rounded-2xl border p-3.5 space-y-3 transition-colors ${
+                  u.is_banned
+                    ? 'border-[#dc2626]/40 bg-[#dc2626]/5'
+                    : 'border-[#27272a] bg-[#141416]'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <p className="text-[13.5px] font-semibold text-[#fafafa] truncate">
+                        {u.full_name || u.username || 'User'}
+                      </p>
+                      {u.username && (
+                        <span className="text-[11.5px] text-[#a1a1aa] truncate">
+                          <span style={{ fontFamily: 'Roboto, sans-serif' }}>@</span>
+                          {u.username}
+                        </span>
+                      )}
+                      {isSelf && (
+                        <span className="rounded-md border border-[#3f3f46] bg-[#18181b] px-1.5 py-0 text-[9.5px] font-semibold text-[#a1a1aa]">
+                          {lang === 'en' ? 'You' : lang === 'ru' ? 'Ты' : 'Du'}
+                        </span>
+                      )}
+                      {u.is_banned && (
+                        <span className="rounded-md bg-[#dc2626] px-1.5 py-0.5 text-[9.5px] font-bold uppercase tracking-wider text-[#fafafa]">
+                          {lang === 'en' ? 'Banned' : lang === 'ru' ? 'Бан' : 'Gebannt'}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-[#71717a] truncate mt-0.5">
+                      {u.email || u.id} · {u.total_xp} XP · {u.streak_days}d Streak
+                    </p>
+                    {u.is_banned && u.ban_reason && (
+                      <p className="text-[11px] text-[#dc2626] mt-1">
+                        {lang === 'en' ? 'Reason:' : 'Grund:'} {u.ban_reason}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Ban / Unban Action */}
+                  {!isSelf && !u.is_admin && (
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => {
+                        if (u.is_banned) {
+                          void handleToggleBan(u, false);
+                        } else {
+                          setBanningUser(u);
+                          setBanReason('');
+                        }
+                      }}
+                      className={`shrink-0 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-40 ${
+                        u.is_banned
+                          ? 'border-[#3f3f46] bg-[#18181b] text-[#fafafa] hover:bg-[#27272a]'
+                          : 'border-[#dc2626]/40 bg-[#dc2626]/10 text-[#dc2626] hover:bg-[#dc2626]/20'
+                      }`}
+                    >
+                      {u.is_banned
+                        ? lang === 'en'
+                          ? 'Unban'
+                          : lang === 'ru'
+                          ? 'Разбанить'
+                          : 'Entbannen'
+                        : lang === 'en'
+                        ? 'Ban'
+                        : lang === 'ru'
+                        ? 'Забанить'
+                        : 'Bannen'}
+                    </button>
+                  )}
+                </div>
+
+                {/* Role Chips (Student, Teacher, Admin, Developer) */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={isBusy || isSelf}
+                    onClick={() =>
+                      void handleSetRoles(u, {
+                        isTeacher: false,
+                        isAdmin: false,
+                        isDeveloper: false,
+                      })
+                    }
+                    className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-default ${
+                      isStudentOnly
+                        ? 'keep-dark-btn border-[#fafafa] bg-[#fafafa] text-[#18181b]'
+                        : 'border-[#27272a] bg-[#0e0e10] text-[#a1a1aa] hover:text-[#fafafa]'
+                    }`}
+                  >
+                    Student
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() =>
+                      void handleSetRoles(u, {
+                        isTeacher: !u.is_teacher,
+                        isAdmin: u.is_admin,
+                        isDeveloper: u.is_developer,
+                      })
+                    }
+                    className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-45 ${
+                      u.is_teacher
+                        ? 'keep-dark-btn border-[#fafafa] bg-[#fafafa] text-[#18181b]'
+                        : 'border-[#27272a] bg-[#0e0e10] text-[#a1a1aa] hover:text-[#fafafa]'
+                    }`}
+                  >
+                    Teacher
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={isBusy || (isSelf && u.is_admin)}
+                    onClick={() =>
+                      void handleSetRoles(u, {
+                        isTeacher: u.is_teacher,
+                        isAdmin: !u.is_admin,
+                        isDeveloper: u.is_developer,
+                      })
+                    }
+                    className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-default ${
+                      u.is_admin
+                        ? 'keep-dark-btn border-[#fafafa] bg-[#fafafa] text-[#18181b]'
+                        : 'border-[#27272a] bg-[#0e0e10] text-[#a1a1aa] hover:text-[#fafafa]'
+                    }`}
+                  >
+                    Admin
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() =>
+                      void handleSetRoles(u, {
+                        isTeacher: u.is_teacher,
+                        isAdmin: u.is_admin,
+                        isDeveloper: !u.is_developer,
+                      })
+                    }
+                    className={`rounded-lg border px-2.5 py-1 font-mono text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-45 ${
+                      u.is_developer
+                        ? 'keep-dark-btn border-[#fafafa] bg-[#fafafa] text-[#18181b]'
+                        : 'border-[#27272a] bg-[#0e0e10] text-[#a1a1aa] hover:text-[#fafafa]'
+                    }`}
+                  >
+                    Developer
+                  </button>
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* Ban Confirmation Modal */}
+      {banningUser && (
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !busyUserId) setBanningUser(null);
+          }}
+          className="fixed inset-0 z-[80] bg-[#09090b]/85 backdrop-blur-sm flex items-center justify-center p-5"
+        >
+          <div className="animate-modal-enter w-full max-w-[340px] rounded-[24px] border border-[#27272a] bg-[#141416] p-5 shadow-2xl space-y-4">
+            <div className="space-y-1">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#dc2626]">
+                {lang === 'en' ? 'Moderation' : 'Moderation'}
+              </p>
+              <h4 className="text-[17px] font-bold tracking-tight text-[#fafafa]">
+                {lang === 'en'
+                  ? `Ban @${banningUser.username || banningUser.full_name}?`
+                  : `@${banningUser.username || banningUser.full_name} bannen?`}
+              </h4>
+              <p className="text-[12px] text-[#a1a1aa] leading-relaxed">
+                {lang === 'en'
+                  ? 'The user will be immediately locked out and cannot sign in until unbanned.'
+                  : 'Der Nutzer wird sofort ausgesperrt und kann sich bis zum Entbannen nicht mehr anmelden.'}
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-[11px] font-medium text-[#a1a1aa]">
+                {lang === 'en' ? 'Reason (optional)' : 'Grund (optional)'}
+              </label>
+              <input
+                type="text"
+                value={banReason}
+                onChange={(e) => setBanReason(e.target.value)}
+                placeholder={lang === 'en' ? 'e.g. Spam / Abuse' : 'z. B. Spam / Regelverstoß'}
+                className="w-full rounded-xl border border-[#27272a] bg-[#0e0e10] px-3 py-2 text-[12.5px] text-[#fafafa] placeholder:text-[#52525b] focus:outline-none focus:border-[#dc2626]/60"
+              />
+            </div>
+
+            <div className="space-y-2 pt-1">
+              <button
+                type="button"
+                disabled={Boolean(busyUserId)}
+                onClick={() => void handleToggleBan(banningUser, true, banReason)}
+                className="w-full rounded-xl bg-[#dc2626] hover:bg-[#b91c1c] disabled:opacity-40 text-[#fafafa] py-2.5 text-[13px] font-semibold transition-colors cursor-pointer"
+              >
+                {busyUserId
+                  ? '...'
+                  : lang === 'en'
+                  ? 'Confirm ban'
+                  : 'Nutzer bannen'}
+              </button>
+              <button
+                type="button"
+                disabled={Boolean(busyUserId)}
+                onClick={() => setBanningUser(null)}
+                className="w-full rounded-xl border border-[#27272a] bg-[#0e0e10] hover:bg-[#18181b] text-[#fafafa] py-2.5 text-[13px] font-semibold transition-colors cursor-pointer"
+              >
+                {lang === 'en' ? 'Cancel' : 'Abbrechen'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

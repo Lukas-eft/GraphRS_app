@@ -18,6 +18,7 @@ interface SettingsViewProps {
   pendingTeacherRequestsCount?: number;
   onBack: () => void;
   onOpenAdmin?: () => void;
+  onOpenDeveloper?: () => void;
   onOpenTeacherStudio?: () => void;
   onOpenTeacherApplication?: () => void;
   onOpenLegal?: (tab: LegalTab) => void;
@@ -32,10 +33,6 @@ interface SettingsViewProps {
   onExportData: () => void;
   onLogout: () => Promise<void>;
   onDeleteAccount?: () => Promise<void>;
-  onDevReplayTour?: () => void;
-  onDevResetOnboarding?: () => Promise<void>;
-  onDevResetLessons?: (resetStats: boolean) => Promise<void>;
-  onDevClearLocalFlags?: () => void;
 }
 
 const GOAL_ITEMS = [
@@ -162,6 +159,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   pendingTeacherRequestsCount = 0,
   onBack,
   onOpenAdmin,
+  onOpenDeveloper,
   onOpenTeacherStudio,
   onOpenTeacherApplication,
   onOpenLegal,
@@ -172,17 +170,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onExportData,
   onLogout,
   onDeleteAccount,
-  onDevReplayTour,
-  onDevResetOnboarding,
-  onDevResetLessons,
-  onDevClearLocalFlags,
 }) => {
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [devBusy, setDevBusy] = useState<string | null>(null);
-  const [devConfirmKey, setDevConfirmKey] = useState<'lessons' | 'stats' | null>(null);
   const [openCurriculumPicker, setOpenCurriculumPicker] = useState<
     null | 'school' | 'branch' | 'grade'
   >(null);
@@ -1014,251 +1006,45 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
             </button>
           )}
+
+          {profile.is_admin && profile.is_developer && onOpenDeveloper && (
+            <button
+              type="button"
+              onClick={onOpenDeveloper}
+              className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-[#18181b] transition-colors cursor-pointer"
+            >
+              <div className="text-left">
+                <p className="text-[13.5px] font-semibold text-[#fafafa]">
+                  {lang === 'en' ? 'Developer Panel' : 'Developer Panel'}
+                </p>
+                <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">
+                  {lang === 'en'
+                    ? 'Self-reset onboarding, lessons, XP & diagnostics'
+                    : 'Onboarding, eigene Lektionen, XP-Sandbox & Diagnose'}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="rounded-md border border-[#3f3f46] bg-[#18181b] px-1.5 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.06em] text-[#a1a1aa]">
+                  Dev
+                </span>
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="#71717a"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="m9 18 6-6-6-6" />
+                </svg>
+              </div>
+            </button>
+          )}
         </div>
       </div>
-
-      {/* Admin-Only Developer Tools */}
-      {profile.is_admin && (
-        <div className="space-y-2">
-          <div className="flex items-center justify-between px-1">
-            <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
-              {lang === 'en' ? 'Developer' : lang === 'ru' ? 'Разработчик' : 'Entwickler'}
-            </p>
-            <span className="rounded-md border border-[#27272a] bg-[#141416] px-1.5 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.08em] text-[#71717a]">
-              Admin only
-            </span>
-          </div>
-          <div className="rounded-2xl border border-[#27272a] bg-[#141416] divide-y divide-[#27272a] overflow-hidden">
-            {onDevReplayTour && (
-              <button
-                type="button"
-                disabled={Boolean(devBusy)}
-                onClick={onDevReplayTour}
-                className="w-full px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-[#18181b] disabled:opacity-50 transition-colors cursor-pointer"
-              >
-                <div className="text-left min-w-0">
-                  <p className="text-[13.5px] font-medium text-[#fafafa]">
-                    {lang === 'en'
-                      ? 'Replay home tour'
-                      : lang === 'ru'
-                      ? 'Перезапустить тур'
-                      : 'Home-Tour neu starten'}
-                  </p>
-                  <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">
-                    {lang === 'en'
-                      ? 'Show the coach-mark walkthrough on Home again'
-                      : lang === 'ru'
-                      ? 'Снова показать подсказки на главном экране'
-                      : 'Startet die Coach-Mark-Einführung auf Home erneut'}
-                  </p>
-                </div>
-                <span className="shrink-0 rounded-lg border border-[#27272a] bg-[#0e0e10] px-2.5 py-1 text-[11px] font-semibold text-[#fafafa]">
-                  {lang === 'en' ? 'Start' : lang === 'ru' ? 'Старт' : 'Starten'}
-                </span>
-              </button>
-            )}
-
-            {onDevResetOnboarding && (
-              <button
-                type="button"
-                disabled={Boolean(devBusy)}
-                onClick={async () => {
-                  setDevBusy('onboarding');
-                  try {
-                    await onDevResetOnboarding();
-                  } finally {
-                    setDevBusy(null);
-                  }
-                }}
-                className="w-full px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-[#18181b] disabled:opacity-50 transition-colors cursor-pointer"
-              >
-                <div className="text-left min-w-0">
-                  <p className="text-[13.5px] font-medium text-[#fafafa]">
-                    {lang === 'en'
-                      ? 'Reset onboarding'
-                      : lang === 'ru'
-                      ? 'Сбросить онбординг'
-                      : 'Onboarding zurücksetzen'}
-                  </p>
-                  <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">
-                    {lang === 'en'
-                      ? 'Re-open initial setup & tour for your own account'
-                      : lang === 'ru'
-                      ? 'Снова открыть начальную настройку для себя'
-                      : 'Öffnet das Ersteinrichtungs-Onboarding erneut für dich'}
-                  </p>
-                </div>
-                <span className="shrink-0 rounded-lg border border-[#27272a] bg-[#0e0e10] px-2.5 py-1 text-[11px] font-semibold text-[#fafafa]">
-                  {devBusy === 'onboarding'
-                    ? '...'
-                    : lang === 'en'
-                    ? 'Reset'
-                    : lang === 'ru'
-                    ? 'Сброс'
-                    : 'Reset'}
-                </span>
-              </button>
-            )}
-
-            {onDevResetLessons && (
-              <div className="px-4 py-3.5 flex items-center justify-between gap-3">
-                <div className="text-left min-w-0">
-                  <p className="text-[13.5px] font-medium text-[#fafafa]">
-                    {lang === 'en'
-                      ? 'Reset all own lessons'
-                      : lang === 'ru'
-                      ? 'Сбросить свои уроки'
-                      : 'Alle eigenen Lektionen zurücksetzen'}
-                  </p>
-                  <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">
-                    {lang === 'en'
-                      ? 'Clears completed lessons, videos & mistakes (keeps XP)'
-                      : lang === 'ru'
-                      ? 'Сбросит уроки, видео и ошибки (XP останется)'
-                      : 'Setzt erledigte Lektionen, Videos & Fehler zurück (XP bleibt)'}
-                  </p>
-                </div>
-                {devConfirmKey === 'lessons' ? (
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      disabled={Boolean(devBusy)}
-                      onClick={() => setDevConfirmKey(null)}
-                      className="rounded-lg border border-[#27272a] bg-[#0e0e10] px-2 py-1 text-[11px] font-medium text-[#a1a1aa] hover:text-[#fafafa] cursor-pointer"
-                    >
-                      ×
-                    </button>
-                    <button
-                      type="button"
-                      disabled={Boolean(devBusy)}
-                      onClick={async () => {
-                        setDevBusy('lessons');
-                        try {
-                          await onDevResetLessons(false);
-                          setDevConfirmKey(null);
-                        } finally {
-                          setDevBusy(null);
-                        }
-                      }}
-                      className="rounded-lg bg-[#dc2626] hover:bg-[#b91c1c] px-2.5 py-1 text-[11px] font-semibold text-[#fafafa] cursor-pointer"
-                    >
-                      {devBusy === 'lessons'
-                        ? '...'
-                        : lang === 'en'
-                        ? 'Confirm'
-                        : lang === 'ru'
-                        ? 'Точно'
-                        : 'Bestätigen'}
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    disabled={Boolean(devBusy)}
-                    onClick={() => setDevConfirmKey('lessons')}
-                    className="shrink-0 rounded-lg border border-[#27272a] bg-[#0e0e10] hover:border-[#dc2626]/60 hover:text-[#dc2626] px-2.5 py-1 text-[11px] font-semibold text-[#fafafa] transition-colors cursor-pointer"
-                  >
-                    {lang === 'en' ? 'Reset' : lang === 'ru' ? 'Сброс' : 'Reset'}
-                  </button>
-                )}
-              </div>
-            )}
-
-            {onDevResetLessons && (
-              <div className="px-4 py-3.5 flex items-center justify-between gap-3">
-                <div className="text-left min-w-0">
-                  <p className="text-[13.5px] font-medium text-[#fafafa]">
-                    {lang === 'en'
-                      ? 'Reset lessons, XP & streak'
-                      : lang === 'ru'
-                      ? 'Сбросить уроки, XP и серию'
-                      : 'Lektionen, XP & Streak zurücksetzen'}
-                  </p>
-                  <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">
-                    {lang === 'en'
-                      ? 'Full self-reset: sets your XP, streak & progress to 0'
-                      : lang === 'ru'
-                      ? 'Полный сброс прогресса, XP и серии на 0'
-                      : 'Kompletter Selbst-Reset: setzt XP, Streak & Fortschritt auf 0'}
-                  </p>
-                </div>
-                {devConfirmKey === 'stats' ? (
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      disabled={Boolean(devBusy)}
-                      onClick={() => setDevConfirmKey(null)}
-                      className="rounded-lg border border-[#27272a] bg-[#0e0e10] px-2 py-1 text-[11px] font-medium text-[#a1a1aa] hover:text-[#fafafa] cursor-pointer"
-                    >
-                      ×
-                    </button>
-                    <button
-                      type="button"
-                      disabled={Boolean(devBusy)}
-                      onClick={async () => {
-                        setDevBusy('stats');
-                        try {
-                          await onDevResetLessons(true);
-                          setDevConfirmKey(null);
-                        } finally {
-                          setDevBusy(null);
-                        }
-                      }}
-                      className="rounded-lg bg-[#dc2626] hover:bg-[#b91c1c] px-2.5 py-1 text-[11px] font-semibold text-[#fafafa] cursor-pointer"
-                    >
-                      {devBusy === 'stats'
-                        ? '...'
-                        : lang === 'en'
-                        ? 'Confirm'
-                        : lang === 'ru'
-                        ? 'Точно'
-                        : 'Bestätigen'}
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    disabled={Boolean(devBusy)}
-                    onClick={() => setDevConfirmKey('stats')}
-                    className="shrink-0 rounded-lg border border-[#27272a] bg-[#0e0e10] hover:border-[#dc2626]/60 hover:text-[#dc2626] px-2.5 py-1 text-[11px] font-semibold text-[#fafafa] transition-colors cursor-pointer"
-                  >
-                    {lang === 'en' ? 'Reset' : lang === 'ru' ? 'Сброс' : 'Reset'}
-                  </button>
-                )}
-              </div>
-            )}
-
-            {onDevClearLocalFlags && (
-              <button
-                type="button"
-                disabled={Boolean(devBusy)}
-                onClick={onDevClearLocalFlags}
-                className="w-full px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-[#18181b] disabled:opacity-50 transition-colors cursor-pointer"
-              >
-                <div className="text-left min-w-0">
-                  <p className="text-[13.5px] font-medium text-[#fafafa]">
-                    {lang === 'en'
-                      ? 'Clear local app flags'
-                      : lang === 'ru'
-                      ? 'Очистить локальные флаги'
-                      : 'Lokale App-Flags leeren'}
-                  </p>
-                  <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">
-                    {lang === 'en'
-                      ? 'Clears tour, scratchpad & local cache (keeps login)'
-                      : lang === 'ru'
-                      ? 'Очистит флаги тура и кэш (вход сохранится)'
-                      : 'Löscht Tour-, Schmierzettel- & lokale Flags (Login bleibt)'}
-                  </p>
-                </div>
-                <span className="shrink-0 rounded-lg border border-[#27272a] bg-[#0e0e10] px-2.5 py-1 text-[11px] font-semibold text-[#fafafa]">
-                  {lang === 'en' ? 'Clear' : lang === 'ru' ? 'Очистить' : 'Leeren'}
-                </span>
-              </button>
-            )}
-          </div>
-        </div>
-      )}
 
       {/* Legal & Privacy */}
       {onOpenLegal && (
