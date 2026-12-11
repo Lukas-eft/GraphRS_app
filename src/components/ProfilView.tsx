@@ -16,6 +16,8 @@ interface ProfilViewProps {
   pendingTeacherRequestsCount?: number;
   onOpenSettings: (focusGoal?: boolean) => void;
   onOpenAdmin?: () => void;
+  onOpenPlatform?: () => void;
+  onOpenDeveloper?: () => void;
   onOpenTeacherStudio?: () => void;
   onOpenTeacherApplication?: () => void;
   onToggleReminder: () => void;
@@ -85,6 +87,8 @@ export const ProfilView: React.FC<ProfilViewProps> = ({
   pendingTeacherRequestsCount = 0,
   onOpenSettings,
   onOpenAdmin,
+  onOpenPlatform,
+  onOpenDeveloper,
   onOpenTeacherStudio,
   onOpenTeacherApplication,
   onToggleReminder,
@@ -578,6 +582,40 @@ export const ProfilView: React.FC<ProfilViewProps> = ({
                 {t.profAdminPanelSub}
               </p>
             </div>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="#71717a"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="m9 18 6-6-6-6" />
+            </svg>
+          </button>
+        )}
+
+        {profile.is_admin && onOpenPlatform && (
+          <button
+            type="button"
+            onClick={onOpenPlatform}
+            className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-[#18181b] transition-colors cursor-pointer"
+          >
+            <div className="text-left">
+              <p className="text-[13.5px] font-semibold text-[#fafafa]">
+                Platform Management
+              </p>
+              <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">
+                {lang === 'en'
+                  ? 'Users, roles, bans, course members & teachers'
+                  : lang === 'ru'
+                  ? 'Пользователи, роли, баны и учителя'
+                  : 'Nutzer, Rollen, Bans, Kursmitglieder & Lehrer'}
+              </p>
+            </div>
             <div className="flex items-center gap-2">
               {pendingTeacherRequestsCount > 0 && (
                 <span className="keep-dark-badge rounded-full bg-[#fafafa] text-[#18181b] px-2 py-0.5 text-[10.5px] font-bold tabular-nums">
@@ -598,6 +636,40 @@ export const ProfilView: React.FC<ProfilViewProps> = ({
                 <path d="m9 18 6-6-6-6" />
               </svg>
             </div>
+          </button>
+        )}
+
+        {profile.is_admin && profile.is_developer && onOpenDeveloper && (
+          <button
+            type="button"
+            onClick={onOpenDeveloper}
+            className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-[#18181b] transition-colors cursor-pointer"
+          >
+            <div className="text-left">
+              <p className="text-[13.5px] font-semibold text-[#fafafa]">
+                Developer Panel
+              </p>
+              <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">
+                {lang === 'en'
+                  ? 'Self-reset onboarding, lessons, XP & diagnostics'
+                  : lang === 'ru'
+                  ? 'Сброс онбординга, уроков, XP и диагностика'
+                  : 'Onboarding, eigene Lektionen, XP-Sandbox & Diagnose'}
+              </p>
+            </div>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="#71717a"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="m9 18 6-6-6-6" />
+            </svg>
           </button>
         )}
       </div>

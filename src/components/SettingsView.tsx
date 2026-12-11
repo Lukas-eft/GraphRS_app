@@ -18,6 +18,7 @@ interface SettingsViewProps {
   pendingTeacherRequestsCount?: number;
   onBack: () => void;
   onOpenAdmin?: () => void;
+  onOpenPlatform?: () => void;
   onOpenDeveloper?: () => void;
   onOpenTeacherStudio?: () => void;
   onOpenTeacherApplication?: () => void;
@@ -159,6 +160,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   pendingTeacherRequestsCount = 0,
   onBack,
   onOpenAdmin,
+  onOpenPlatform,
   onOpenDeveloper,
   onOpenTeacherStudio,
   onOpenTeacherApplication,
@@ -984,6 +986,40 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   {t.setAdminOpenSub}
                 </p>
               </div>
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="#71717a"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="m9 18 6-6-6-6" />
+              </svg>
+            </button>
+          )}
+
+          {profile.is_admin && onOpenPlatform && (
+            <button
+              type="button"
+              onClick={onOpenPlatform}
+              className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-[#18181b] transition-colors cursor-pointer"
+            >
+              <div className="text-left">
+                <p className="text-[13.5px] font-semibold text-[#fafafa]">
+                  Platform Management
+                </p>
+                <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">
+                  {lang === 'en'
+                    ? 'Users, roles, bans, course members & teachers'
+                    : lang === 'ru'
+                    ? 'Пользователи, роли, баны и учителя'
+                    : 'Nutzer, Rollen, Bans, Kursmitglieder & Lehrer'}
+                </p>
+              </div>
               <div className="flex items-center gap-2">
                 {pendingTeacherRequestsCount > 0 && (
                   <span className="keep-dark-badge rounded-full bg-[#fafafa] text-[#18181b] px-2 py-0.5 text-[10.5px] font-bold tabular-nums">
@@ -1015,32 +1051,29 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             >
               <div className="text-left">
                 <p className="text-[13.5px] font-semibold text-[#fafafa]">
-                  {lang === 'en' ? 'Developer Panel' : 'Developer Panel'}
+                  Developer Panel
                 </p>
                 <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">
                   {lang === 'en'
                     ? 'Self-reset onboarding, lessons, XP & diagnostics'
+                    : lang === 'ru'
+                    ? 'Сброс онбординга, уроков, XP и диагностика'
                     : 'Onboarding, eigene Lektionen, XP-Sandbox & Diagnose'}
                 </p>
               </div>
-              <div className="flex items-center gap-2">
-                <span className="rounded-md border border-[#3f3f46] bg-[#18181b] px-1.5 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.06em] text-[#a1a1aa]">
-                  Dev
-                </span>
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  width="15"
-                  height="15"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="#71717a"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="m9 18 6-6-6-6" />
-                </svg>
-              </div>
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="#71717a"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="m9 18 6-6-6-6" />
+              </svg>
             </button>
           )}
         </div>

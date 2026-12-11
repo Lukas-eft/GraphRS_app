@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AddCourseModal } from './components/AddCourseModal';
 import { AdminPanelView } from './components/admin/AdminPanelView';
 import { DeveloperPanelView } from './components/admin/DeveloperPanelView';
+import { PlatformManagementView } from './components/admin/PlatformManagementView';
 import { AuthModal, type AuthModalMode } from './components/AuthModal';
 import { DisclaimerModal } from './components/DisclaimerModal';
 import { BottomNav, type MainNavTab } from './components/BottomNav';
@@ -1728,7 +1729,7 @@ export function App() {
   }, [view, userId]);
 
   const effectiveView: AppView =
-    (view === 'admin' && !workspace?.profile.is_admin) ||
+    ((view === 'admin' || view === 'platform') && !workspace?.profile.is_admin) ||
     (view === 'developer' && !(workspace?.profile.is_admin && workspace?.profile.is_developer)) ||
     (view === 'teacher' && !workspace?.profile.is_teacher)
       ? 'home'
@@ -1737,6 +1738,7 @@ export function App() {
     effectiveView === 'welcome' ||
     effectiveView === 'onboarding' ||
     effectiveView === 'admin' ||
+    effectiveView === 'platform' ||
     effectiveView === 'developer' ||
     effectiveView === 'teacher' ||
     !workspace;
@@ -2346,6 +2348,12 @@ export function App() {
                   setView('settings');
                 }}
                 onOpenAdmin={() => setView('admin')}
+                onOpenPlatform={() => setView('platform')}
+                onOpenDeveloper={
+                  workspace.profile.is_admin && workspace.profile.is_developer
+                    ? () => setView('developer')
+                    : undefined
+                }
                 onOpenTeacherStudio={() => setView('teacher')}
                 onOpenTeacherApplication={() => setTeacherAppOpen(true)}
                 onUploadAvatar={handleUploadAvatar}
@@ -2375,6 +2383,7 @@ export function App() {
                 pendingTeacherRequestsCount={pendingTeacherRequestsCount}
                 onBack={() => setView('profil')}
                 onOpenAdmin={() => setView('admin')}
+                onOpenPlatform={() => setView('platform')}
                 onOpenDeveloper={
                   workspace.profile.is_admin && workspace.profile.is_developer
                     ? () => setView('developer')
@@ -2393,13 +2402,22 @@ export function App() {
               />
             )}
 
-            {effectiveView === 'admin' && workspace && userId && workspace.profile.is_admin && (
+            {effectiveView === 'admin' && workspace && workspace.profile.is_admin && (
               <AdminPanelView
-                currentUserId={userId}
                 compact={isCompactAdmin}
                 onBack={() => setView('profil')}
                 onPreviewLesson={(lesson) => setPreviewLessonModal(lesson)}
                 onPreviewTutorial={(tut) => setActiveVideoModal(tut)}
+                onCatalogSynced={handleAdminCatalogSynced}
+                onShowToast={showToast}
+              />
+            )}
+
+            {effectiveView === 'platform' && workspace && userId && workspace.profile.is_admin && (
+              <PlatformManagementView
+                currentUserId={userId}
+                compact={isCompactAdmin}
+                onBack={() => setView('profil')}
                 onCatalogSynced={handleAdminCatalogSynced}
                 onPendingTeacherCountChange={setPendingTeacherRequestsCount}
                 onShowToast={showToast}

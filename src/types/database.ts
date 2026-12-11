@@ -297,5 +297,6 @@ export type AppView =
   | 'profil'
   | 'settings'
   | 'admin'
+  | 'platform'
   | 'developer'
   | 'teacher';
