@@ -2895,15 +2895,17 @@ export function App() {
                       setAckingWarning(false);
                     }
                   }}
-                  className="keep-dark-btn w-full rounded-xl bg-[#fafafa] hover:bg-[#e4e4e7] disabled:opacity-50 text-[#18181b] py-2.5 text-[13px] font-semibold transition-colors cursor-pointer"
+                  className="keep-dark-btn w-full rounded-xl bg-[#fafafa] hover:bg-[#e4e4e7] disabled:opacity-50 text-[#18181b] py-2.5 text-[13px] font-semibold flex items-center justify-center transition-colors cursor-pointer"
                 >
-                  {ackingWarning
-                    ? '...'
-                    : lang === 'en'
-                    ? 'I understand'
-                    : lang === 'ru'
-                    ? 'Понятно'
-                    : 'Verstanden'}
+                  {ackingWarning ? (
+                    <span className="w-4 h-4 rounded-full border-2 border-[#18181b]/30 border-t-[#18181b] animate-spin" />
+                  ) : lang === 'en' ? (
+                    'I understand'
+                  ) : lang === 'ru' ? (
+                    'Понятно'
+                  ) : (
+                    'Verstanden'
+                  )}
                 </button>
               </div>
             </div>
