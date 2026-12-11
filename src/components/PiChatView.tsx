@@ -51,6 +51,7 @@ interface PiChatViewProps {
   theme: 'dark' | 'light';
   initialPrompt?: string | null;
   inModal?: boolean;
+  explainMode?: boolean;
   onOpenVideo?: (tutorial: Tutorial) => void;
   onShowToast: (msg: string) => void;
   onSessionRevoked: (msg?: string) => void;
@@ -657,6 +658,7 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
   theme,
   initialPrompt = null,
   inModal = false,
+  explainMode = false,
   onOpenVideo,
   onShowToast,
   onSessionRevoked,
@@ -1498,6 +1500,7 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
   return (
     <div className="animate-view-enter relative flex-1 flex flex-col min-h-0 overflow-hidden max-w-[680px] mx-auto w-full">
       {/* Minimal Gemini-style Top Bar */}
+      {!explainMode && (
       <div className="shrink-0 flex items-center justify-between gap-2 px-3.5 pt-2.5 pb-2 bg-[#09090b] relative z-20">
         <button
           type="button"
@@ -1555,6 +1558,7 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
           </svg>
         </button>
       </div>
+      )}
 
       {/* Fullscreen Google Gemini-style Sidebar (reaches down to BottomNav, swipe-left to close) */}
       <div
@@ -2317,34 +2321,238 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
       </div>
 
       {/* Scrollable Editorial Chat Transcript */}
-      <div
-        ref={scrollRef}
-        className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-5 pt-4 pb-4 space-y-5"
-      >
-        {loadingHistory ? (
-          <div className="h-full flex flex-col items-center justify-center py-10">
-            <PiThinkingLoader theme={theme} variant="full" />
-          </div>
-        ) : messages.length === 0 ? (
-          <div className="h-full flex flex-col items-center justify-center text-center py-6 space-y-4">
-            <div className="w-24 h-24 rounded-[26px] border border-[#27272a] bg-[#141416] flex items-center justify-center">
-              <PiMascot state={piMood} theme={theme} size={76} />
-            </div>
+      {(() => {
+        const hasFollowUpUserMsg = messages.some((m, i) => i > 0 && m.role === 'user');
+        const isSingleCenteredExplain = explainMode && !hasFollowUpUserMsg;
+        const assistantMessages = messages.filter((m) => m.role === 'assistant');
+        const singleExplainMsg = isSingleCenteredExplain ? assistantMessages[0] : undefined;
 
-            <div className="space-y-1.5 max-w-[300px]">
-              <h2 className="text-[19px] font-bold tracking-tight text-[#fafafa]">
-                {firstName ? `${t.piWelcomeTitle.replace('!', '')}, ${firstName}!` : t.piWelcomeTitle}
-              </h2>
-              <p className="text-[12.5px] text-[#a1a1aa] leading-relaxed">{t.piWelcomeSub}</p>
-            </div>
-          </div>
-        ) : (
-          <>
-            {messages.map((msg, idx) => {
-              const isUser = msg.role === 'user';
-              const isCopied = copiedId === msg.id;
+        if (isSingleCenteredExplain) {
+          const isWaitingExplain =
+            loadingHistory ||
+            messages.length === 0 ||
+            (sending && !streamingContent && !singleExplainMsg);
 
-              if (isUser) {
+          const singleRawContent = singleExplainMsg
+            ? singleExplainMsg.content.replace(/\[\[VIDEO:[^\]]+\]\]/g, '').trim()
+            : streamingContent;
+          const prevUserContent = messages[0]?.role === 'user' ? messages[0].content : '';
+          const suggestedVideos =
+            singleExplainMsg && !singleExplainMsg.off_topic && onOpenVideo && tutorials.length > 0
+              ? findMatchingTutorials(prevUserContent, singleExplainMsg.content, tutorials, lessons)
+              : [];
+          const videoSuggestionLabel =
+            lang === 'en'
+              ? 'Recommended video'
+              : lang === 'ru'
+              ? 'Подходящее видео'
+              : 'Passendes Lernvideo';
+          const isCopied = singleExplainMsg ? copiedId === singleExplainMsg.id : false;
+
+          return (
+            <div
+              ref={scrollRef}
+              className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-5 py-5 flex flex-col"
+            >
+              {isWaitingExplain ? (
+                <div className="my-auto py-8 flex items-center justify-center">
+                  <PiThinkingLoader theme={theme} variant="full" label={t.piThinking} />
+                </div>
+              ) : (
+                <div className="my-auto w-full max-w-[540px] mx-auto rounded-3xl border border-[#27272a] bg-[#141416] px-5 py-5 shadow-xl space-y-3 animate-accordion-open">
+                  <div className="flex items-center gap-2.5">
+                    <PiMascot
+                      state={sending ? 'thinking' : 'happy'}
+                      theme="currentColor"
+                      size={34}
+                      className="text-[#fafafa] shrink-0"
+                    />
+                    <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
+                      {t.piExplainHeading}
+                    </p>
+                  </div>
+
+                  <div className="w-full text-[13.5px] text-[#e4e4e7] select-text">
+                    <ChatMarkdownMath content={singleRawContent} />
+                    {sending && !singleExplainMsg && (
+                      <span
+                        aria-hidden="true"
+                        className="inline-block w-1.5 h-3.5 mt-1 rounded-full bg-[#fafafa]/75 animate-pulse align-middle"
+                      />
+                    )}
+                  </div>
+
+                  {suggestedVideos.length > 0 && onOpenVideo && (
+                    <div className="pt-1 space-y-2">
+                      {suggestedVideos.map((vid) => (
+                        <button
+                          key={vid.id}
+                          type="button"
+                          onClick={() => {
+                            playTapSound();
+                            onOpenVideo(vid);
+                          }}
+                          className="w-full rounded-2xl border border-[#27272a] bg-[#0e0e10] hover:bg-[#18181b] hover:border-[#3f3f46] p-2.5 flex items-center gap-3 text-left transition-all active:scale-[0.99] cursor-pointer group"
+                        >
+                          <div className="relative w-[84px] aspect-video rounded-xl overflow-hidden border border-[#27272a] bg-[#141416] math-grid shrink-0 flex items-center justify-center">
+                            {vid.thumbnail_url ? (
+                              <img
+                                src={vid.thumbnail_url}
+                                alt={vid.title}
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <span className="font-mono text-[10px] text-[#71717a] px-1 truncate">
+                                {vid.category}
+                              </span>
+                            )}
+                            <span className="keep-dark-btn absolute inset-0 m-auto w-7 h-7 rounded-full bg-[#fafafa]/90 text-[#18181b] flex items-center justify-center shadow-md group-hover:scale-105 transition-transform">
+                              <svg
+                                xmlns="http://www.w3.org/2000/svg"
+                                width="11"
+                                height="11"
+                                viewBox="0 0 24 24"
+                                fill="currentColor"
+                                className="translate-x-[1px]"
+                              >
+                                <polygon points="6 3 20 12 6 21 6 3" />
+                              </svg>
+                            </span>
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
+                              {videoSuggestionLabel}
+                            </p>
+                            <p className="text-[13px] font-semibold text-[#fafafa] truncate mt-0.5">
+                              {vid.title}
+                            </p>
+                            <p className="text-[11px] text-[#71717a] truncate mt-0.5">
+                              {vid.category} · {vid.duration}
+                            </p>
+                          </div>
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="15"
+                            height="15"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            className="text-[#71717a] group-hover:text-[#fafafa] shrink-0 mr-1 transition-colors"
+                          >
+                            <path d="m9 18 6-6-6-6" />
+                          </svg>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {singleExplainMsg && !sending && (
+                    <div className="pt-1 flex items-center gap-1.5 text-[#71717a]">
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyText(singleExplainMsg.id, singleExplainMsg.content)}
+                        aria-label="Kopieren"
+                        className="p-1 rounded-md hover:text-[#fafafa] hover:bg-[#18181b] transition-colors cursor-pointer"
+                      >
+                        {isCopied ? (
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="13"
+                            height="13"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2.2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            className="text-[#fafafa]"
+                          >
+                            <polyline points="20 6 9 17 4 12" />
+                          </svg>
+                        ) : (
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="13"
+                            height="13"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.9"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          >
+                            <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                            <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                          </svg>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleRegenerateLast}
+                        aria-label="Neu generieren"
+                        className="p-1 rounded-md hover:text-[#fafafa] hover:bg-[#18181b] transition-colors cursor-pointer"
+                      >
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          width="13"
+                          height="13"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.9"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                          <path d="M3 3v5h5" />
+                          <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+                          <path d="M16 16h5v5" />
+                        </svg>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        }
+
+        return (
+          <div
+            ref={scrollRef}
+            className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-5 pt-4 pb-4 space-y-5"
+          >
+            {loadingHistory ? (
+              <div className="h-full flex flex-col items-center justify-center py-10">
+                <PiThinkingLoader theme={theme} variant="full" />
+              </div>
+            ) : messages.length === 0 ? (
+              <div className="h-full flex flex-col items-center justify-center text-center py-6 space-y-4">
+                <div className="w-24 h-24 rounded-[26px] border border-[#27272a] bg-[#141416] flex items-center justify-center">
+                  <PiMascot state={piMood} theme={theme} size={76} />
+                </div>
+
+                <div className="space-y-1.5 max-w-[300px]">
+                  <h2 className="text-[19px] font-bold tracking-tight text-[#fafafa]">
+                    {firstName ? `${t.piWelcomeTitle.replace('!', '')}, ${firstName}!` : t.piWelcomeTitle}
+                  </h2>
+                  <p className="text-[12.5px] text-[#a1a1aa] leading-relaxed">{t.piWelcomeSub}</p>
+                </div>
+              </div>
+            ) : (
+              <>
+                {messages.map((msg, idx) => {
+                  const isUser = msg.role === 'user';
+                  const isCopied = copiedId === msg.id;
+
+                  if (explainMode && isUser && idx === 0) {
+                    return null;
+                  }
+
+                  if (isUser) {
                 const isLastUserMsg =
                   idx === messages.length - 1 ||
                   (idx === messages.length - 2 && messages[messages.length - 1]?.role === 'assistant');
@@ -2581,9 +2789,11 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
                 )}
               </div>
             )}
-          </>
-        )}
-      </div>
+              </>
+            )}
+          </div>
+        );
+      })()}
 
       {/* Two-row Rounded Composer Card anchored above the floating BottomNav */}
       <div
@@ -2598,7 +2808,7 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
         )}
 
         {/* Horizontal scrollable pill suggestions directly above composer */}
-        {!loadingHistory && !sending && quickPrompts.length > 0 && (
+        {!explainMode && !loadingHistory && !sending && quickPrompts.length > 0 && (
           <div
             className="relative mb-2.5"
             onTouchStart={(e) => e.stopPropagation()}

@@ -622,6 +622,33 @@ const TRANSLATIONS = {
     admDeleteCourse: 'Kurs löschen',
     admDeleteCourseConfirm: 'Wirklich löschen?',
     admCourseDeletedToast: 'Kurs gelöscht:',
+
+    piExplainHeading: 'Pi erklärt',
+    tourSkip: 'Überspringen',
+    tourNext: 'Weiter',
+    tourBack: 'Zurück',
+    tourDone: 'Los geht’s',
+    tourCourseTitle: 'Kurse & Klassen',
+    tourCourseDesc:
+      'Hier wechselst du deinen Kurs oder trittst mit einem Code einem Lehrerkurs bei.',
+    tourGoalTitle: 'Tagesziel & Streak',
+    tourGoalDesc:
+      'Behalte dein tägliches Lernziel und deine aktuelle Lernserie im Blick.',
+    tourHomeTitle: 'Deine Übungen',
+    tourHomeDesc:
+      'Hier findest du deinen Lernpfad mit allen Kapiteln, Aufgaben und Bonus-Übungen.',
+    tourTutorialsTitle: 'Erklärvideos',
+    tourTutorialsDesc:
+      'Hier sind alle kompakten Lernvideos passend zu deinen Themen.',
+    tourPiTitle: 'Frag Pi',
+    tourPiDesc:
+      'Kommst du nicht weiter? Dein KI-Tutor Pi erklärt dir jede Aufgabe Schritt für Schritt.',
+    tourLigaTitle: 'Liga & Rangliste',
+    tourLigaDesc:
+      'Sammle XP durch Übungen und steige jede Woche in höhere Ligen auf.',
+    tourProfilTitle: 'Profil & Einstellungen',
+    tourProfilDesc:
+      'Hier findest du deine Statistiken, Sprache, Design und alle Einstellungen.',
   },
   en: {
     devicePhone: 'Phone',
@@ -1171,6 +1198,33 @@ const TRANSLATIONS = {
     admDeleteCourse: 'Delete course',
     admDeleteCourseConfirm: 'Really delete?',
     admCourseDeletedToast: 'Course deleted:',
+
+    piExplainHeading: 'Pi explains',
+    tourSkip: 'Skip',
+    tourNext: 'Next',
+    tourBack: 'Back',
+    tourDone: 'Let’s go',
+    tourCourseTitle: 'Courses & Grades',
+    tourCourseDesc:
+      'Switch your course here or join a teacher’s course with a code.',
+    tourGoalTitle: 'Daily Goal & Streak',
+    tourGoalDesc:
+      'Track your daily lesson goal and your current learning streak here.',
+    tourHomeTitle: 'Your Exercises',
+    tourHomeDesc:
+      'Here is your learning path with all chapters, exercises, and bonus tasks.',
+    tourTutorialsTitle: 'Video Tutorials',
+    tourTutorialsDesc:
+      'Watch short explainer videos tailored to your current topics here.',
+    tourPiTitle: 'Ask Pi',
+    tourPiDesc:
+      'Stuck on a problem? Your AI tutor Pi explains any math task step by step.',
+    tourLigaTitle: 'League & Leaderboard',
+    tourLigaDesc:
+      'Earn XP from lessons and climb to higher leagues every week.',
+    tourProfilTitle: 'Profile & Settings',
+    tourProfilDesc:
+      'Check your stats, language, appearance, and all app settings here.',
   },
   ru: {
     devicePhone: 'Телефон',
@@ -1720,6 +1774,33 @@ const TRANSLATIONS = {
     admDeleteCourse: 'Удалить курс',
     admDeleteCourseConfirm: 'Точно удалить?',
     admCourseDeletedToast: 'Курс удалён:',
+
+    piExplainHeading: 'Пи объясняет',
+    tourSkip: 'Пропустить',
+    tourNext: 'Далее',
+    tourBack: 'Назад',
+    tourDone: 'Начать',
+    tourCourseTitle: 'Курсы и классы',
+    tourCourseDesc:
+      'Здесь можно сменить курс или присоединиться к курсу учителя по коду.',
+    tourGoalTitle: 'Цель дня и серия',
+    tourGoalDesc:
+      'Следи за своей ежедневной целью и текущей серией дней обучения.',
+    tourHomeTitle: 'Твои упражнения',
+    tourHomeDesc:
+      'Здесь твой путь обучения со всеми темами, заданиями и бонусами.',
+    tourTutorialsTitle: 'Видеоуроки',
+    tourTutorialsDesc:
+      'Здесь собраны короткие объясняющие видео по твоим темам.',
+    tourPiTitle: 'Спроси Пи',
+    tourPiDesc:
+      'Застрял на задаче? ИИ-репетитор Пи объяснит любое задание шаг за шагом.',
+    tourLigaTitle: 'Лига и рейтинг',
+    tourLigaDesc:
+      'Зарабатывай XP за уроки и поднимайся в новые лиги каждую неделю.',
+    tourProfilTitle: 'Профиль и настройки',
+    tourProfilDesc:
+      'Здесь твоя статистика, язык, тема оформления и все настройки.',
   },
 } as const;
 

@@ -82,6 +82,26 @@ function extractCleanTypedAnswers(rawAnswer: string): string[] | null {
 }
 
 /**
+ * Returns true if the typed question expects a purely numeric answer
+ * (integer, decimal, signed number, or simple fraction) so mobile opens
+ * the numeric keypad instead of the full QWERTY keyboard.
+ */
+function isNumericTypedQuestion(q: LessonQuestion | undefined): boolean {
+  if (!q) return false;
+  const candidates =
+    q.acceptedAnswers && q.acceptedAnswers.length > 0 ? q.acceptedAnswers : [q.correctAnswer];
+  const validCandidates = candidates.map((c) => String(c ?? '').trim()).filter(Boolean);
+  if (validCandidates.length === 0) return false;
+  return validCandidates.some((raw) => {
+    const normalized = raw
+      .replace(/^\$+|\$+$/g, '')
+      .replace(/^([+-]?)\\frac\{([+-]?\d+)\}\{([+-]?\d+)\}$/, '$1$2/$3')
+      .trim();
+    return /^[+-]?\d+(?:[.,]\d+)?(?:\/[+-]?\d+)?$/.test(normalized);
+  });
+}
+
+/**
  * Converts a balanced subset (~35-40%) of eligible multiple-choice questions
  * into free-text input tasks so lessons mix MC and self-entered answers naturally.
  */
@@ -156,6 +176,7 @@ export const LessonModal: React.FC<LessonModalProps> = ({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [showExitConfirm, setShowExitConfirm] = useState(false);
   const lastExitSignalRef = useRef(exitRequestSignal);
+  const typedInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setQueue(baseQuestions.map((_, i) => ({ origIdx: i, isReview: false })));
@@ -201,6 +222,7 @@ export const LessonModal: React.FC<LessonModalProps> = ({
 
   const currentItem = queue[stepIdx];
   const currentQ = currentItem ? baseQuestions[currentItem.origIdx] : undefined;
+  const isNumericInput = currentQ?.inputType === 'text' && isNumericTypedQuestion(currentQ);
   const displayOptions = useMemo(
     () => (currentQ ? deduplicateOptions(currentQ.options || [], currentQ.correctAnswer) : []),
     [currentQ]
@@ -427,6 +449,34 @@ export const LessonModal: React.FC<LessonModalProps> = ({
               );
             })}
           </div>
+        ) : !finished && baseQuestions.length > 0 ? (
+          <button
+            type="button"
+            onClick={() => {
+              playTapSound();
+              onOpenRelatedTutorial(lesson.related_tutorial_id);
+            }}
+            title={t.lesHelpVideo}
+            aria-label={t.lesHelpVideo}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#27272a] bg-[#141416] hover:bg-[#18181b] hover:border-[#3f3f46] px-2.5 py-1 text-[11px] font-medium text-[#a1a1aa] hover:text-[#fafafa] transition-colors cursor-pointer"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="13"
+              height="13"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="shrink-0"
+            >
+              <circle cx="12" cy="12" r="10" />
+              <polygon points="10 8 16 12 10 16 10 8" fill="currentColor" />
+            </svg>
+            <span className="hidden sm:inline">{t.navTutorials}</span>
+          </button>
         ) : (
           <span className="w-12" />
         )}
@@ -585,8 +635,8 @@ export const LessonModal: React.FC<LessonModalProps> = ({
           </button>
         </div>
       ) : (
-        <div className="flex-1 min-h-0 px-4 py-3 flex flex-col gap-2.5 overflow-hidden bg-[#09090b] max-w-[680px] mx-auto w-full">
-          <div className="space-y-2.5 shrink-0">
+        <div className="flex-1 min-h-0 px-4 py-3 flex flex-col gap-3 overflow-hidden bg-[#09090b] max-w-[680px] mx-auto w-full">
+          <div className="space-y-3 shrink-0">
             {/* Segmented Dotted Progress Bar */}
             <div
               className="flex items-center gap-1.5 w-full"
@@ -613,106 +663,6 @@ export const LessonModal: React.FC<LessonModalProps> = ({
               })}
             </div>
 
-            {/* Top Feedback Card (clean monochrome layout, no UI shifting) */}
-            {selectedOption !== null && currentQ && (
-              <div className="animate-accordion-open rounded-2xl border border-[#27272a] bg-[#141416] px-3.5 py-3 space-y-2.5">
-                {isCorrect ? (
-                  <>
-                    <div className="flex items-center gap-2">
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        width="13"
-                        height="13"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2.5"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        className="text-[#fafafa] shrink-0"
-                      >
-                        <polyline points="20 6 9 17 4 12" />
-                      </svg>
-                      <p className="text-[12.5px] font-semibold text-[#fafafa]">
-                        {t.lesCorrectTitle}
-                      </p>
-                    </div>
-                    <p className="text-[11.5px] text-[#a1a1aa] leading-snug line-clamp-2">
-                      <SmartMath text={currentQ.explanation} />
-                    </p>
-                  </>
-                ) : (
-                  <>
-                    <div className="flex items-center gap-2">
-                      <span className="w-2 h-2 rounded-full bg-[#dc2626] shrink-0" />
-                      <p className="text-[12.5px] font-semibold text-[#fafafa]">
-                        {t.lesWrongTitle}
-                      </p>
-                    </div>
-
-                    <div className={`grid gap-2 ${onAskPiExplain ? 'grid-cols-2' : 'grid-cols-1'}`}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          playTapSound();
-                          setHintRevealed(true);
-                        }}
-                        className="rounded-xl border border-[#27272a] bg-[#0e0e10] hover:bg-[#18181b] hover:border-[#3f3f46] py-2 px-3 flex items-center justify-center gap-1.5 text-[12px] font-semibold text-[#fafafa] transition-all active:scale-[0.985] cursor-pointer"
-                      >
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          width="13"
-                          height="13"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2.1"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          className="shrink-0"
-                        >
-                          <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" />
-                          <path d="M9 18h6" />
-                          <path d="M10 22h4" />
-                        </svg>
-                        <span>{t.lesHintLabel}</span>
-                      </button>
-
-                      {onAskPiExplain && (
-                        <button
-                          type="button"
-                          onClick={handleAskPiExplain}
-                          className="group keep-dark-btn rounded-xl bg-[#fafafa] hover:bg-[#e4e4e7] text-[#18181b] py-2 px-3.5 flex items-center justify-center gap-2 text-[12.5px] font-semibold shadow-sm transition-all active:scale-[0.98] cursor-pointer"
-                        >
-                          <PiMascot
-                            state="thinking"
-                            theme="currentColor"
-                            size={19}
-                            className="shrink-0"
-                          />
-                          <span>{t.navAskPi}</span>
-                          <svg
-                            xmlns="http://www.w3.org/2000/svg"
-                            width="14"
-                            height="14"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2.4"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            className="shrink-0 opacity-75 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all"
-                          >
-                            <path d="m9 18 6-6-6-6" />
-                          </svg>
-                        </button>
-                      )}
-                    </div>
-                  </>
-                )}
-              </div>
-            )}
-
             {/* Mascot + Question Header */}
             <div className="flex items-center gap-3">
               <div className="flex items-center justify-center shrink-0">
@@ -724,7 +674,7 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                 />
               </div>
               <div className="min-w-0 flex-1">
-                <h3 className="text-[15.5px] font-bold text-[#fafafa] leading-snug">
+                <h3 className="text-[15px] font-semibold tracking-[-0.01em] text-[#fafafa] leading-snug">
                   {currentQ ? <SmartMath text={currentQ.prompt} /> : null}
                 </h3>
               </div>
@@ -732,7 +682,7 @@ export const LessonModal: React.FC<LessonModalProps> = ({
 
             {/* LaTeX Formula Box */}
             {currentQ?.formula && (
-              <div className="rounded-2xl border border-[#27272a] bg-[#141416] px-3.5 py-2.5 text-center text-[#fafafa] overflow-x-auto no-scrollbar">
+              <div className="rounded-2xl border border-[#27272a]/90 bg-[#141416] px-4 py-3 text-center text-[#fafafa] overflow-x-auto no-scrollbar">
                 <MathFormula
                   math={currentQ.formula}
                   className="text-[15.5px] text-[#fafafa]"
@@ -796,11 +746,11 @@ export const LessonModal: React.FC<LessonModalProps> = ({
               </div>
             )}
 
-            {/* Answer Input (clean Zinc field with integrated checkmark submit button) or Answer Choices */}
+            {/* Answer Input (numeric keypad for numeric answers + minus/slash quick keys) or Answer Choices */}
             {currentQ?.inputType === 'text' ? (
               <form onSubmit={handleSubmitTypedAnswer} className="space-y-1.5">
                 <div
-                  className={`flex items-center gap-2 rounded-2xl border pl-3.5 pr-1.5 py-1.5 transition-colors ${
+                  className={`flex items-center gap-1.5 rounded-2xl border pl-3.5 pr-1.5 py-1.5 transition-colors ${
                     selectedOption !== null
                       ? isCorrect
                         ? 'border-[#fafafa] bg-[#141416]'
@@ -809,9 +759,13 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                   }`}
                 >
                   <input
+                    ref={typedInputRef}
                     type="text"
-                    inputMode="text"
+                    inputMode={isNumericInput ? 'decimal' : 'text'}
+                    enterKeyHint="done"
                     autoComplete="off"
+                    autoCorrect="off"
+                    spellCheck={false}
                     disabled={selectedOption !== null}
                     value={typedAnswer}
                     onChange={(e) => {
@@ -819,8 +773,45 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                       if (typedError) setTypedError(null);
                     }}
                     placeholder={t.lesInputPlaceholder}
-                    className="flex-1 min-w-0 bg-transparent text-[14px] font-medium text-[#fafafa] placeholder:text-[#71717a] focus:outline-none py-1 select-text"
+                    className="flex-1 min-w-0 bg-transparent text-[14.5px] font-medium text-[#fafafa] placeholder:text-[#71717a] focus:outline-none py-1 select-text"
                   />
+                  {isNumericInput && selectedOption === null && (
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => {
+                          setTypedAnswer((prev) =>
+                            prev.startsWith('-') ? prev.slice(1) : `-${prev}`
+                          );
+                          if (typedError) setTypedError(null);
+                          typedInputRef.current?.focus();
+                        }}
+                        aria-label="Minus"
+                        title="−"
+                        className="w-7 h-7 rounded-lg border border-[#27272a] bg-[#0e0e10] hover:bg-[#18181b] text-[13px] font-mono font-semibold text-[#a1a1aa] hover:text-[#fafafa] flex items-center justify-center transition-colors cursor-pointer"
+                      >
+                        −
+                      </button>
+                      <button
+                        type="button"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => {
+                          setTypedAnswer((prev) => {
+                            if (prev.includes('/') || !/\d/.test(prev)) return prev;
+                            return `${prev}/`;
+                          });
+                          if (typedError) setTypedError(null);
+                          typedInputRef.current?.focus();
+                        }}
+                        aria-label="Bruchstrich"
+                        title="/"
+                        className="w-7 h-7 rounded-lg border border-[#27272a] bg-[#0e0e10] hover:bg-[#18181b] text-[13px] font-mono font-semibold text-[#a1a1aa] hover:text-[#fafafa] flex items-center justify-center transition-colors cursor-pointer"
+                      >
+                        /
+                      </button>
+                    </div>
+                  )}
                   {currentQ.answerUnit && (
                     <span className="shrink-0 rounded-lg border border-[#27272a] bg-[#0e0e10] px-2 py-0.5 font-mono text-[11.5px] font-semibold text-[#a1a1aa]">
                       {currentQ.answerUnit}
@@ -858,25 +849,29 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                 )}
               </form>
             ) : (
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2.5">
                 {displayOptions.map((opt, optIdx) => {
                   const isPicked = selectedOption === opt;
                   const isRightOption = opt === currentQ?.correctAnswer;
                   let cls =
-                    'rounded-xl border border-[#27272a] bg-[#141416] hover:border-[#3f3f46] py-2.5 px-2 text-[13px] font-medium text-[#fafafa] transition-colors cursor-pointer flex items-center justify-center min-h-[42px]';
+                    'rounded-2xl border border-[#27272a] bg-[#141416] hover:border-[#3f3f46] py-2.5 px-3 text-[13.5px] font-medium text-[#fafafa] transition-all active:scale-[0.985] cursor-pointer flex items-center justify-center min-h-[48px]';
                   if (selectedOption !== null) {
                     if (isPicked && isRightOption) {
                       cls =
-                        'keep-dark-btn rounded-xl border border-[#fafafa] bg-[#fafafa] text-[#09090b] py-2.5 px-2 text-[13px] font-semibold transition-colors flex items-center justify-center min-h-[42px]';
+                        'keep-dark-btn rounded-2xl border border-[#fafafa] bg-[#fafafa] text-[#09090b] py-2.5 px-3 text-[13.5px] font-semibold transition-all flex items-center justify-center min-h-[48px]';
                     } else if (isPicked && !isRightOption) {
                       cls =
-                        'rounded-xl border border-[#dc2626] bg-[#dc2626]/15 text-[#fafafa] py-2.5 px-2 text-[13px] font-semibold transition-colors flex items-center justify-center min-h-[42px]';
+                        'rounded-2xl border border-[#dc2626] bg-[#dc2626]/15 text-[#fafafa] py-2.5 px-3 text-[13.5px] font-semibold transition-all flex items-center justify-center min-h-[48px]';
+                    } else {
+                      cls =
+                        'rounded-2xl border border-[#27272a]/70 bg-[#141416] py-2.5 px-3 text-[13.5px] font-medium text-[#fafafa] opacity-40 pointer-events-none transition-all flex items-center justify-center min-h-[48px]';
                     }
                   }
                   return (
                     <button
                       key={`${stepIdx}-${optIdx}`}
                       type="button"
+                      disabled={selectedOption !== null}
                       onClick={() => handleSelectOption(opt)}
                       className={cls}
                     >
@@ -891,37 +886,126 @@ export const LessonModal: React.FC<LessonModalProps> = ({
           {/* Interactive Scratchpad (Draw with finger/Pencil/mouse or Type) filling empty space */}
           <LessonScratchpad theme={theme} resetKey={`${lesson.id}-${stepIdx}`} />
 
-          <div className="space-y-2 shrink-0">
-            {saveError && (
-              <p className="text-[11px] text-[#dc2626] bg-[#dc2626]/10 border border-[#dc2626]/30 rounded-xl px-3 py-1.5">
-                {saveError}
-              </p>
-            )}
-            {selectedOption !== null && (
-              <button
-                type="button"
-                disabled={saving}
-                onClick={handleNext}
-                className="keep-dark-btn w-full rounded-xl bg-[#fafafa] hover:bg-[#e4e4e7] text-[#18181b] py-2.5 text-[13px] font-semibold transition-colors cursor-pointer"
-              >
-                {saving
-                  ? t.lesSaving
-                  : stepIdx + 1 < queue.length
-                  ? !isCorrect
-                    ? t.lesUnderstoodNext
-                    : t.lesNextTask
-                  : t.lesFinishBtn}
-              </button>
-            )}
+          {/* Unified Bottom Feedback & Action Dock (only mounts after answering, zero question jump) */}
+          {(saveError || (selectedOption !== null && currentQ)) && (
+            <div className="space-y-2 shrink-0">
+              {saveError && (
+                <p className="text-[11px] text-[#dc2626] bg-[#dc2626]/10 border border-[#dc2626]/30 rounded-xl px-3 py-1.5">
+                  {saveError}
+                </p>
+              )}
 
-            <button
-              type="button"
-              onClick={() => onOpenRelatedTutorial(lesson.related_tutorial_id)}
-              className="w-full rounded-xl border border-[#27272a] bg-[#141416] hover:bg-[#18181b] text-[#fafafa] py-2.5 text-xs font-semibold transition-colors cursor-pointer"
-            >
-              {t.lesHelpVideo}
-            </button>
-          </div>
+              {selectedOption !== null && currentQ && (
+                <div className="animate-accordion-open rounded-2xl border border-[#27272a] bg-[#141416] p-3 space-y-2.5">
+                  {isCorrect ? (
+                    <>
+                      <div className="flex items-center gap-2">
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          width="13"
+                          height="13"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2.5"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          className="text-[#fafafa] shrink-0"
+                        >
+                          <polyline points="20 6 9 17 4 12" />
+                        </svg>
+                        <p className="text-[12.5px] font-semibold text-[#fafafa]">
+                          {t.lesCorrectTitle}
+                        </p>
+                      </div>
+                      <p className="text-[11.5px] text-[#a1a1aa] leading-snug line-clamp-2">
+                        <SmartMath text={currentQ.explanation} />
+                      </p>
+                      <button
+                        type="button"
+                        disabled={saving}
+                        onClick={handleNext}
+                        className="keep-dark-btn w-full rounded-xl bg-[#fafafa] hover:bg-[#e4e4e7] text-[#18181b] py-2.5 text-[13px] font-semibold transition-colors cursor-pointer"
+                      >
+                        {saving
+                          ? t.lesSaving
+                          : stepIdx + 1 < queue.length
+                          ? t.lesNextTask
+                          : t.lesFinishBtn}
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="w-2 h-2 rounded-full bg-[#dc2626] shrink-0" />
+                          <p className="text-[12.5px] font-semibold text-[#fafafa] truncate">
+                            {t.lesWrongTitle}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playTapSound();
+                            setHintRevealed(true);
+                          }}
+                          className="shrink-0 rounded-lg border border-[#27272a] bg-[#0e0e10] hover:bg-[#18181b] hover:border-[#3f3f46] px-2.5 py-1 flex items-center gap-1.5 text-[11.5px] font-semibold text-[#a1a1aa] hover:text-[#fafafa] transition-colors cursor-pointer"
+                        >
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="12"
+                            height="12"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2.1"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            className="shrink-0"
+                          >
+                            <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" />
+                            <path d="M9 18h6" />
+                            <path d="M10 22h4" />
+                          </svg>
+                          <span>{t.lesHintLabel}</span>
+                        </button>
+                      </div>
+
+                      <div className={`grid gap-2 ${onAskPiExplain ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                        {onAskPiExplain && (
+                          <button
+                            type="button"
+                            onClick={handleAskPiExplain}
+                            className="group rounded-xl border border-[#27272a] bg-[#0e0e10] hover:bg-[#18181b] hover:border-[#3f3f46] text-[#fafafa] py-2.5 px-3 flex items-center justify-center gap-2 text-[12.5px] font-semibold transition-all active:scale-[0.985] cursor-pointer"
+                          >
+                            <PiMascot
+                              state="thinking"
+                              theme="currentColor"
+                              size={18}
+                              className="shrink-0"
+                            />
+                            <span className="truncate">{t.navAskPi}</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          disabled={saving}
+                          onClick={handleNext}
+                          className="keep-dark-btn rounded-xl bg-[#fafafa] hover:bg-[#e4e4e7] text-[#18181b] py-2.5 px-3 text-[12.5px] font-semibold transition-colors cursor-pointer truncate"
+                        >
+                          {saving
+                            ? t.lesSaving
+                            : stepIdx + 1 < queue.length
+                            ? t.lesUnderstoodNext
+                            : t.lesFinishBtn}
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
 
