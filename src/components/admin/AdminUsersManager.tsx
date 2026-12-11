@@ -276,8 +276,29 @@ export const AdminUsersManager: React.FC<AdminUsersManagerProps> = ({
                           {lang === 'en' ? 'Banned' : lang === 'ru' ? 'Бан' : 'Gebannt'}
                         </span>
                       )}
-                      {u.warning_count > 0 && (
-                        <span className="rounded-md border border-[#f59e0b]/40 bg-[#f59e0b]/10 px-1.5 py-0.5 text-[9.5px] font-semibold text-[#fbbf24]">
+                    </div>
+                    <p className="text-[11px] text-[#71717a] truncate mt-0.5">
+                      {u.email || u.id} · {u.total_xp} XP · {u.streak_days}d Streak
+                    </p>
+                    {u.warning_count > 0 && (
+                      <p className="inline-flex items-center gap-1 text-[11px] font-medium text-[#fbbf24] mt-1">
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          width="12"
+                          height="12"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2.1"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          className="shrink-0"
+                        >
+                          <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
+                          <path d="M12 9v4" />
+                          <path d="M12 17h.01" />
+                        </svg>
+                        <span>
                           {u.warning_count}{' '}
                           {lang === 'en'
                             ? u.warning_count === 1
@@ -287,11 +308,8 @@ export const AdminUsersManager: React.FC<AdminUsersManagerProps> = ({
                             ? 'Verwarnung'
                             : 'Verwarnungen'}
                         </span>
-                      )}
-                    </div>
-                    <p className="text-[11px] text-[#71717a] truncate mt-0.5">
-                      {u.email || u.id} · {u.total_xp} XP · {u.streak_days}d Streak
-                    </p>
+                      </p>
+                    )}
                     {u.is_banned && u.ban_reason && (
                       <p className="text-[11px] text-[#dc2626] mt-1">
                         {lang === 'en' ? 'Reason:' : 'Grund:'} {u.ban_reason}
@@ -299,24 +317,58 @@ export const AdminUsersManager: React.FC<AdminUsersManagerProps> = ({
                     )}
                   </div>
 
-                  {/* Warn & Ban / Unban Actions */}
+                  {/* Warn (triangle icon) & Ban / Unban (gavel/ban hammer icon) */}
                   {!isSelf && (
                     <div className="flex items-center gap-1.5 shrink-0">
                       <button
                         type="button"
                         disabled={isBusy}
+                        title={lang === 'en' ? 'Warn user' : 'Nutzer verwarnen'}
+                        aria-label={lang === 'en' ? 'Warn user' : 'Nutzer verwarnen'}
                         onClick={() => {
                           setWarningUser(u);
                           setWarningMessage('');
                         }}
-                        className="rounded-lg border border-[#27272a] bg-[#0e0e10] hover:border-[#f59e0b]/50 hover:text-[#fbbf24] px-2.5 py-1 text-[11px] font-semibold text-[#a1a1aa] transition-colors cursor-pointer disabled:opacity-40"
+                        className="w-8 h-8 rounded-lg border border-[#27272a] bg-[#0e0e10] hover:border-[#f59e0b]/50 hover:text-[#fbbf24] flex items-center justify-center text-[#a1a1aa] transition-colors cursor-pointer disabled:opacity-40"
                       >
-                        {lang === 'en' ? 'Warn' : lang === 'ru' ? 'Предупр.' : 'Verwarnen'}
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          width="15"
+                          height="15"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
+                          <path d="M12 9v4" />
+                          <path d="M12 17h.01" />
+                        </svg>
                       </button>
 
                       <button
                         type="button"
                         disabled={isBusy}
+                        title={
+                          u.is_banned
+                            ? lang === 'en'
+                              ? 'Unban user'
+                              : 'Nutzer entbannen'
+                            : lang === 'en'
+                            ? 'Ban user'
+                            : 'Nutzer bannen'
+                        }
+                        aria-label={
+                          u.is_banned
+                            ? lang === 'en'
+                              ? 'Unban user'
+                              : 'Nutzer entbannen'
+                            : lang === 'en'
+                            ? 'Ban user'
+                            : 'Nutzer bannen'
+                        }
                         onClick={() => {
                           if (u.is_banned) {
                             void handleToggleBan(u, false);
@@ -333,23 +385,46 @@ export const AdminUsersManager: React.FC<AdminUsersManagerProps> = ({
                           setBanningUser(u);
                           setBanReason('');
                         }}
-                        className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-40 ${
+                        className={`w-8 h-8 rounded-lg border flex items-center justify-center transition-colors cursor-pointer disabled:opacity-40 ${
                           u.is_banned
                             ? 'border-[#3f3f46] bg-[#18181b] text-[#fafafa] hover:bg-[#27272a]'
                             : 'border-[#dc2626]/40 bg-[#dc2626]/10 text-[#dc2626] hover:bg-[#dc2626]/20'
                         }`}
                       >
-                        {u.is_banned
-                          ? lang === 'en'
-                            ? 'Unban'
-                            : lang === 'ru'
-                            ? 'Разбанить'
-                            : 'Entbannen'
-                          : lang === 'en'
-                          ? 'Ban'
-                          : lang === 'ru'
-                          ? 'Забанить'
-                          : 'Bannen'}
+                        {u.is_banned ? (
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="15"
+                            height="15"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          >
+                            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                            <path d="M3 3v5h5" />
+                          </svg>
+                        ) : (
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="15"
+                            height="15"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          >
+                            <path d="m14.5 12.5-8 8a2.119 2.119 0 1 1-3-3l8-8" />
+                            <path d="m16 16 6-6" />
+                            <path d="m8 8 6-6" />
+                            <path d="m9 7 8 8" />
+                            <path d="m21 11-8-8" />
+                          </svg>
+                        )}
                       </button>
                     </div>
                   )}
