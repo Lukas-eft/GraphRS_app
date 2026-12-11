@@ -34,6 +34,7 @@ export const AdminTeacherRequests: React.FC<AdminTeacherRequestsProps> = ({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<FilterMode>('pending');
+  const [searchQuery, setSearchQuery] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [confirmBlockId, setConfirmBlockId] = useState<string | null>(null);
 
@@ -69,10 +70,25 @@ export const AdminTeacherRequests: React.FC<AdminTeacherRequestsProps> = ({
     return map;
   }, [requests]);
 
+  const cleanedQuery = searchQuery.replace(/^@+/, '').trim().toLowerCase();
+  const needsSearchToShow = filter !== 'pending' && cleanedQuery.length === 0;
+
   const filtered = useMemo(() => {
-    if (filter === 'all') return requests;
-    return requests.filter((r) => r.status === filter);
-  }, [requests, filter]);
+    if (needsSearchToShow) return [];
+    const base = filter === 'all' ? requests : requests.filter((r) => r.status === filter);
+    if (!cleanedQuery) return base;
+    return base.filter((r) => {
+      const hay = [
+        r.applicant_username || '',
+        r.applicant_name || '',
+        r.applicant_email || '',
+        r.school_name || '',
+      ]
+        .join(' ')
+        .toLowerCase();
+      return hay.includes(cleanedQuery);
+    });
+  }, [requests, filter, cleanedQuery, needsSearchToShow]);
 
   const handleReview = async (req: TeacherRequest, action: 'approve' | 'reject' | 'block') => {
     setBusyId(req.id);
@@ -151,6 +167,39 @@ export const AdminTeacherRequests: React.FC<AdminTeacherRequestsProps> = ({
 
   return (
     <div className="h-full flex flex-col min-h-0 space-y-3.5 max-w-[920px] mx-auto w-full">
+      {/* Search Bar (matching Users & Members @username search) */}
+      <div className="shrink-0 relative flex items-center">
+        <span
+          style={{ fontFamily: "'Roboto', sans-serif" }}
+          className="pointer-events-none absolute left-3 text-[13.5px] font-normal text-[#71717a] leading-none"
+        >
+          @
+        </span>
+        <input
+          type="text"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder={
+            lang === 'en'
+              ? 'Search teacher by username, name, email, or school...'
+              : lang === 'ru'
+              ? 'Поиск учителя по username, имени, email или школе...'
+              : 'Lehrer nach Username, Name, E-Mail oder Schule suchen...'
+          }
+          className="w-full rounded-xl border border-[#27272a] bg-[#141416] pl-8 pr-8 py-2 text-[12.5px] text-[#fafafa] placeholder:text-[#71717a] focus:outline-none focus:border-[#3f3f46]"
+        />
+        {searchQuery && (
+          <button
+            type="button"
+            onClick={() => setSearchQuery('')}
+            aria-label="Clear search"
+            className="absolute right-2.5 text-[#71717a] hover:text-[#fafafa] text-[13px] cursor-pointer"
+          >
+            ×
+          </button>
+        )}
+      </div>
+
       {/* Header + Filter Pills */}
       <div className="shrink-0 flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
@@ -199,6 +248,23 @@ export const AdminTeacherRequests: React.FC<AdminTeacherRequestsProps> = ({
         ) : error ? (
           <div className="rounded-2xl border border-[#dc2626]/30 bg-[#dc2626]/10 p-5 text-center space-y-3">
             <p className="text-[13px] font-medium text-[#dc2626]">{error}</p>
+          </div>
+        ) : needsSearchToShow ? (
+          <div className="rounded-2xl border border-[#27272a] bg-[#141416] p-6 text-center space-y-1">
+            <p className="text-[13px] font-medium text-[#fafafa]">
+              {lang === 'en'
+                ? 'Search for a teacher'
+                : lang === 'ru'
+                ? 'Найди учителя'
+                : 'Nach einem Lehrer suchen'}
+            </p>
+            <p className="text-[11.5px] text-[#a1a1aa]">
+              {lang === 'en'
+                ? 'Enter a username, name, or school above to view matching entries.'
+                : lang === 'ru'
+                ? 'Введи username, имя или школу выше, чтобы показать совпадения.'
+                : 'Gib oben einen Username, Namen oder eine Schule ein, um Einträge anzuzeigen.'}
+            </p>
           </div>
         ) : filtered.length === 0 ? (
           <div className="rounded-2xl border border-[#27272a] bg-[#141416] p-8 text-center">

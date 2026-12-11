@@ -19,27 +19,46 @@ export const AdminUsersManager: React.FC<AdminUsersManagerProps> = ({
   const { lang } = useI18n();
   const [query, setQuery] = useState('');
   const [users, setUsers] = useState<AdminManagedUser[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [hasSearched, setHasSearched] = useState(false);
   const [busyUserId, setBusyUserId] = useState<string | null>(null);
   const [banningUser, setBanningUser] = useState<AdminManagedUser | null>(null);
   const [banReason, setBanReason] = useState('');
 
-  const loadUsers = useCallback(async (search: string) => {
-    setLoading(true);
-    try {
-      const list = await fetchAdminUsers(search);
-      setUsers(list);
-    } catch (err) {
-      onShowToast(err instanceof Error ? err.message : 'Nutzer konnten nicht geladen werden.');
-    } finally {
-      setLoading(false);
-    }
-  }, [onShowToast]);
+  const loadUsers = useCallback(
+    async (search: string) => {
+      const cleaned = search.replace(/^@+/, '').trim();
+      if (cleaned.length < 1) {
+        setUsers([]);
+        setHasSearched(false);
+        setLoading(false);
+        return;
+      }
+      setLoading(true);
+      try {
+        const list = await fetchAdminUsers(cleaned);
+        setUsers(list);
+        setHasSearched(true);
+      } catch (err) {
+        onShowToast(err instanceof Error ? err.message : 'Nutzer konnten nicht geladen werden.');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [onShowToast]
+  );
 
   useEffect(() => {
+    const cleaned = query.replace(/^@+/, '').trim();
+    if (cleaned.length < 1) {
+      setUsers([]);
+      setHasSearched(false);
+      setLoading(false);
+      return;
+    }
     const timer = window.setTimeout(() => {
-      void loadUsers(query);
-    }, 180);
+      void loadUsers(cleaned);
+    }, 200);
     return () => window.clearTimeout(timer);
   }, [query, loadUsers]);
 
@@ -125,45 +144,39 @@ export const AdminUsersManager: React.FC<AdminUsersManagerProps> = ({
 
   return (
     <div className="h-full flex flex-col gap-3 min-h-0 max-w-3xl mx-auto w-full">
-      {/* Search Bar */}
+      {/* Search Bar (matching Members @username search) */}
       <div className="shrink-0 flex items-center gap-2">
-        <div className="relative flex-1">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#71717a]"
+        <div className="relative flex-1 flex items-center">
+          <span
+            style={{ fontFamily: "'Roboto', sans-serif" }}
+            className="pointer-events-none absolute left-3 text-[13.5px] font-normal text-[#71717a] leading-none"
           >
-            <circle cx="11" cy="11" r="8" />
-            <path d="m21 21-4.3-4.3" />
-          </svg>
+            @
+          </span>
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={
               lang === 'en'
-                ? 'Search by @username, name, or email...'
+                ? 'Search username, name, or email...'
                 : lang === 'ru'
-                ? 'Поиск по @username, имени или email...'
-                : 'Nach @Username, Name oder E-Mail suchen...'
+                ? 'Поиск по username, имени или email...'
+                : 'Username, Name oder E-Mail suchen...'
             }
-            className="w-full rounded-xl border border-[#27272a] bg-[#141416] pl-9 pr-3 py-2 text-[12.5px] text-[#fafafa] placeholder:text-[#71717a] focus:outline-none focus:border-[#3f3f46]"
+            className="w-full rounded-xl border border-[#27272a] bg-[#141416] pl-8 pr-8 py-2 text-[12.5px] text-[#fafafa] placeholder:text-[#71717a] focus:outline-none focus:border-[#3f3f46]"
           />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery('')}
+              aria-label="Clear search"
+              className="absolute right-2.5 text-[#71717a] hover:text-[#fafafa] text-[13px] cursor-pointer"
+            >
+              ×
+            </button>
+          )}
         </div>
-        <button
-          type="button"
-          onClick={() => void loadUsers(query)}
-          className="shrink-0 rounded-xl border border-[#27272a] bg-[#141416] hover:bg-[#18181b] px-3 py-2 text-[12px] font-semibold text-[#a1a1aa] hover:text-[#fafafa] transition-colors cursor-pointer"
-        >
-          {lang === 'en' ? 'Refresh' : lang === 'ru' ? 'Обновить' : 'Aktualisieren'}
-        </button>
       </div>
 
       {/* Role Legend */}
@@ -186,11 +199,28 @@ export const AdminUsersManager: React.FC<AdminUsersManagerProps> = ({
         </span>
       </div>
 
-      {/* Users List */}
+      {/* Users List (search-only, never dumps all users by default) */}
       <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-2.5 pb-6">
         {loading ? (
           <div className="flex items-center justify-center py-12">
             <div className="w-5 h-5 rounded-full border-2 border-[#27272a] border-t-[#fafafa] animate-spin" />
+          </div>
+        ) : !hasSearched ? (
+          <div className="rounded-2xl border border-[#27272a] bg-[#141416] p-6 text-center space-y-1">
+            <p className="text-[13px] font-medium text-[#fafafa]">
+              {lang === 'en'
+                ? 'Search for a user'
+                : lang === 'ru'
+                ? 'Найди пользователя'
+                : 'Nach einem Nutzer suchen'}
+            </p>
+            <p className="text-[11.5px] text-[#a1a1aa]">
+              {lang === 'en'
+                ? 'Enter a username, name, or email above to manage roles or bans.'
+                : lang === 'ru'
+                ? 'Введи username, имя или email выше, чтобы управлять ролями и банами.'
+                : 'Gib oben einen Username, Namen oder eine E-Mail ein, um Rollen oder Bans zu verwalten.'}
+            </p>
           </div>
         ) : users.length === 0 ? (
           <div className="rounded-2xl border border-[#27272a] bg-[#141416] p-6 text-center text-[12.5px] text-[#a1a1aa]">

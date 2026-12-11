@@ -102,20 +102,15 @@ export const DeveloperPanelView: React.FC<DeveloperPanelViewProps> = ({
           <span>{lang === 'en' ? 'Back to Settings' : 'Zurück zu Einstellungen'}</span>
         </button>
 
-        <div className="flex items-end justify-between gap-3">
-          <div>
-            <h1 className="text-[24px] font-bold tracking-tight text-[#fafafa] leading-tight">
-              Developer Panel
-            </h1>
-            <p className="text-[12px] text-[#a1a1aa] mt-0.5">
-              {lang === 'en'
-                ? 'Self-testing tools, state resets & sandbox controls'
-                : 'Test-Tools, Selbst-Resets & Sandbox-Steuerung'}
-            </p>
-          </div>
-          <span className="shrink-0 rounded-md border border-[#3f3f46] bg-[#141416] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[#e4e4e7]">
-            Admin + Dev
-          </span>
+        <div>
+          <h1 className="text-[24px] font-bold tracking-tight text-[#fafafa] leading-tight">
+            Developer Panel
+          </h1>
+          <p className="text-[12px] text-[#a1a1aa] mt-0.5">
+            {lang === 'en'
+              ? 'Self-testing tools, state resets & sandbox controls'
+              : 'Test-Tools, Selbst-Resets & Sandbox-Steuerung'}
+          </p>
         </div>
       </div>
 
