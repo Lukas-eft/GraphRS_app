@@ -29,6 +29,7 @@ import { VideoPlayerModal } from './components/VideoPlayerModal';
 import { WelcomeScreen } from './components/WelcomeScreen';
 import {
   AccountRevokedError,
+  acknowledgeUserWarning,
   adminDevResetOwnProgress,
   adminDevSetOwnStats,
   adminDevUnlockCourseLessons,
@@ -39,6 +40,7 @@ import {
   deleteOwnAccountInDb,
   fetchAdminTeacherRequests,
   fetchMyTeacherRequests,
+  fetchMyUnacknowledgedWarnings,
   fetchRealLeaderboard,
   fetchTutorialsAndProgress,
   flushOfflineQueue,
@@ -81,6 +83,7 @@ import type {
   Profile,
   TeacherRequest,
   Tutorial,
+  UserWarning,
 } from './types/database';
 
 const DEFAULT_ONBOARDING: OnboardingDraft = {
@@ -174,6 +177,8 @@ export function App() {
   const [settingsFocusGoal, setSettingsFocusGoal] = useState(false);
   const [homeScrollTrigger, setHomeScrollTrigger] = useState(0);
   const [homeTourOpen, setHomeTourOpen] = useState(false);
+  const [pendingWarnings, setPendingWarnings] = useState<UserWarning[]>([]);
+  const [ackingWarning, setAckingWarning] = useState(false);
   const [lessonExitSignal, setLessonExitSignal] = useState(0);
   const activeUserIdRef = useRef<string | null>(null);
   const viewRef = useRef<AppView>('welcome');
@@ -1711,6 +1716,25 @@ export function App() {
     );
   };
 
+  // Load unacknowledged account warnings for the signed-in user
+  useEffect(() => {
+    if (!userId) {
+      setPendingWarnings([]);
+      return;
+    }
+    let cancelled = false;
+    fetchMyUnacknowledgedWarnings(userId)
+      .then((list) => {
+        if (!cancelled) setPendingWarnings(list);
+      })
+      .catch(() => {
+        // ignore transient network errors
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, view]);
+
   // Pull fresh tutorials & watch progress directly from Supabase whenever the Videos tab opens
   useEffect(() => {
     if (view !== 'tutorials' || !userId) return;
@@ -2818,6 +2842,73 @@ export function App() {
           open={homeTourOpen && effectiveView === 'home' && !hideNav}
           onFinish={handleFinishHomeTour}
         />
+
+        {/* Account Warning Modal (issued by Admin) */}
+        {pendingWarnings.length > 0 && (() => {
+          const currentWarning = pendingWarnings[0];
+          return (
+            <div className="fixed inset-0 z-[95] bg-[#09090b]/85 backdrop-blur-sm flex items-center justify-center p-5">
+              <div className="animate-modal-enter w-full max-w-[340px] rounded-[24px] border border-[#27272a] bg-[#141416] p-5 shadow-2xl space-y-4">
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#fbbf24]">
+                      {lang === 'en'
+                        ? 'Account Warning'
+                        : lang === 'ru'
+                        ? 'Предупреждение'
+                        : 'Verwarnung'}
+                    </p>
+                    {pendingWarnings.length > 1 && (
+                      <span className="text-[10.5px] font-semibold text-[#a1a1aa]">
+                        1 / {pendingWarnings.length}
+                      </span>
+                    )}
+                  </div>
+                  <h4 className="text-[17px] font-bold tracking-tight text-[#fafafa]">
+                    {lang === 'en'
+                      ? 'Notice from an Administrator'
+                      : lang === 'ru'
+                      ? 'Сообщение от администратора'
+                      : 'Hinweis von einem Administrator'}
+                  </h4>
+                </div>
+
+                <div className="rounded-xl border border-[#27272a] bg-[#0e0e10] px-3.5 py-3 text-[13px] text-[#e4e4e7] leading-relaxed whitespace-pre-wrap">
+                  {currentWarning.message}
+                </div>
+
+                <button
+                  type="button"
+                  disabled={ackingWarning}
+                  onClick={async () => {
+                    setAckingWarning(true);
+                    try {
+                      await acknowledgeUserWarning(currentWarning.id);
+                      setPendingWarnings((prev) =>
+                        prev.filter((w) => w.id !== currentWarning.id)
+                      );
+                    } catch (err) {
+                      showToast(
+                        err instanceof Error ? err.message : 'Bestätigung fehlgeschlagen.'
+                      );
+                    } finally {
+                      setAckingWarning(false);
+                    }
+                  }}
+                  className="keep-dark-btn w-full rounded-xl bg-[#fafafa] hover:bg-[#e4e4e7] disabled:opacity-50 text-[#18181b] py-2.5 text-[13px] font-semibold transition-colors cursor-pointer"
+                >
+                  {ackingWarning
+                    ? '...'
+                    : lang === 'en'
+                    ? 'I understand'
+                    : lang === 'ru'
+                    ? 'Понятно'
+                    : 'Verstanden'}
+                </button>
+              </div>
+            </div>
+          );
+        })()}
 
         {/* Mandatory First-Visit School Project Disclaimer */}
         <DisclaimerModal open={!disclaimerAccepted} onAccept={handleAcceptDisclaimer} />

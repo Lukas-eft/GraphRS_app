@@ -284,6 +284,15 @@ export interface AdminManagedUser {
   is_banned: boolean;
   ban_reason: string | null;
   banned_at: string | null;
+  warning_count: number;
+  created_at: string;
+}
+
+export interface UserWarning {
+  id: string;
+  user_id: string;
+  message: string;
+  acknowledged_at: string | null;
   created_at: string;
 }
 

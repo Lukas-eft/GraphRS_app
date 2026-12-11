@@ -3,6 +3,7 @@ import {
   fetchAdminUsers,
   setAdminUserBan,
   updateAdminUserRoles,
+  warnAdminUser,
 } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import type { AdminManagedUser } from '../../types/database';
@@ -24,6 +25,8 @@ export const AdminUsersManager: React.FC<AdminUsersManagerProps> = ({
   const [busyUserId, setBusyUserId] = useState<string | null>(null);
   const [banningUser, setBanningUser] = useState<AdminManagedUser | null>(null);
   const [banReason, setBanReason] = useState('');
+  const [warningUser, setWarningUser] = useState<AdminManagedUser | null>(null);
+  const [warningMessage, setWarningMessage] = useState('');
 
   const loadUsers = useCallback(
     async (search: string) => {
@@ -142,6 +145,36 @@ export const AdminUsersManager: React.FC<AdminUsersManagerProps> = ({
     }
   };
 
+  const handleSendWarning = async (u: AdminManagedUser, message: string) => {
+    const trimmed = message.trim();
+    if (trimmed.length < 2) return;
+    setBusyUserId(u.id);
+    try {
+      const nextCount = await warnAdminUser({
+        targetUserId: u.id,
+        message: trimmed,
+      });
+      setUsers((prev) =>
+        prev.map((item) =>
+          item.id === u.id ? { ...item, warning_count: nextCount } : item
+        )
+      );
+      setWarningUser(null);
+      setWarningMessage('');
+      onShowToast(
+        lang === 'en'
+          ? `Warning sent to @${u.username || u.full_name}.`
+          : lang === 'ru'
+          ? `Предупреждение отправлено @${u.username || u.full_name}.`
+          : `Verwarnung an @${u.username || u.full_name} gesendet.`
+      );
+    } catch (err) {
+      onShowToast(err instanceof Error ? err.message : 'Verwarnung fehlgeschlagen.');
+    } finally {
+      setBusyUserId(null);
+    }
+  };
+
   return (
     <div className="h-full flex flex-col gap-3 min-h-0 max-w-3xl mx-auto w-full">
       {/* Search Bar (matching Members @username search) */}
@@ -177,26 +210,6 @@ export const AdminUsersManager: React.FC<AdminUsersManagerProps> = ({
             </button>
           )}
         </div>
-      </div>
-
-      {/* Role Legend */}
-      <div className="shrink-0 flex flex-wrap items-center gap-1.5 text-[10.5px] text-[#a1a1aa]">
-        <span>{lang === 'en' ? 'Roles:' : lang === 'ru' ? 'Роли:' : 'Rollen:'}</span>
-        <span className="rounded-md border border-[#27272a] bg-[#141416] px-1.5 py-0.5 text-[#a1a1aa]">
-          Student
-        </span>
-        <span className="rounded-md border border-[#27272a] bg-[#141416] px-1.5 py-0.5 text-[#e4e4e7]">
-          Teacher
-        </span>
-        <span className="rounded-md border border-[#3f3f46] bg-[#18181b] px-1.5 py-0.5 text-[#fafafa]">
-          Admin
-        </span>
-        <span className="rounded-md border border-[#3f3f46] bg-[#18181b] px-1.5 py-0.5 font-mono text-[#fafafa]">
-          Developer
-        </span>
-        <span className="text-[#71717a]">
-          · {lang === 'en' ? 'Dev Panel requires Admin + Developer' : 'Dev-Panel benötigt Admin + Developer'}
-        </span>
       </div>
 
       {/* Users List (search-only, never dumps all users by default) */}
@@ -263,6 +276,18 @@ export const AdminUsersManager: React.FC<AdminUsersManagerProps> = ({
                           {lang === 'en' ? 'Banned' : lang === 'ru' ? 'Бан' : 'Gebannt'}
                         </span>
                       )}
+                      {u.warning_count > 0 && (
+                        <span className="rounded-md border border-[#f59e0b]/40 bg-[#f59e0b]/10 px-1.5 py-0.5 text-[9.5px] font-semibold text-[#fbbf24]">
+                          {u.warning_count}{' '}
+                          {lang === 'en'
+                            ? u.warning_count === 1
+                              ? 'warning'
+                              : 'warnings'
+                            : u.warning_count === 1
+                            ? 'Verwarnung'
+                            : 'Verwarnungen'}
+                        </span>
+                      )}
                     </div>
                     <p className="text-[11px] text-[#71717a] truncate mt-0.5">
                       {u.email || u.id} · {u.total_xp} XP · {u.streak_days}d Streak
@@ -274,37 +299,59 @@ export const AdminUsersManager: React.FC<AdminUsersManagerProps> = ({
                     )}
                   </div>
 
-                  {/* Ban / Unban Action */}
-                  {!isSelf && !u.is_admin && (
-                    <button
-                      type="button"
-                      disabled={isBusy}
-                      onClick={() => {
-                        if (u.is_banned) {
-                          void handleToggleBan(u, false);
-                        } else {
+                  {/* Warn & Ban / Unban Actions */}
+                  {!isSelf && (
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => {
+                          setWarningUser(u);
+                          setWarningMessage('');
+                        }}
+                        className="rounded-lg border border-[#27272a] bg-[#0e0e10] hover:border-[#f59e0b]/50 hover:text-[#fbbf24] px-2.5 py-1 text-[11px] font-semibold text-[#a1a1aa] transition-colors cursor-pointer disabled:opacity-40"
+                      >
+                        {lang === 'en' ? 'Warn' : lang === 'ru' ? 'Предупр.' : 'Verwarnen'}
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => {
+                          if (u.is_banned) {
+                            void handleToggleBan(u, false);
+                            return;
+                          }
+                          if (u.is_admin) {
+                            onShowToast(
+                              lang === 'en'
+                                ? 'Remove Admin role first before banning this account.'
+                                : 'Entferne zuerst die Admin-Rolle, um diesen Account zu bannen.'
+                            );
+                            return;
+                          }
                           setBanningUser(u);
                           setBanReason('');
-                        }
-                      }}
-                      className={`shrink-0 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-40 ${
-                        u.is_banned
-                          ? 'border-[#3f3f46] bg-[#18181b] text-[#fafafa] hover:bg-[#27272a]'
-                          : 'border-[#dc2626]/40 bg-[#dc2626]/10 text-[#dc2626] hover:bg-[#dc2626]/20'
-                      }`}
-                    >
-                      {u.is_banned
-                        ? lang === 'en'
-                          ? 'Unban'
+                        }}
+                        className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-40 ${
+                          u.is_banned
+                            ? 'border-[#3f3f46] bg-[#18181b] text-[#fafafa] hover:bg-[#27272a]'
+                            : 'border-[#dc2626]/40 bg-[#dc2626]/10 text-[#dc2626] hover:bg-[#dc2626]/20'
+                        }`}
+                      >
+                        {u.is_banned
+                          ? lang === 'en'
+                            ? 'Unban'
+                            : lang === 'ru'
+                            ? 'Разбанить'
+                            : 'Entbannen'
+                          : lang === 'en'
+                          ? 'Ban'
                           : lang === 'ru'
-                          ? 'Разбанить'
-                          : 'Entbannen'
-                        : lang === 'en'
-                        ? 'Ban'
-                        : lang === 'ru'
-                        ? 'Забанить'
-                        : 'Bannen'}
-                    </button>
+                          ? 'Забанить'
+                          : 'Bannen'}
+                      </button>
+                    </div>
                   )}
                 </div>
 
@@ -377,7 +424,7 @@ export const AdminUsersManager: React.FC<AdminUsersManagerProps> = ({
                         isDeveloper: !u.is_developer,
                       })
                     }
-                    className={`rounded-lg border px-2.5 py-1 font-mono text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-45 ${
+                    className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-45 ${
                       u.is_developer
                         ? 'keep-dark-btn border-[#fafafa] bg-[#fafafa] text-[#18181b]'
                         : 'border-[#27272a] bg-[#0e0e10] text-[#a1a1aa] hover:text-[#fafafa]'
@@ -391,6 +438,74 @@ export const AdminUsersManager: React.FC<AdminUsersManagerProps> = ({
           })
         )}
       </div>
+
+      {/* Warn User Modal */}
+      {warningUser && (
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !busyUserId) setWarningUser(null);
+          }}
+          className="fixed inset-0 z-[80] bg-[#09090b]/85 backdrop-blur-sm flex items-center justify-center p-5"
+        >
+          <div className="animate-modal-enter w-full max-w-[340px] rounded-[24px] border border-[#27272a] bg-[#141416] p-5 shadow-2xl space-y-4">
+            <div className="space-y-1">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#fbbf24]">
+                {lang === 'en' ? 'Account Warning' : 'Verwarnung'}
+              </p>
+              <h4 className="text-[17px] font-bold tracking-tight text-[#fafafa]">
+                {lang === 'en'
+                  ? `Warn @${warningUser.username || warningUser.full_name}`
+                  : `@${warningUser.username || warningUser.full_name} verwarnen`}
+              </h4>
+              <p className="text-[12px] text-[#a1a1aa] leading-relaxed">
+                {lang === 'en'
+                  ? 'This message will be shown directly to the user the next time they open the app.'
+                  : 'Diese Nachricht wird dem Nutzer beim nächsten Öffnen der App direkt angezeigt.'}
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-[11px] font-medium text-[#a1a1aa]">
+                {lang === 'en' ? 'Warning message' : 'Nachricht'}
+              </label>
+              <textarea
+                rows={3}
+                value={warningMessage}
+                onChange={(e) => setWarningMessage(e.target.value)}
+                placeholder={
+                  lang === 'en'
+                    ? 'Please follow the community guidelines...'
+                    : 'Bitte halte dich an die Nutzungsregeln...'
+                }
+                className="w-full rounded-xl border border-[#27272a] bg-[#0e0e10] px-3 py-2 text-[12.5px] text-[#fafafa] placeholder:text-[#52525b] focus:outline-none focus:border-[#f59e0b]/60 resize-none"
+              />
+            </div>
+
+            <div className="space-y-2 pt-1">
+              <button
+                type="button"
+                disabled={Boolean(busyUserId) || warningMessage.trim().length < 2}
+                onClick={() => void handleSendWarning(warningUser, warningMessage)}
+                className="keep-dark-btn w-full rounded-xl bg-[#fafafa] hover:bg-[#e4e4e7] disabled:opacity-40 text-[#18181b] py-2.5 text-[13px] font-semibold transition-colors cursor-pointer"
+              >
+                {busyUserId
+                  ? '...'
+                  : lang === 'en'
+                  ? 'Send warning'
+                  : 'Verwarnung senden'}
+              </button>
+              <button
+                type="button"
+                disabled={Boolean(busyUserId)}
+                onClick={() => setWarningUser(null)}
+                className="w-full rounded-xl border border-[#27272a] bg-[#0e0e10] hover:bg-[#18181b] text-[#fafafa] py-2.5 text-[13px] font-semibold transition-colors cursor-pointer"
+              >
+                {lang === 'en' ? 'Cancel' : 'Abbrechen'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Ban Confirmation Modal */}
       {banningUser && (

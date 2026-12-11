@@ -31,6 +31,7 @@ import type {
   Tutorial,
   UserLessonProgress,
   UserTutorialProgress,
+  UserWarning,
 } from '../types/database';
 
 export { computeStreakFromActivity, type WorkspaceData };
@@ -677,6 +678,24 @@ export async function loadUserWorkspace(userId: string): Promise<WorkspaceData> 
     if (!profileData) {
       await forceLocalSignOut();
       throw new AccountRevokedError();
+    }
+
+    if ((profileData as Profile).is_banned) {
+      const reason = (profileData as Profile).ban_reason;
+      await forceLocalSignOut();
+      throw new AccountRevokedError(
+        reason
+          ? pickLang(
+              `Dein Konto wurde gesperrt (${reason}).`,
+              `Your account has been banned (${reason}).`,
+              `Твой аккаунт заблокирован (${reason}).`
+            )
+          : pickLang(
+              'Dein Konto wurde von einem Administrator gesperrt.',
+              'Your account has been banned by an administrator.',
+              'Твой аккаунт заблокирован администратором.'
+            )
+      );
     }
 
     let profile = profileData as Profile;
@@ -3116,5 +3135,41 @@ export async function setAdminUserBan(params: {
   });
   if (error) {
     throw new Error(error.message || 'Failed to update ban status.');
+  }
+}
+
+export async function warnAdminUser(params: {
+  targetUserId: string;
+  message: string;
+}): Promise<number> {
+  const { data, error } = await supabase.rpc('admin_warn_user', {
+    p_target_user_id: params.targetUserId,
+    p_message: params.message,
+  });
+  if (error) {
+    throw new Error(error.message || 'Failed to send warning.');
+  }
+  return Number((data as { warning_count?: number } | null)?.warning_count ?? 1);
+}
+
+export async function fetchMyUnacknowledgedWarnings(userId: string): Promise<UserWarning[]> {
+  const { data, error } = await supabase
+    .from('user_warnings')
+    .select('id, user_id, message, acknowledged_at, created_at')
+    .eq('user_id', userId)
+    .is('acknowledged_at', null)
+    .order('created_at', { ascending: true });
+  if (error) {
+    return [];
+  }
+  return (data || []) as UserWarning[];
+}
+
+export async function acknowledgeUserWarning(warningId: string): Promise<void> {
+  const { error } = await supabase.rpc('acknowledge_user_warning', {
+    p_warning_id: warningId,
+  });
+  if (error) {
+    throw new Error(error.message || 'Failed to acknowledge warning.');
   }
 }
