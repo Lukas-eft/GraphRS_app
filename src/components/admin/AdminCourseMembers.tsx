@@ -564,9 +564,13 @@ export const AdminCourseMembers: React.FC<AdminCourseMembersProps> = ({
                               type="button"
                               disabled={isBusy}
                               onClick={() => void handleRemoveMember(member)}
-                              className="rounded-lg border border-[#dc2626]/40 bg-[#dc2626] hover:bg-[#b91c1c] px-2.5 py-1.5 text-[11.5px] font-semibold text-[#fafafa] transition-colors cursor-pointer disabled:opacity-50"
+                              className="rounded-lg border border-[#dc2626]/40 bg-[#dc2626] hover:bg-[#b91c1c] px-2.5 py-1.5 min-w-[82px] text-[11.5px] font-semibold text-[#fafafa] flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
                             >
-                              {isBusy ? '...' : 'Ja, entfernen'}
+                              {isBusy ? (
+                                <span className="w-3.5 h-3.5 rounded-full border-2 border-[#fafafa]/30 border-t-[#fafafa] animate-spin" />
+                              ) : (
+                                'Ja, entfernen'
+                              )}
                             </button>
                           </>
                         ) : (
