@@ -248,11 +248,7 @@ export const AdminUsersManager: React.FC<AdminUsersManagerProps> = ({
             return (
               <div
                 key={u.id}
-                className={`rounded-2xl border p-3.5 space-y-2.5 transition-colors ${
-                  u.is_banned
-                    ? 'border-[#dc2626]/40 bg-[#dc2626]/5'
-                    : 'border-[#27272a] bg-[#141416]'
-                }`}
+                className="rounded-2xl border border-[#27272a] bg-[#141416] p-3.5 space-y-2.5 transition-colors"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -271,49 +267,69 @@ export const AdminUsersManager: React.FC<AdminUsersManagerProps> = ({
                           {lang === 'en' ? 'You' : lang === 'ru' ? 'Ты' : 'Du'}
                         </span>
                       )}
-                      {u.is_banned && (
-                        <span className="rounded-md bg-[#dc2626] px-1.5 py-0.5 text-[9.5px] font-bold uppercase tracking-wider text-[#fafafa]">
-                          {lang === 'en' ? 'Banned' : lang === 'ru' ? 'Бан' : 'Gebannt'}
-                        </span>
-                      )}
                     </div>
                     <p className="text-[11px] text-[#71717a] truncate mt-0.5">
                       {u.email || u.id} · {u.total_xp} XP · {u.streak_days}d Streak
                     </p>
-                    {u.warning_count > 0 && (
-                      <p className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#fbbf24] mt-2 leading-none">
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          width="12"
-                          height="12"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2.1"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          className="shrink-0"
-                        >
-                          <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
-                          <path d="M12 9v4" />
-                          <path d="M12 17h.01" />
-                        </svg>
-                        <span>
-                          {u.warning_count}{' '}
-                          {lang === 'en'
-                            ? u.warning_count === 1
-                              ? 'warning'
-                              : 'warnings'
-                            : u.warning_count === 1
-                            ? 'Verwarnung'
-                            : 'Verwarnungen'}
-                        </span>
-                      </p>
-                    )}
-                    {u.is_banned && u.ban_reason && (
-                      <p className="text-[11px] text-[#dc2626] mt-1">
-                        {lang === 'en' ? 'Reason:' : 'Grund:'} {u.ban_reason}
-                      </p>
+                    {(u.warning_count > 0 || u.is_banned) && (
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2">
+                        {u.warning_count > 0 && (
+                          <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#fbbf24] leading-none">
+                            <svg
+                              xmlns="http://www.w3.org/2000/svg"
+                              width="12"
+                              height="12"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2.1"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              className="shrink-0"
+                            >
+                              <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
+                              <path d="M12 9v4" />
+                              <path d="M12 17h.01" />
+                            </svg>
+                            <span>
+                              {u.warning_count}{' '}
+                              {lang === 'en'
+                                ? u.warning_count === 1
+                                  ? 'warning'
+                                  : 'warnings'
+                                : u.warning_count === 1
+                                ? 'Verwarnung'
+                                : 'Verwarnungen'}
+                            </span>
+                          </span>
+                        )}
+                        {u.is_banned && (
+                          <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#dc2626] leading-none">
+                            <svg
+                              xmlns="http://www.w3.org/2000/svg"
+                              width="12"
+                              height="12"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2.1"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              className="shrink-0"
+                            >
+                              <path d="m14.5 12.5-8 8a2.119 2.119 0 1 1-3-3l8-8" />
+                              <path d="m16 16 6-6" />
+                              <path d="m8 8 6-6" />
+                              <path d="m9 7 8 8" />
+                              <path d="m21 11-8-8" />
+                            </svg>
+                            <span>
+                              {lang === 'en' ? 'Banned' : lang === 'ru' ? 'Забанен' : 'Gebannt'}
+                              {u.ban_reason ? ` · ${u.ban_reason}` : ''}
+                            </span>
+                          </span>
+                        )}
+                      </div>
                     )}
                   </div>
 
