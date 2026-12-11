@@ -3043,3 +3043,12 @@ export async function sendPiChatMessage(params: {
     rateLimit: payload.rateLimit || { used: 1, remaining: 29, limit: 30, resetAt: null },
   };
 }
+
+export async function adminDevResetOwnProgress(resetStats = false): Promise<void> {
+  const { error } = await supabase.rpc('admin_dev_reset_own_progress', {
+    p_reset_stats: resetStats,
+  });
+  if (error) {
+    throw new Error(error.message || 'Reset failed.');
+  }
+}

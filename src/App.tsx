@@ -27,6 +27,7 @@ import { VideoPlayerModal } from './components/VideoPlayerModal';
 import { WelcomeScreen } from './components/WelcomeScreen';
 import {
   AccountRevokedError,
+  adminDevResetOwnProgress,
   applyPendingOAuthOnboarding,
   completeLessonInDb,
   computeStreakFromActivity,
@@ -1584,6 +1585,83 @@ export function App() {
     }
   };
 
+  const handleDevReplayTour = () => {
+    if (!userId || !workspace?.profile.is_admin) return;
+    try {
+      localStorage.removeItem(`graphrs_home_tour_done:${userId}`);
+    } catch {
+      // ignore storage errors
+    }
+    setView('home');
+    setHomeTourOpen(true);
+  };
+
+  const handleDevResetOnboarding = async () => {
+    if (!userId || !workspace?.profile.is_admin) return;
+    try {
+      localStorage.removeItem(`graphrs_home_tour_done:${userId}`);
+    } catch {
+      // ignore storage errors
+    }
+    await handleUpdateProfile(
+      { onboarding_completed: false },
+      lang === 'en'
+        ? 'Onboarding reset — starting setup.'
+        : lang === 'ru'
+        ? 'Онбординг сброшен.'
+        : 'Onboarding zurückgesetzt.'
+    );
+    setView('onboarding');
+  };
+
+  const handleDevResetLessons = async (resetStats: boolean) => {
+    if (!userId || !workspace?.profile.is_admin) return;
+    try {
+      await adminDevResetOwnProgress(resetStats);
+      const fresh = await loadUserWorkspace(userId);
+      setWorkspace(fresh);
+      setStartedLessonInCourse(null);
+      showToast(
+        resetStats
+          ? lang === 'en'
+            ? 'Lessons, XP & streak reset to 0.'
+            : lang === 'ru'
+            ? 'Уроки, XP и серия сброшены на 0.'
+            : 'Lektionen, XP & Streak auf 0 zurückgesetzt.'
+          : lang === 'en'
+          ? 'All own lessons & mistakes reset.'
+          : lang === 'ru'
+          ? 'Все твои уроки и ошибки сброшены.'
+          : 'Alle eigenen Lektionen & Fehler zurückgesetzt.'
+      );
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Reset fehlgeschlagen.');
+    }
+  };
+
+  const handleDevClearLocalFlags = () => {
+    if (!workspace?.profile.is_admin) return;
+    try {
+      const keysToRemove: string[] = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key && key.startsWith('graphrs_')) {
+          keysToRemove.push(key);
+        }
+      }
+      keysToRemove.forEach((k) => localStorage.removeItem(k));
+    } catch {
+      // ignore storage errors
+    }
+    showToast(
+      lang === 'en'
+        ? 'Local app flags cleared.'
+        : lang === 'ru'
+        ? 'Локальные флаги очищены.'
+        : 'Lokale App-Flags geleert.'
+    );
+  };
+
   // Pull fresh tutorials & watch progress directly from Supabase whenever the Videos tab opens
   useEffect(() => {
     if (view !== 'tutorials' || !userId) return;
@@ -2257,6 +2335,14 @@ export function App() {
                 onExportData={handleExportData}
                 onLogout={handleLogout}
                 onDeleteAccount={handleDeleteAccount}
+                onDevReplayTour={workspace.profile.is_admin ? handleDevReplayTour : undefined}
+                onDevResetOnboarding={
+                  workspace.profile.is_admin ? handleDevResetOnboarding : undefined
+                }
+                onDevResetLessons={workspace.profile.is_admin ? handleDevResetLessons : undefined}
+                onDevClearLocalFlags={
+                  workspace.profile.is_admin ? handleDevClearLocalFlags : undefined
+                }
               />
             )}
 
