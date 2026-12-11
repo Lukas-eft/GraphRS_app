@@ -991,13 +991,31 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                           type="button"
                           disabled={saving}
                           onClick={handleNext}
-                          className="keep-dark-btn rounded-xl bg-[#fafafa] hover:bg-[#e4e4e7] text-[#18181b] py-2.5 px-3 text-[12.5px] font-semibold transition-colors cursor-pointer truncate"
+                          className="group keep-dark-btn rounded-xl bg-[#fafafa] hover:bg-[#e4e4e7] text-[#18181b] py-2.5 px-3 flex items-center justify-center gap-1.5 text-[12.5px] font-semibold transition-colors cursor-pointer"
                         >
-                          {saving
-                            ? t.lesSaving
-                            : stepIdx + 1 < queue.length
-                            ? t.lesUnderstoodNext
-                            : t.lesFinishBtn}
+                          <span className="truncate">
+                            {saving
+                              ? t.lesSaving
+                              : stepIdx + 1 < queue.length
+                              ? t.lesUnderstoodNext
+                              : t.lesFinishBtn}
+                          </span>
+                          {!saving && stepIdx + 1 < queue.length && (
+                            <svg
+                              xmlns="http://www.w3.org/2000/svg"
+                              width="14"
+                              height="14"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2.4"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              className="shrink-0 transition-transform group-hover:translate-x-0.5"
+                            >
+                              <path d="m9 18 6-6-6-6" />
+                            </svg>
+                          )}
                         </button>
                       </div>
                     </>

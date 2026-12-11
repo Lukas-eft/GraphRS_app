@@ -21,17 +21,19 @@ interface TourStepConfig {
   placement: 'top' | 'bottom';
   padX?: number;
   padY?: number;
+  insetTop?: number;
+  insetBottom?: number;
   radius?: number;
 }
 
 const TOUR_STEPS: TourStepConfig[] = [
-  { id: 'course-switcher', placement: 'bottom', padX: 6, padY: 5, radius: 18 },
-  { id: 'streak-goal', placement: 'bottom', padX: 6, padY: 5, radius: 18 },
-  { id: 'nav-home', placement: 'top', padX: 4, padY: 4, radius: 22 },
-  { id: 'nav-tutorials', placement: 'top', padX: 4, padY: 4, radius: 22 },
-  { id: 'nav-pi', placement: 'top', padX: 4, padY: 2, radius: 26 },
-  { id: 'nav-liga', placement: 'top', padX: 4, padY: 4, radius: 22 },
-  { id: 'nav-profil', placement: 'top', padX: 4, padY: 4, radius: 22 },
+  { id: 'course-switcher', placement: 'bottom', padX: 4, padY: 3, radius: 999 },
+  { id: 'streak-goal', placement: 'bottom', padX: 4, padY: 3, radius: 999 },
+  { id: 'nav-home', placement: 'top', padX: 2, padY: 2, insetTop: 26, insetBottom: 4, radius: 26 },
+  { id: 'nav-tutorials', placement: 'top', padX: 2, padY: 2, insetTop: 26, insetBottom: 4, radius: 26 },
+  { id: 'nav-pi', placement: 'top', padX: 3, padY: 2, insetTop: 4, insetBottom: 4, radius: 28 },
+  { id: 'nav-liga', placement: 'top', padX: 2, padY: 2, insetTop: 26, insetBottom: 4, radius: 26 },
+  { id: 'nav-profil', placement: 'top', padX: 2, padY: 2, insetTop: 26, insetBottom: 4, radius: 26 },
 ];
 
 interface RectMetrics {
@@ -95,9 +97,9 @@ export const HomeTourOverlay: React.FC<HomeTourOverlayProps> = ({ open, onFinish
     if (!overlayEl) return;
     const shellEl = (overlayEl.closest('.app-shell') as HTMLElement | null) || overlayEl;
     const targetEl = shellEl.querySelector(`[data-tour="${currentStep.id}"]`) as HTMLElement | null;
-    const shellRect = shellEl.getBoundingClientRect();
-    const shellWidth = shellEl.clientWidth || shellRect.width;
-    const shellHeight = shellEl.clientHeight || shellRect.height;
+    const overlayRect = overlayEl.getBoundingClientRect();
+    const shellWidth = overlayEl.clientWidth || overlayRect.width;
+    const shellHeight = overlayEl.clientHeight || overlayRect.height;
 
     if (!targetEl || shellWidth <= 0 || shellHeight <= 0) {
       setRect(null);
@@ -105,12 +107,12 @@ export const HomeTourOverlay: React.FC<HomeTourOverlayProps> = ({ open, onFinish
     }
 
     const targetRect = targetEl.getBoundingClientRect();
-    const scaleX = shellWidth > 0 ? shellRect.width / shellWidth : 1;
-    const scaleY = shellHeight > 0 ? shellRect.height / shellHeight : 1;
+    const scaleX = shellWidth > 0 ? overlayRect.width / shellWidth : 1;
+    const scaleY = shellHeight > 0 ? overlayRect.height / shellHeight : 1;
 
     setRect({
-      x: (targetRect.left - shellRect.left) / (scaleX || 1),
-      y: (targetRect.top - shellRect.top) / (scaleY || 1),
+      x: (targetRect.left - overlayRect.left) / (scaleX || 1),
+      y: (targetRect.top - overlayRect.top) / (scaleY || 1),
       width: targetRect.width / (scaleX || 1),
       height: targetRect.height / (scaleY || 1),
       shellWidth,
@@ -144,14 +146,18 @@ export const HomeTourOverlay: React.FC<HomeTourOverlayProps> = ({ open, onFinish
 
   if (!open || !currentStep) return null;
 
-  const padX = currentStep.padX ?? 6;
-  const padY = currentStep.padY ?? 5;
-  const spotRadius = currentStep.radius ?? 18;
+  const padX = currentStep.padX ?? 4;
+  const padY = currentStep.padY ?? 3;
+  const insetTop = currentStep.insetTop ?? 0;
+  const insetBottom = currentStep.insetBottom ?? 0;
+  const rawCutW = rect ? Math.max(24, rect.width + padX * 2) : 0;
+  const rawCutH = rect ? Math.max(24, rect.height - insetTop - insetBottom + padY * 2) : 0;
+  const spotRadius = Math.min(currentStep.radius ?? 18, rawCutH / 2, rawCutW / 2);
 
   const cutX = rect ? Math.max(4, rect.x - padX) : 0;
-  const cutY = rect ? Math.max(4, rect.y - padY) : 0;
-  const cutW = rect ? Math.max(24, rect.width + padX * 2) : 0;
-  const cutH = rect ? Math.max(24, rect.height + padY * 2) : 0;
+  const cutY = rect ? Math.max(4, rect.y + insetTop - padY) : 0;
+  const cutW = rawCutW;
+  const cutH = rawCutH;
 
   const shellW = rect?.shellWidth ?? 380;
   const shellH = rect?.shellHeight ?? 760;
@@ -169,12 +175,12 @@ export const HomeTourOverlay: React.FC<HomeTourOverlayProps> = ({ open, onFinish
     ? isBottomBubble
       ? {
           left: `${bubbleLeft}px`,
-          top: `${Math.round(cutY + cutH + 12)}px`,
+          top: `${Math.round(cutY + cutH + 10)}px`,
           width: `${bubbleW}px`,
         }
       : {
           left: `${bubbleLeft}px`,
-          bottom: `${Math.max(20, Math.round(shellH - cutY + 12))}px`,
+          bottom: `${Math.max(20, Math.round(shellH - cutY + 10))}px`,
           width: `${bubbleW}px`,
         }
     : {
@@ -246,7 +252,7 @@ export const HomeTourOverlay: React.FC<HomeTourOverlayProps> = ({ open, onFinish
       <div
         key={currentStep.id}
         style={bubbleStyle}
-        className="animate-modal-enter absolute rounded-2xl border border-[#3f3f46] bg-[#141416] p-4 shadow-2xl space-y-2.5"
+        className="animate-modal-enter absolute rounded-2xl border border-[#3f3f46] bg-[#141416] pt-2.5 pb-3.5 px-4 shadow-2xl space-y-2"
       >
         {/* Caret pointing directly at highlighted menu target */}
         {rect && (
