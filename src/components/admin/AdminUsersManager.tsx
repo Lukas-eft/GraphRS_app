@@ -248,7 +248,7 @@ export const AdminUsersManager: React.FC<AdminUsersManagerProps> = ({
             return (
               <div
                 key={u.id}
-                className={`rounded-2xl border p-3.5 space-y-3 transition-colors ${
+                className={`rounded-2xl border p-3.5 space-y-2.5 transition-colors ${
                   u.is_banned
                     ? 'border-[#dc2626]/40 bg-[#dc2626]/5'
                     : 'border-[#27272a] bg-[#141416]'
@@ -281,7 +281,7 @@ export const AdminUsersManager: React.FC<AdminUsersManagerProps> = ({
                       {u.email || u.id} · {u.total_xp} XP · {u.streak_days}d Streak
                     </p>
                     {u.warning_count > 0 && (
-                      <p className="inline-flex items-center gap-1 text-[11px] font-medium text-[#fbbf24] mt-1">
+                      <p className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#fbbf24] mt-2 leading-none">
                         <svg
                           xmlns="http://www.w3.org/2000/svg"
                           width="12"
