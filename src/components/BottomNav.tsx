@@ -69,6 +69,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeView, theme, onSelec
           {/* Tab 1: Lernen */}
           <button
             type="button"
+            data-tour="nav-home"
             onClick={() => onSelectTab('home')}
             className={tabClass(activeView === 'home')}
           >
@@ -94,6 +95,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeView, theme, onSelec
           {/* Tab 2: Tutorials */}
           <button
             type="button"
+            data-tour="nav-tutorials"
             onClick={() => onSelectTab('tutorials')}
             className={tabClass(activeView === 'tutorials')}
           >
@@ -122,6 +124,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeView, theme, onSelec
           {/* Tab 3 (Center Raised Dome): Frag Pi */}
           <button
             type="button"
+            data-tour="nav-pi"
             onClick={() => onSelectTab('pi')}
             aria-label={t.navAskPi}
             className={`relative z-10 flex flex-col items-center justify-end gap-1 pb-[13px] h-full transition-colors duration-200 cursor-pointer group ${
@@ -143,6 +146,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeView, theme, onSelec
           {/* Tab 4: Liga */}
           <button
             type="button"
+            data-tour="nav-liga"
             onClick={() => onSelectTab('liga')}
             className={tabClass(activeView === 'liga')}
           >
@@ -172,6 +176,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeView, theme, onSelec
           {/* Tab 5: Profil */}
           <button
             type="button"
+            data-tour="nav-profil"
             onClick={() => onSelectTab('profil')}
             className={tabClass(isProfilActive)}
           >

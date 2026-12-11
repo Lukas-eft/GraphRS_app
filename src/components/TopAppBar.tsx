@@ -58,6 +58,7 @@ export const TopAppBar: React.FC<TopAppBarProps> = ({
       <div ref={wrapperRef} className="relative flex-1 min-w-0">
         <button
           type="button"
+          data-tour="course-switcher"
           onClick={(e) => {
             e.stopPropagation();
             setMenuOpen((prev) => !prev);
@@ -227,7 +228,7 @@ export const TopAppBar: React.FC<TopAppBarProps> = ({
       </div>
 
       {/* Right Cluster: Compact Daily Goal Ring + Streak Flame */}
-      <div className="shrink-0 flex items-center gap-1">
+      <div data-tour="streak-goal" className="shrink-0 flex items-center gap-1">
         <button
           type="button"
           onClick={onDailyGoalClick}

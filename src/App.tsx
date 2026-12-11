@@ -4,6 +4,7 @@ import { AdminPanelView } from './components/admin/AdminPanelView';
 import { AuthModal, type AuthModalMode } from './components/AuthModal';
 import { DisclaimerModal } from './components/DisclaimerModal';
 import { BottomNav, type MainNavTab } from './components/BottomNav';
+import { HomeTourOverlay } from './components/HomeTourOverlay';
 import { HomeView } from './components/HomeView';
 import { LegalModal, type LegalTab } from './components/LegalModal';
 import { LessonModal, type LessonMistakePayload } from './components/LessonModal';
@@ -167,6 +168,7 @@ export function App() {
   const [piExplainPrompt, setPiExplainPrompt] = useState<string | null>(null);
   const [settingsFocusGoal, setSettingsFocusGoal] = useState(false);
   const [homeScrollTrigger, setHomeScrollTrigger] = useState(0);
+  const [homeTourOpen, setHomeTourOpen] = useState(false);
   const [lessonExitSignal, setLessonExitSignal] = useState(0);
   const activeUserIdRef = useRef<string | null>(null);
   const viewRef = useRef<AppView>('welcome');
@@ -1615,6 +1617,71 @@ export function App() {
     ? deviceMode === 'phone' && orientation === 'portrait'
     : viewportWidth < 768;
 
+  const handleFinishHomeTour = useCallback(() => {
+    setHomeTourOpen(false);
+    if (!userId) return;
+    try {
+      localStorage.setItem(`graphrs_home_tour_done:${userId}`, '1');
+    } catch {
+      // ignore storage errors
+    }
+  }, [userId]);
+
+  useEffect(() => {
+    if (
+      booting ||
+      !disclaimerAccepted ||
+      effectiveView !== 'home' ||
+      !workspace ||
+      !userId ||
+      authModalOpen ||
+      activeLessonModal ||
+      previewLessonModal ||
+      addCourseOpen ||
+      activeVideoModal ||
+      legalModalTab ||
+      sectionCelebration ||
+      piExplainPrompt ||
+      pendingLeaveCourse ||
+      pendingCourseSwitch ||
+      pendingSkipSection ||
+      teacherAppOpen
+    ) {
+      return;
+    }
+
+    let alreadyDone = false;
+    try {
+      alreadyDone = localStorage.getItem(`graphrs_home_tour_done:${userId}`) === '1';
+    } catch {
+      alreadyDone = true;
+    }
+    if (alreadyDone) return;
+
+    const timer = window.setTimeout(() => {
+      setHomeTourOpen(true);
+    }, 450);
+    return () => window.clearTimeout(timer);
+  }, [
+    booting,
+    disclaimerAccepted,
+    effectiveView,
+    workspace,
+    userId,
+    authModalOpen,
+    activeLessonModal,
+    previewLessonModal,
+    addCourseOpen,
+    activeVideoModal,
+    legalModalTab,
+    sectionCelebration,
+    piExplainPrompt,
+    pendingLeaveCourse,
+    pendingCourseSwitch,
+    pendingSkipSection,
+    teacherAppOpen,
+  ]);
+
   // Native mobile swipe gestures with 60fps real-time finger tracking:
   // 1) Horizontal swipe between main tabs (Lernen <-> Tutorials <-> Liga <-> Profil)
   // 2) Left-edge swipe right to go back from Settings / Admin / VideoPlayerModal
@@ -2545,6 +2612,7 @@ export function App() {
                   recentMistakes={workspace.recentMistakes}
                   theme={theme}
                   inModal
+                  explainMode
                   initialPrompt={piExplainPrompt}
                   onOpenVideo={(tut) => setActiveVideoModal(tut)}
                   onShowToast={showToast}
@@ -2567,6 +2635,12 @@ export function App() {
             />
           </>
         )}
+
+        {/* First-time Coach-Mark Tour on Home Screen */}
+        <HomeTourOverlay
+          open={homeTourOpen && effectiveView === 'home' && !hideNav}
+          onFinish={handleFinishHomeTour}
+        />
 
         {/* Mandatory First-Visit School Project Disclaimer */}
         <DisclaimerModal open={!disclaimerAccepted} onAccept={handleAcceptDisclaimer} />
