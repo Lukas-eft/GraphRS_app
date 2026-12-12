@@ -276,7 +276,8 @@ export const ProfilView: React.FC<ProfilViewProps> = ({
             ) : null}
           </div>
           <p className="text-[12px] text-[#a1a1aa] mt-0.5 truncate">
-            @{profile.username} · {profile.school_type} ({profile.branch}) · {profile.grade_level}
+            <span style={{ fontFamily: "'Roboto', sans-serif" }}>@</span>
+            {profile.username}
           </p>
           <p className="text-[11px] text-[#71717a] mt-0.5">{formatJoinedDate(profile.created_at, lang, t.profSince)}</p>
         </div>

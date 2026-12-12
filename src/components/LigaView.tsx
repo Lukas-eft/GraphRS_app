@@ -430,20 +430,12 @@ export const LigaView: React.FC<LigaViewProps> = ({
                   </span>
                 ) : null}
               </div>
-              <p className="text-[12px] text-[#a1a1aa] mt-0.5 truncate">
-                {publicProfile?.username ? (
-                  <>
-                    <span style={{ fontFamily: "'Roboto', sans-serif" }}>@</span>
-                    {publicProfile.username}
-                  </>
-                ) : null}
-                {publicProfile?.school_type
-                  ? `${publicProfile?.username ? ' · ' : ''}${publicProfile.school_type}${
-                      publicProfile.branch ? ` (${publicProfile.branch})` : ''
-                    }`
-                  : ''}
-                {publicProfile?.grade_level ? ` · ${publicProfile.grade_level}` : ''}
-              </p>
+              {publicProfile?.username && (
+                <p className="text-[12px] text-[#a1a1aa] mt-0.5 truncate">
+                  <span style={{ fontFamily: "'Roboto', sans-serif" }}>@</span>
+                  {publicProfile.username}
+                </p>
+              )}
               {publicProfile?.created_at && (
                 <p className="text-[11px] text-[#71717a] mt-0.5">
                   {formatMemberSince(publicProfile.created_at)}
