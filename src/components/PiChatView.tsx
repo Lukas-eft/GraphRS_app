@@ -2586,8 +2586,8 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
               </div>
             ) : messages.length === 0 ? (
               <div className="h-full flex flex-col items-center justify-center text-center py-6 space-y-4">
-                <div className="w-24 h-24 rounded-[26px] border border-[#27272a] bg-[#141416] flex items-center justify-center">
-                  <PiMascot state={piMood} theme={theme} size={76} />
+                <div className="flex items-center justify-center">
+                  <PiMascot state={piMood} theme={theme} size={88} />
                 </div>
 
                 <div className="space-y-1.5 max-w-[300px]">
