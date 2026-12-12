@@ -177,6 +177,8 @@ export const LessonModal: React.FC<LessonModalProps> = ({
   const [showExitConfirm, setShowExitConfirm] = useState(false);
   const lastExitSignalRef = useRef(exitRequestSignal);
   const typedInputRef = useRef<HTMLInputElement>(null);
+  const penDownOptRef = useRef<{ opt: string; time: number } | null>(null);
+  const lastPenSelectAtRef = useRef<number>(0);
 
   useEffect(() => {
     setQueue(baseQuestions.map((_, i) => ({ origIdx: i, isReview: false })));
@@ -854,17 +856,17 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                   const isPicked = selectedOption === opt;
                   const isRightOption = opt === currentQ?.correctAnswer;
                   let cls =
-                    'rounded-2xl border border-[#27272a] bg-[#141416] hover:border-[#3f3f46] py-2.5 px-3 text-[13.5px] font-medium text-[#fafafa] transition-all active:scale-[0.985] cursor-pointer flex items-center justify-center min-h-[48px]';
+                    'touch-manipulation select-none rounded-2xl border border-[#27272a] bg-[#141416] hover:border-[#3f3f46] py-2.5 px-3 text-[13.5px] font-medium text-[#fafafa] transition-all active:scale-[0.985] cursor-pointer flex items-center justify-center min-h-[52px]';
                   if (selectedOption !== null) {
                     if (isPicked && isRightOption) {
                       cls =
-                        'keep-dark-btn rounded-2xl border border-[#fafafa] bg-[#fafafa] text-[#09090b] py-2.5 px-3 text-[13.5px] font-semibold transition-all flex items-center justify-center min-h-[48px]';
+                        'keep-dark-btn touch-manipulation select-none rounded-2xl border border-[#fafafa] bg-[#fafafa] text-[#09090b] py-2.5 px-3 text-[13.5px] font-semibold transition-all flex items-center justify-center min-h-[52px]';
                     } else if (isPicked && !isRightOption) {
                       cls =
-                        'rounded-2xl border border-[#dc2626] bg-[#dc2626]/15 text-[#fafafa] py-2.5 px-3 text-[13.5px] font-semibold transition-all flex items-center justify-center min-h-[48px]';
+                        'touch-manipulation select-none rounded-2xl border border-[#dc2626] bg-[#dc2626]/15 text-[#fafafa] py-2.5 px-3 text-[13.5px] font-semibold transition-all flex items-center justify-center min-h-[52px]';
                     } else {
                       cls =
-                        'rounded-2xl border border-[#27272a]/70 bg-[#141416] py-2.5 px-3 text-[13.5px] font-medium text-[#fafafa] opacity-40 pointer-events-none transition-all flex items-center justify-center min-h-[48px]';
+                        'touch-manipulation select-none rounded-2xl border border-[#27272a]/70 bg-[#141416] py-2.5 px-3 text-[13.5px] font-medium text-[#fafafa] opacity-40 pointer-events-none transition-all flex items-center justify-center min-h-[52px]';
                     }
                   }
                   return (
@@ -872,10 +874,40 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                       key={`${stepIdx}-${optIdx}`}
                       type="button"
                       disabled={selectedOption !== null}
-                      onClick={() => handleSelectOption(opt)}
+                      onPointerDown={(e) => {
+                        if (e.pointerType === 'pen' && selectedOption === null) {
+                          penDownOptRef.current = { opt, time: performance.now() };
+                        }
+                      }}
+                      onPointerUp={(e) => {
+                        if (
+                          e.pointerType === 'pen' &&
+                          selectedOption === null &&
+                          penDownOptRef.current?.opt === opt
+                        ) {
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          const tol = 8;
+                          const inside =
+                            e.clientX >= rect.left - tol &&
+                            e.clientX <= rect.right + tol &&
+                            e.clientY >= rect.top - tol &&
+                            e.clientY <= rect.bottom + tol;
+                          penDownOptRef.current = null;
+                          if (inside) {
+                            lastPenSelectAtRef.current = performance.now();
+                            handleSelectOption(opt);
+                          }
+                        }
+                      }}
+                      onClick={() => {
+                        if (performance.now() - lastPenSelectAtRef.current < 350) return;
+                        handleSelectOption(opt);
+                      }}
                       className={cls}
                     >
-                      <SmartMath text={opt} />
+                      <span className="pointer-events-none select-none">
+                        <SmartMath text={opt} />
+                      </span>
                     </button>
                   );
                 })}

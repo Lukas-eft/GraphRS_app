@@ -195,14 +195,15 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </h1>
       </div>
 
-      {/* Scrollable Multi-Section Duolingo Roadmap */}
+      {/* Scrollable Multi-Section Duolingo Roadmap (full-width scroll container for iPad whitespace scrolling) */}
       <div
         ref={scrollContainerRef}
         onScroll={(e) => {
           savedScrollByCourse.set(courseScrollKey, e.currentTarget.scrollTop);
         }}
-        className="animate-view-enter flex-1 overflow-y-auto no-scrollbar px-5 pt-1 pb-36 space-y-6 max-w-[540px] mx-auto w-full"
+        className="animate-view-enter flex-1 overflow-y-auto no-scrollbar overscroll-y-contain w-full"
       >
+        <div className="px-5 pt-1 pb-36 space-y-6 max-w-[540px] mx-auto w-full">
         {/* Dedicated, collision-free Weaknesses Practice card above the path */}
         {uniqueMistakeCount > 0 && onStartMistakesPractice && (
           <button
@@ -649,6 +650,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             </div>
           );
         })}
+        </div>
       </div>
     </div>
   );

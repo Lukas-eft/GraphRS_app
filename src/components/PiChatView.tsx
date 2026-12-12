@@ -158,9 +158,15 @@ function findMatchingTutorials(
 }
 
 function renderInlineMarkdownAndMath(text: string, keyPrefix = 'in'): React.ReactNode[] {
-  const normalized = text.replace(/\\\((.+?)\\\)/g, '$$$1$$');
+  // Normalize \( ... \) and \[ ... \] (trimming inner spaces so KaTeX always catches them on iPad/Safari)
+  const normalized = text
+    .replace(/\\\[\s*([\s\S]+?)\s*\\\]/g, (_, expr: string) => `$$${expr.trim()}$$`)
+    .replace(/\\\(\s*([\s\S]+?)\s*\\\)/g, (_, expr: string) => `$${expr.trim()}$`);
+
+  // Match inline code, $$...$$, $...$ (including spaces inside), bold/italic/strikethrough,
+  // and fallback bare LaTeX commands like \frac{a}{b}, \sqrt{x}, \cdot, \pm, \Rightarrow
   const tokenRegex =
-    /(`[^`\n]+`|\$(?!\s)[^$\n]+?(?<!\s)\$|\*\*\*[^*\n]+?\*\*\*|\*\*[^*\n]+?\*\*|(?<!\*)\*(?!\s)[^*\n]+?(?<!\s)\*(?!\*)|~~[^~\n]+?~~)/g;
+    /(`[^`\n]+`|\$\$[^$\n]+?\$\$|\$[^$\n]+?\$|\*\*\*[^*\n]+?\*\*\*|\*\*[^*\n]+?\*\*|\*(?!\s)[^*\n]+?\*|~~[^~\n]+?~~|\\(?:frac\{[^{}]+\}\{[^{}]+\}|sqrt(?:\[[^\]]+\])?\{[^{}]+\}|cdot|times|div|pm|mp|neq|leq|geq|approx|Rightarrow|rightarrow|Leftarrow|leftarrow|infty|pi|alpha|beta|gamma|delta|theta|lambda|sum|int|Delta))/g;
   const parts = normalized.split(tokenRegex);
 
   return parts.map((part, idx) => {
@@ -178,8 +184,18 @@ function renderInlineMarkdownAndMath(text: string, keyPrefix = 'in'): React.Reac
       );
     }
 
-    if (part.startsWith('$') && part.endsWith('$') && part.length > 2) {
-      const expr = part.slice(1, -1).trim();
+    if (
+      (part.startsWith('$$') && part.endsWith('$$') && part.length > 4) ||
+      (part.startsWith('$') && part.endsWith('$') && part.length > 2) ||
+      part.startsWith('\\')
+    ) {
+      const expr =
+        part.startsWith('$$') && part.endsWith('$$')
+          ? part.slice(2, -2).trim()
+          : part.startsWith('$') && part.endsWith('$')
+          ? part.slice(1, -1).trim()
+          : part.trim();
+      if (!expr) return <span key={key}>{part}</span>;
       try {
         const html = katex.renderToString(expr, {
           displayMode: false,
@@ -737,6 +753,7 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
   });
 
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [showScrollToBottom, setShowScrollToBottom] = useState(false);
   const lastUserMsgRef = useRef<HTMLDivElement>(null);
   const initialScrolledRef = useRef(false);
   const pendingScrollToQuestionRef = useRef(false);
@@ -878,16 +895,36 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
     };
   }, [userId, initialPrompt]);
 
-  // Scroll to bottom once after initial history load
+  // Reset initial scroll guard whenever active chat session changes
   useEffect(() => {
-    if (loadingHistory || initialScrolledRef.current) return;
-    initialScrolledRef.current = true;
+    initialScrolledRef.current = false;
+    setShowScrollToBottom(false);
+  }, [activeSessionId]);
+
+  // Scroll to bottom once after history loads for the active session
+  useEffect(() => {
+    if (loadingHistory || initialScrolledRef.current || messages.length === 0) return;
     const el = scrollRef.current;
-    if (!el || messages.length === 0) return;
+    if (!el) return;
+    initialScrolledRef.current = true;
     requestAnimationFrame(() => {
       el.scrollTop = el.scrollHeight;
+      setShowScrollToBottom(false);
     });
-  }, [loadingHistory, messages.length]);
+  }, [loadingHistory, messages.length, activeSessionId]);
+
+  const handleChatScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    const el = e.currentTarget;
+    const distFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    setShowScrollToBottom(distFromBottom >= 400);
+  };
+
+  const scrollToChatBottom = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+    setShowScrollToBottom(false);
+  };
 
   // When the user sends a new question, align their question near the top so the
   // answer grows downward without ever auto-scrolling to the bottom during streaming.
@@ -2578,7 +2615,8 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
         return (
           <div
             ref={scrollRef}
-            className="relative z-10 flex-1 min-h-0 overflow-y-auto no-scrollbar px-5 pt-4 pb-4 space-y-5"
+            onScroll={handleChatScroll}
+            className="relative z-10 flex-1 min-h-0 overflow-y-auto no-scrollbar overscroll-y-contain px-5 pt-4 pb-4 space-y-5"
           >
             {loadingHistory ? (
               <div className="h-full flex flex-col items-center justify-center py-10">
@@ -2856,6 +2894,34 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
           inModal ? 'pb-4' : 'pb-[108px]'
         } bg-[#09090b] relative z-[25]`}
       >
+        {/* Scroll-to-Bottom Button (appears only when scrolled >= 400px up from bottom) */}
+        {showScrollToBottom && messages.length > 0 && !explainMode && (
+          <button
+            type="button"
+            onClick={() => {
+              playTapSound();
+              scrollToChatBottom();
+            }}
+            aria-label={lang === 'en' ? 'Scroll to bottom' : 'Nach unten scrollen'}
+            title={lang === 'en' ? 'Scroll to bottom' : 'Nach unten scrollen'}
+            className="animate-modal-enter absolute -top-11 left-1/2 -translate-x-1/2 w-9 h-9 rounded-full border border-[#3f3f46] bg-[#141416]/95 hover:bg-[#18181b] backdrop-blur-md text-[#fafafa] shadow-xl flex items-center justify-center transition-colors cursor-pointer z-30"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.3"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M12 5v14" />
+              <path d="m19 12-7 7-7-7" />
+            </svg>
+          </button>
+        )}
         {errorMsg && (
           <div className="mb-2 rounded-xl border border-[#dc2626]/40 bg-[#dc2626]/10 px-3 py-2 text-[11.5px] text-[#dc2626]">
             {errorMsg}
