@@ -5,6 +5,7 @@ import { DeveloperPanelView } from './components/admin/DeveloperPanelView';
 import { PlatformManagementView } from './components/admin/PlatformManagementView';
 import { AuthModal, type AuthModalMode } from './components/AuthModal';
 import { DisclaimerModal } from './components/DisclaimerModal';
+import { DoubleXpMarquee } from './components/DoubleXpMarquee';
 import { BottomNav, type MainNavTab } from './components/BottomNav';
 import { HomeTourOverlay } from './components/HomeTourOverlay';
 import { HomeView } from './components/HomeView';
@@ -2217,6 +2218,9 @@ export function App() {
           </div>
         ) : (
           <>
+            {/* Subtle Live Event Marquee Bar (shown on active 2x XP days, zero pop-ups) */}
+            {!hideNav && workspace && <DoubleXpMarquee />}
+
             {/* Top App Bar: ONLY visible on Lernen (Home) tab */}
             {/* Subtle Offline / Pending Sync Status Banner */}
             {(isOffline || pendingSyncCount > 0) && (
