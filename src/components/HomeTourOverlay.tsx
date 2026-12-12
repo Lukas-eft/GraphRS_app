@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../lib/i18n';
 import { playTapSound } from '../lib/sounds';
+import { PiMascot, type PiState } from './mascot/PiMascot';
 
 interface HomeTourOverlayProps {
   open: boolean;
@@ -19,6 +20,7 @@ type TourTargetId =
 interface TourStepConfig {
   id: TourTargetId;
   placement: 'top' | 'bottom';
+  piState: PiState;
   padX?: number;
   padY?: number;
   insetTop?: number;
@@ -27,13 +29,13 @@ interface TourStepConfig {
 }
 
 const TOUR_STEPS: TourStepConfig[] = [
-  { id: 'course-switcher', placement: 'bottom', padX: 4, padY: 3, radius: 999 },
-  { id: 'streak-goal', placement: 'bottom', padX: 4, padY: 3, radius: 999 },
-  { id: 'nav-home', placement: 'top', padX: 2, padY: 2, insetTop: 26, insetBottom: 4, radius: 26 },
-  { id: 'nav-tutorials', placement: 'top', padX: 2, padY: 2, insetTop: 26, insetBottom: 4, radius: 26 },
-  { id: 'nav-pi', placement: 'top', padX: 3, padY: 2, insetTop: 4, insetBottom: 4, radius: 28 },
-  { id: 'nav-liga', placement: 'top', padX: 2, padY: 2, insetTop: 26, insetBottom: 4, radius: 26 },
-  { id: 'nav-profil', placement: 'top', padX: 2, padY: 2, insetTop: 26, insetBottom: 4, radius: 26 },
+  { id: 'course-switcher', placement: 'bottom', piState: 'default', padX: 4, padY: 3, radius: 999 },
+  { id: 'streak-goal', placement: 'bottom', piState: 'happy', padX: 4, padY: 3, radius: 999 },
+  { id: 'nav-home', placement: 'top', piState: 'thinking', padX: 2, padY: 2, insetTop: 26, insetBottom: 4, radius: 26 },
+  { id: 'nav-tutorials', placement: 'top', piState: 'default', padX: 2, padY: 2, insetTop: 26, insetBottom: 4, radius: 26 },
+  { id: 'nav-pi', placement: 'top', piState: 'happy', padX: 3, padY: 2, insetTop: 4, insetBottom: 4, radius: 28 },
+  { id: 'nav-liga', placement: 'top', piState: 'thinking', padX: 2, padY: 2, insetTop: 26, insetBottom: 4, radius: 26 },
+  { id: 'nav-profil', placement: 'top', piState: 'happy', padX: 2, padY: 2, insetTop: 26, insetBottom: 4, radius: 26 },
 ];
 
 interface RectMetrics {
@@ -161,10 +163,10 @@ export const HomeTourOverlay: React.FC<HomeTourOverlayProps> = ({ open, onFinish
 
   const shellW = rect?.shellWidth ?? 380;
   const shellH = rect?.shellHeight ?? 760;
-  const bubbleW = Math.min(286, Math.max(220, shellW - 28));
+  const bubbleW = Math.min(312, Math.max(240, shellW - 24));
   const targetCenterX = rect ? cutX + cutW / 2 : shellW / 2;
   const bubbleLeft = Math.round(
-    Math.max(14, Math.min(shellW - bubbleW - 14, targetCenterX - bubbleW / 2))
+    Math.max(12, Math.min(shellW - bubbleW - 12, targetCenterX - bubbleW / 2))
   );
   const caretLeft = Math.round(
     Math.max(18, Math.min(bubbleW - 30, targetCenterX - bubbleLeft - 6))
@@ -299,12 +301,22 @@ export const HomeTourOverlay: React.FC<HomeTourOverlayProps> = ({ open, onFinish
           </button>
         </div>
 
-        {/* Title & Explanation */}
-        <div className="space-y-1">
-          <h4 className="text-[14.5px] font-bold tracking-tight text-[#fafafa]">
-            {currentStep.title}
-          </h4>
-          <p className="text-[12.5px] text-[#a1a1aa] leading-relaxed">{currentStep.desc}</p>
+        {/* Pi Mascot Guide + Title & Explanation */}
+        <div className="flex items-center gap-3">
+          <div className="shrink-0 flex items-center justify-center">
+            <PiMascot
+              state={currentStep.piState}
+              theme="currentColor"
+              size={54}
+              className="text-[#fafafa]"
+            />
+          </div>
+          <div className="min-w-0 flex-1 space-y-1">
+            <h4 className="text-[14.5px] font-bold tracking-tight text-[#fafafa] leading-snug">
+              {currentStep.title}
+            </h4>
+            <p className="text-[12px] text-[#a1a1aa] leading-relaxed">{currentStep.desc}</p>
+          </div>
         </div>
 
         {/* Footer: Dots + Back / Next */}
