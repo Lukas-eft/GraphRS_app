@@ -1,12 +1,14 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  fetchAdminUserReports,
   fetchAdminUsers,
+  resolveAdminUserReport,
   setAdminUserBan,
   updateAdminUserRoles,
   warnAdminUser,
 } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
-import type { AdminManagedUser } from '../../types/database';
+import type { AdminManagedUser, AdminUserReport } from '../../types/database';
 
 interface AdminUsersManagerProps {
   currentUserId: string;
@@ -27,6 +29,46 @@ export const AdminUsersManager: React.FC<AdminUsersManagerProps> = ({
   const [banReason, setBanReason] = useState('');
   const [warningUser, setWarningUser] = useState<AdminManagedUser | null>(null);
   const [warningMessage, setWarningMessage] = useState('');
+  const [reports, setReports] = useState<AdminUserReport[]>([]);
+  const [loadingReports, setLoadingReports] = useState(true);
+  const [busyReportId, setBusyReportId] = useState<string | null>(null);
+
+  const loadReports = useCallback(async () => {
+    setLoadingReports(true);
+    try {
+      const list = await fetchAdminUserReports('open');
+      setReports(list);
+    } catch {
+      // ignore if migration not yet applied
+    } finally {
+      setLoadingReports(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadReports();
+  }, [loadReports]);
+
+  const handleResolveReport = async (reportId: string, status: 'resolved' | 'dismissed') => {
+    setBusyReportId(reportId);
+    try {
+      await resolveAdminUserReport(reportId, status);
+      setReports((prev) => prev.filter((r) => r.id !== reportId));
+      onShowToast(
+        status === 'resolved'
+          ? lang === 'en'
+            ? 'Report marked as resolved.'
+            : 'Meldung als erledigt markiert.'
+          : lang === 'en'
+          ? 'Report dismissed.'
+          : 'Meldung verworfen.'
+      );
+    } catch (err) {
+      onShowToast(err instanceof Error ? err.message : 'Fehler beim Aktualisieren.');
+    } finally {
+      setBusyReportId(null);
+    }
+  };
 
   const loadUsers = useCallback(
     async (search: string) => {
@@ -212,8 +254,179 @@ export const AdminUsersManager: React.FC<AdminUsersManagerProps> = ({
         </div>
       </div>
 
-      {/* Users List (search-only, never dumps all users by default) */}
-      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-2.5 pb-6">
+      {/* Users List (search-only, never dumps all users by default) + Open Reports */}
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-3 pb-6">
+        {!hasSearched && !loadingReports && reports.length > 0 && (
+          <div className="space-y-2">
+            <div className="flex items-center justify-between px-0.5">
+              <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[#dc2626]">
+                {lang === 'en' ? 'Reported Users' : 'Gemeldete Nutzer'} ({reports.length})
+              </p>
+              <button
+                type="button"
+                onClick={() => void loadReports()}
+                className="text-[11px] font-medium text-[#a1a1aa] hover:text-[#fafafa] cursor-pointer"
+              >
+                ↻
+              </button>
+            </div>
+
+            {reports.map((rep) => {
+              const isReportBusy = busyReportId === rep.id;
+              const targetAsUser: AdminManagedUser = {
+                id: rep.reported_user_id,
+                full_name: rep.reported_name || rep.reported_username || 'User',
+                username: rep.reported_username || '',
+                email: null,
+                total_xp: 0,
+                streak_days: 0,
+                is_teacher: false,
+                is_admin: rep.reported_is_admin,
+                is_developer: false,
+                is_banned: rep.reported_is_banned,
+                ban_reason: null,
+                banned_at: null,
+                warning_count: rep.reported_warning_count,
+                created_at: rep.created_at,
+              };
+
+              return (
+                <div
+                  key={rep.id}
+                  className="rounded-2xl border border-[#27272a] bg-[#141416] p-3.5 space-y-2.5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <p className="text-[13.5px] font-semibold text-[#fafafa] truncate">
+                          {rep.reported_name || rep.reported_username || 'User'}
+                        </p>
+                        {rep.reported_username && (
+                          <button
+                            type="button"
+                            onClick={() => setQuery(rep.reported_username || '')}
+                            className="text-[11.5px] text-[#a1a1aa] hover:text-[#fafafa] underline-offset-2 hover:underline cursor-pointer"
+                          >
+                            <span style={{ fontFamily: "'Roboto', sans-serif" }}>@</span>
+                            {rep.reported_username}
+                          </button>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-[#71717a] mt-0.5">
+                        {lang === 'en' ? 'Reported by' : 'Gemeldet von'}{' '}
+                        <span style={{ fontFamily: "'Roboto', sans-serif" }}>@</span>
+                        {rep.reporter_username || rep.reporter_name || 'User'} ·{' '}
+                        <span className="text-[#dc2626] font-medium">{rep.reason}</span>
+                      </p>
+                      {rep.details && (
+                        <p className="text-[11.5px] text-[#d4d4d8] mt-1.5 rounded-xl border border-[#27272a] bg-[#0e0e10] px-2.5 py-1.5 leading-snug">
+                          {rep.details}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {rep.reported_user_id !== currentUserId && (
+                        <>
+                          <button
+                            type="button"
+                            title={lang === 'en' ? 'Warn user' : 'Nutzer verwarnen'}
+                            onClick={() => {
+                              setWarningUser(targetAsUser);
+                              setWarningMessage('');
+                            }}
+                            className="w-8 h-8 rounded-lg border border-[#27272a] bg-[#0e0e10] hover:border-[#f59e0b]/50 hover:text-[#fbbf24] flex items-center justify-center text-[#a1a1aa] transition-colors cursor-pointer"
+                          >
+                            <svg
+                              xmlns="http://www.w3.org/2000/svg"
+                              width="14"
+                              height="14"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            >
+                              <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
+                              <path d="M12 9v4" />
+                              <path d="M12 17h.01" />
+                            </svg>
+                          </button>
+
+                          {!rep.reported_is_banned && (
+                            <button
+                              type="button"
+                              title={lang === 'en' ? 'Ban user' : 'Nutzer bannen'}
+                              onClick={() => {
+                                if (rep.reported_is_admin) {
+                                  onShowToast(
+                                    lang === 'en'
+                                      ? 'Remove Admin role first before banning this account.'
+                                      : 'Entferne zuerst die Admin-Rolle, um diesen Account zu bannen.'
+                                  );
+                                  return;
+                                }
+                                setBanningUser(targetAsUser);
+                                setBanReason(rep.reason);
+                              }}
+                              className="w-8 h-8 rounded-lg border border-[#dc2626]/40 bg-[#dc2626]/10 text-[#dc2626] hover:bg-[#dc2626]/20 flex items-center justify-center transition-colors cursor-pointer"
+                            >
+                              <svg
+                                xmlns="http://www.w3.org/2000/svg"
+                                width="14"
+                                height="14"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                              >
+                                <path d="m14.5 12.5-8 8a2.119 2.119 0 1 1-3-3l8-8" />
+                                <path d="m16 16 6-6" />
+                                <path d="m8 8 6-6" />
+                                <path d="m9 7 8 8" />
+                                <path d="m21 11-8-8" />
+                              </svg>
+                            </button>
+                          )}
+                        </>
+                      )}
+
+                      <button
+                        type="button"
+                        disabled={isReportBusy}
+                        title={lang === 'en' ? 'Dismiss / Resolve' : 'Erledigen'}
+                        onClick={() => void handleResolveReport(rep.id, 'resolved')}
+                        className="w-8 h-8 rounded-lg border border-[#27272a] bg-[#0e0e10] hover:bg-[#18181b] text-[#a1a1aa] hover:text-[#fafafa] flex items-center justify-center transition-colors cursor-pointer disabled:opacity-40"
+                      >
+                        {isReportBusy ? (
+                          <span className="w-3.5 h-3.5 rounded-full border-2 border-[#fafafa]/30 border-t-[#fafafa] animate-spin" />
+                        ) : (
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="14"
+                            height="14"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2.3"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          >
+                            <polyline points="20 6 9 17 4 12" />
+                          </svg>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
         {loading ? (
           <div className="flex items-center justify-center py-12">
             <div className="w-5 h-5 rounded-full border-2 border-[#27272a] border-t-[#fafafa] animate-spin" />

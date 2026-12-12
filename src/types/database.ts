@@ -324,6 +324,25 @@ export interface PublicUserProfile {
   }>;
 }
 
+export interface AdminUserReport {
+  id: string;
+  reported_user_id: string;
+  reported_name: string | null;
+  reported_username: string | null;
+  reported_avatar_url: string | null;
+  reported_avatar_initials: string | null;
+  reported_is_admin: boolean;
+  reported_is_banned: boolean;
+  reported_warning_count: number;
+  reporter_user_id: string;
+  reporter_name: string | null;
+  reporter_username: string | null;
+  reason: string;
+  details: string | null;
+  status: 'open' | 'resolved' | 'dismissed';
+  created_at: string;
+}
+
 export type AppView =
   | 'welcome'
   | 'onboarding'

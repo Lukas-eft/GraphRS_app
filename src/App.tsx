@@ -2358,6 +2358,7 @@ export function App() {
                 entries={workspace.leaderboard}
                 currentUserId={userId}
                 onRefresh={handleRefreshLeaderboard}
+                onShowToast={showToast}
               />
             )}
 

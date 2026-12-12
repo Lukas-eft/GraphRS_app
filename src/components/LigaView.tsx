@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { fetchPublicUserProfile } from '../lib/api';
+import { fetchPublicUserProfile, submitUserReport } from '../lib/api';
 import { DAY_NAMES_FULL, DAY_NAMES_SHORT, MONTH_NAMES_SHORT, useI18n } from '../lib/i18n';
 import type { LeaderboardEntry, PublicUserProfile } from '../types/database';
 
@@ -7,6 +7,7 @@ interface LigaViewProps {
   entries: LeaderboardEntry[];
   currentUserId: string;
   onRefresh: () => Promise<void>;
+  onShowToast?: (msg: string) => void;
 }
 
 const LEAGUE_ROMANS = ['I', 'II', 'III', 'IV', 'V'] as const;
@@ -235,12 +236,85 @@ export const LigaView: React.FC<LigaViewProps> = ({
   entries,
   currentUserId,
   onRefresh,
+  onShowToast,
 }) => {
   const [refreshing, setRefreshing] = useState(false);
   const [selectedEntry, setSelectedEntry] = useState<LeaderboardEntry | null>(null);
   const [publicProfile, setPublicProfile] = useState<PublicUserProfile | null>(null);
   const [loadingProfile, setLoadingProfile] = useState(false);
+  const [reportModalOpen, setReportModalOpen] = useState(false);
+  const [reportReason, setReportReason] = useState('inappropriate_name');
+  const [reportDetails, setReportDetails] = useState('');
+  const [submittingReport, setSubmittingReport] = useState(false);
+  const [reportError, setReportError] = useState<string | null>(null);
   const { lang, t } = useI18n();
+
+  const REPORT_REASONS = useMemo(
+    () => [
+      {
+        id: 'inappropriate_name',
+        label:
+          lang === 'en'
+            ? 'Inappropriate name'
+            : lang === 'ru'
+            ? 'Неподходящее имя'
+            : 'Unangemessener Name',
+      },
+      {
+        id: 'inappropriate_avatar',
+        label:
+          lang === 'en'
+            ? 'Inappropriate avatar'
+            : lang === 'ru'
+            ? 'Неподходящий аватар'
+            : 'Unangemessenes Profilbild',
+      },
+      {
+        id: 'spam',
+        label:
+          lang === 'en'
+            ? 'Spam or abuse'
+            : lang === 'ru'
+            ? 'Спам или нарушения'
+            : 'Spam / Missbrauch',
+      },
+      {
+        id: 'other',
+        label: lang === 'en' ? 'Other' : lang === 'ru' ? 'Другое' : 'Sonstiges',
+      },
+    ],
+    [lang]
+  );
+
+  const handleSubmitReport = async () => {
+    const targetId = publicProfile?.id || selectedEntry?.user_id;
+    if (!targetId) return;
+    setSubmittingReport(true);
+    setReportError(null);
+    try {
+      const reasonObj = REPORT_REASONS.find((r) => r.id === reportReason);
+      await submitUserReport({
+        reportedUserId: targetId,
+        reason: reasonObj?.label || reportReason,
+        details: reportDetails,
+      });
+      setReportModalOpen(false);
+      setReportDetails('');
+      onShowToast?.(
+        lang === 'en'
+          ? 'Report submitted. Thank you.'
+          : lang === 'ru'
+          ? 'Жалоба отправлена. Спасибо.'
+          : 'Meldung gesendet. Danke!'
+      );
+    } catch (err) {
+      setReportError(
+        err instanceof Error ? err.message : 'Meldung konnte nicht gesendet werden.'
+      );
+    } finally {
+      setSubmittingReport(false);
+    }
+  };
 
   const handleOpenProfile = async (entry?: LeaderboardEntry) => {
     if (!entry?.user_id) return;
@@ -390,17 +464,49 @@ export const LigaView: React.FC<LigaViewProps> = ({
               </span>
             </button>
 
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
-                {lang === 'en'
-                  ? 'Learner Profile'
-                  : lang === 'ru'
-                  ? 'Профиль ученика'
-                  : 'Lernprofil'}
-              </p>
-              <h1 className="text-[28px] font-bold tracking-tight text-[#fafafa] leading-tight mt-0.5">
-                {t.navProfil}
-              </h1>
+            <div className="flex items-end justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
+                  {lang === 'en'
+                    ? 'Learner Profile'
+                    : lang === 'ru'
+                    ? 'Профиль ученика'
+                    : 'Lernprofil'}
+                </p>
+                <h1 className="text-[28px] font-bold tracking-tight text-[#fafafa] leading-tight mt-0.5">
+                  {t.navProfil}
+                </h1>
+              </div>
+
+              {selectedEntry.user_id && selectedEntry.user_id !== currentUserId && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReportReason('inappropriate_name');
+                    setReportDetails('');
+                    setReportError(null);
+                    setReportModalOpen(true);
+                  }}
+                  aria-label={lang === 'en' ? 'Report user' : 'Nutzer melden'}
+                  title={lang === 'en' ? 'Report user' : 'Nutzer melden'}
+                  className="w-10 h-10 rounded-full border border-[#27272a] bg-[#141416] hover:border-[#dc2626]/50 hover:text-[#dc2626] flex items-center justify-center text-[#a1a1aa] transition-colors cursor-pointer shrink-0"
+                >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="17"
+                    height="17"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
+                    <line x1="4" x2="4" y1="22" y2="15" />
+                  </svg>
+                </button>
+              )}
             </div>
           </div>
 
@@ -638,6 +744,108 @@ export const LigaView: React.FC<LigaViewProps> = ({
             </>
           )}
         </div>
+
+        {/* Report User Modal */}
+        {reportModalOpen && (
+          <div
+            onClick={(e) => {
+              if (e.target === e.currentTarget && !submittingReport) setReportModalOpen(false);
+            }}
+            className="fixed inset-0 z-[85] bg-[#09090b]/85 backdrop-blur-sm flex items-center justify-center p-5"
+          >
+            <div className="animate-modal-enter w-full max-w-[340px] rounded-[24px] border border-[#27272a] bg-[#141416] p-5 shadow-2xl space-y-4">
+              <div className="space-y-1">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#dc2626]">
+                  {lang === 'en' ? 'Report' : lang === 'ru' ? 'Жалоба' : 'Melden'}
+                </p>
+                <h4 className="text-[17px] font-bold tracking-tight text-[#fafafa]">
+                  {lang === 'en'
+                    ? `Report ${displayName}`
+                    : lang === 'ru'
+                    ? `Пожаловаться на ${displayName}`
+                    : `${displayName} melden`}
+                </h4>
+                <p className="text-[12px] text-[#a1a1aa] leading-relaxed">
+                  {lang === 'en'
+                    ? 'Select a reason. Administrators will review your report.'
+                    : lang === 'ru'
+                    ? 'Выбери причину. Администраторы проверят жалобу.'
+                    : 'Wähle einen Grund aus. Administratoren prüfen deine Meldung.'}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {REPORT_REASONS.map((r) => {
+                  const active = reportReason === r.id;
+                  return (
+                    <button
+                      key={r.id}
+                      type="button"
+                      onClick={() => setReportReason(r.id)}
+                      className={`rounded-xl border px-2.5 py-1.5 text-[11.5px] font-semibold transition-colors cursor-pointer ${
+                        active
+                          ? 'keep-dark-btn border-[#fafafa] bg-[#fafafa] text-[#18181b]'
+                          : 'border-[#27272a] bg-[#0e0e10] text-[#a1a1aa] hover:text-[#fafafa]'
+                      }`}
+                    >
+                      {r.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="block text-[11px] font-medium text-[#a1a1aa]">
+                  {lang === 'en' ? 'Details (optional)' : lang === 'ru' ? 'Подробности (необязательно)' : 'Details (optional)'}
+                </label>
+                <textarea
+                  rows={3}
+                  value={reportDetails}
+                  onChange={(e) => setReportDetails(e.target.value)}
+                  placeholder={
+                    lang === 'en'
+                      ? 'Add any helpful context...'
+                      : 'Kurze Beschreibung hinzufügen...'
+                  }
+                  className="w-full rounded-xl border border-[#27272a] bg-[#0e0e10] px-3 py-2 text-[12.5px] text-[#fafafa] placeholder:text-[#52525b] focus:outline-none focus:border-[#dc2626]/60 resize-none"
+                />
+              </div>
+
+              {reportError && (
+                <p className="text-[11.5px] text-[#dc2626] bg-[#dc2626]/10 border border-[#dc2626]/30 rounded-xl px-3 py-2">
+                  {reportError}
+                </p>
+              )}
+
+              <div className="space-y-2 pt-1">
+                <button
+                  type="button"
+                  disabled={submittingReport}
+                  onClick={() => void handleSubmitReport()}
+                  className="w-full rounded-xl bg-[#dc2626] hover:bg-[#b91c1c] disabled:opacity-40 text-[#fafafa] py-2.5 text-[13px] font-semibold flex items-center justify-center transition-colors cursor-pointer"
+                >
+                  {submittingReport ? (
+                    <span className="w-4 h-4 rounded-full border-2 border-[#fafafa]/30 border-t-[#fafafa] animate-spin" />
+                  ) : lang === 'en' ? (
+                    'Submit report'
+                  ) : lang === 'ru' ? (
+                    'Отправить жалобу'
+                  ) : (
+                    'Meldung absenden'
+                  )}
+                </button>
+                <button
+                  type="button"
+                  disabled={submittingReport}
+                  onClick={() => setReportModalOpen(false)}
+                  className="w-full rounded-xl border border-[#27272a] bg-[#0e0e10] hover:bg-[#18181b] text-[#fafafa] py-2.5 text-[13px] font-semibold transition-colors cursor-pointer"
+                >
+                  {lang === 'en' ? 'Cancel' : lang === 'ru' ? 'Отмена' : 'Abbrechen'}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     );
   }

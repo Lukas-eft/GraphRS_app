@@ -14,6 +14,7 @@ import {
 import type {
   AdminCourseMember,
   AdminManagedUser,
+  AdminUserReport,
   AdminUserSuggestion,
   Course,
   DailyActivity,
@@ -3183,4 +3184,53 @@ export async function fetchPublicUserProfile(userId: string): Promise<PublicUser
     return null;
   }
   return data as PublicUserProfile;
+}
+
+export async function submitUserReport(params: {
+  reportedUserId: string;
+  reason: string;
+  details?: string;
+}): Promise<void> {
+  const { error } = await supabase.rpc('submit_user_report', {
+    p_reported_user_id: params.reportedUserId,
+    p_reason: params.reason,
+    p_details: params.details ?? null,
+  });
+  if (error) {
+    if (error.message?.includes('ALREADY_REPORTED')) {
+      throw new Error(
+        pickLang(
+          'Du hast diesen Nutzer bereits gemeldet.',
+          'You have already reported this user.',
+          'Ты уже отправил жалобу на этого пользователя.'
+        )
+      );
+    }
+    throw new Error(error.message || 'Report failed.');
+  }
+}
+
+export async function fetchAdminUserReports(
+  status: 'open' | 'resolved' | 'dismissed' | 'all' = 'open'
+): Promise<AdminUserReport[]> {
+  const { data, error } = await supabase.rpc('admin_list_user_reports', {
+    p_status: status,
+  });
+  if (error) {
+    throw new Error(error.message || 'Failed to load reports.');
+  }
+  return (data || []) as AdminUserReport[];
+}
+
+export async function resolveAdminUserReport(
+  reportId: string,
+  status: 'resolved' | 'dismissed' | 'open' = 'resolved'
+): Promise<void> {
+  const { error } = await supabase.rpc('admin_resolve_user_report', {
+    p_report_id: reportId,
+    p_status: status,
+  });
+  if (error) {
+    throw new Error(error.message || 'Failed to update report.');
+  }
 }
