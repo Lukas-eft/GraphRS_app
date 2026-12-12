@@ -148,6 +148,32 @@ body,
   }
 }
 
+@keyframes piBgFloatA {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(var(--pi-rot, 0deg));
+  }
+  50% {
+    transform: translate3d(10px, -18px, 0) rotate(calc(var(--pi-rot, 0deg) + 8deg));
+  }
+}
+
+@keyframes piBgFloatB {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(var(--pi-rot, 0deg));
+  }
+  50% {
+    transform: translate3d(-12px, 16px, 0) rotate(calc(var(--pi-rot, 0deg) - 9deg));
+  }
+}
+
+.pi-bg-float-a {
+  animation: piBgFloatA var(--pi-dur, 18s) ease-in-out var(--pi-delay, 0s) infinite;
+}
+
+.pi-bg-float-b {
+  animation: piBgFloatB var(--pi-dur, 22s) ease-in-out var(--pi-delay, 0s) infinite;
+}
+
 /* Fluid App Animations */
 @keyframes viewEnter {
   from {

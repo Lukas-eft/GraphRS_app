@@ -647,6 +647,33 @@ const ChatMarkdownMath: React.FC<{ content: string }> = React.memo(({ content })
   );
 });
 
+const PI_CHAT_BG_SYMBOLS: Array<{
+  char: string;
+  left: string;
+  top: string;
+  size: number;
+  rot: number;
+  dur: number;
+  delay: number;
+  opacity: number;
+  alt?: boolean;
+}> = [
+  { char: 'π', left: '8%', top: '12%', size: 22, rot: -10, dur: 19, delay: 0, opacity: 0.085 },
+  { char: '∑', left: '84%', top: '10%', size: 20, rot: 8, dur: 23, delay: -4, opacity: 0.08, alt: true },
+  { char: '∫', left: '16%', top: '34%', size: 24, rot: 12, dur: 21, delay: -7, opacity: 0.07, alt: true },
+  { char: '√', left: '78%', top: '28%', size: 19, rot: -8, dur: 17, delay: -2, opacity: 0.08 },
+  { char: '∞', left: '46%', top: '16%', size: 18, rot: 5, dur: 25, delay: -11, opacity: 0.065, alt: true },
+  { char: 'Δ', left: '9%', top: '58%', size: 18, rot: -6, dur: 20, delay: -5, opacity: 0.075 },
+  { char: 'f(x)', left: '74%', top: '52%', size: 14, rot: 6, dur: 24, delay: -9, opacity: 0.07, alt: true },
+  { char: '±', left: '28%', top: '72%', size: 20, rot: -12, dur: 18, delay: -3, opacity: 0.075 },
+  { char: 'θ', left: '88%', top: '70%', size: 19, rot: 10, dur: 22, delay: -13, opacity: 0.08, alt: true },
+  { char: '≈', left: '54%', top: '78%', size: 18, rot: -5, dur: 19, delay: -6, opacity: 0.065 },
+  { char: 'x²', left: '18%', top: '86%', size: 15, rot: 9, dur: 23, delay: -15, opacity: 0.07, alt: true },
+  { char: 'λ', left: '66%', top: '38%', size: 17, rot: -9, dur: 21, delay: -8, opacity: 0.06 },
+  { char: '∂', left: '34%', top: '24%', size: 17, rot: 7, dur: 26, delay: -10, opacity: 0.06, alt: true },
+  { char: 'α', left: '86%', top: '42%', size: 16, rot: -7, dur: 20, delay: -1, opacity: 0.07 },
+];
+
 export const PiChatView: React.FC<PiChatViewProps> = ({
   userId,
   profile,
@@ -1499,9 +1526,37 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
 
   return (
     <div className="animate-view-enter relative flex-1 flex flex-col min-h-0 overflow-hidden max-w-[680px] mx-auto w-full">
+      {/* Ambient Floating Math Symbols Background */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none select-none absolute inset-0 z-0 overflow-hidden"
+      >
+        {PI_CHAT_BG_SYMBOLS.map((sym, idx) => (
+          <span
+            key={idx}
+            style={
+              {
+                left: sym.left,
+                top: sym.top,
+                fontSize: `${sym.size}px`,
+                opacity: sym.opacity,
+                '--pi-rot': `${sym.rot}deg`,
+                '--pi-dur': `${sym.dur}s`,
+                '--pi-delay': `${sym.delay}s`,
+              } as React.CSSProperties
+            }
+            className={`absolute font-mono font-medium text-[#fafafa] ${
+              sym.alt ? 'pi-bg-float-b' : 'pi-bg-float-a'
+            }`}
+          >
+            {sym.char}
+          </span>
+        ))}
+      </div>
+
       {/* Minimal Gemini-style Top Bar */}
       {!explainMode && (
-      <div className="shrink-0 flex items-center justify-between gap-2 px-3.5 pt-2.5 pb-2 bg-[#09090b] relative z-20">
+      <div className="shrink-0 flex items-center justify-between gap-2 px-3.5 pt-2.5 pb-2 bg-[#09090b]/85 backdrop-blur-md relative z-20">
         <button
           type="button"
           onClick={() => {
@@ -2352,7 +2407,7 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
           return (
             <div
               ref={scrollRef}
-              className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-5 py-5 flex flex-col"
+              className="relative z-10 flex-1 min-h-0 overflow-y-auto no-scrollbar px-5 py-5 flex flex-col"
             >
               {isWaitingExplain ? (
                 <div className="my-auto py-8 flex items-center justify-center">
@@ -2523,7 +2578,7 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
         return (
           <div
             ref={scrollRef}
-            className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-5 pt-4 pb-4 space-y-5"
+            className="relative z-10 flex-1 min-h-0 overflow-y-auto no-scrollbar px-5 pt-4 pb-4 space-y-5"
           >
             {loadingHistory ? (
               <div className="h-full flex flex-col items-center justify-center py-10">
