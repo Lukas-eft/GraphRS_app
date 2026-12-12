@@ -1405,24 +1405,35 @@ export interface AdminCatalogData {
 }
 
 export async function fetchAdminCatalog(): Promise<AdminCatalogData> {
-  const [coursesRes, lessonsRes, tutorialsRes] = await Promise.all([
+  const [coursesRes, tutorialsRes] = await Promise.all([
     supabase.from('courses').select('*').order('sort_order', { ascending: true }),
-    supabase
-      .from('lessons')
-      .select('*')
-      .order('course_id', { ascending: true })
-      .order('section_index', { ascending: true })
-      .order('sort_order', { ascending: true }),
     supabase.from('tutorials').select('*').order('sort_order', { ascending: true }),
   ]);
 
   if (coursesRes.error) throw new Error(coursesRes.error.message);
-  if (lessonsRes.error) throw new Error(lessonsRes.error.message);
   if (tutorialsRes.error) throw new Error(tutorialsRes.error.message);
+
+  // Paginate lessons beyond PostgREST's 1,000-row cap
+  const allLessons: Lesson[] = [];
+  const pageSize = 1000;
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await supabase
+      .from('lessons')
+      .select('*')
+      .order('course_id', { ascending: true })
+      .order('section_index', { ascending: true })
+      .order('sort_order', { ascending: true })
+      .range(from, from + pageSize - 1);
+
+    if (error) throw new Error(error.message);
+    const batch = (data || []) as Lesson[];
+    allLessons.push(...batch);
+    if (batch.length < pageSize) break;
+  }
 
   return {
     courses: (coursesRes.data || []) as Course[],
-    lessons: (lessonsRes.data || []) as Lesson[],
+    lessons: allLessons,
     tutorials: (tutorialsRes.data || []) as Tutorial[],
   };
 }
