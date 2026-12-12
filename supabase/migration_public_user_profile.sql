@@ -47,8 +47,7 @@ begin
     p.created_at
   into v_profile
   from public.profiles p
-  where p.id = p_user_id
-    and coalesce(p.is_banned, false) = false;
+  where p.id = p_user_id;
 
   if not found then
     return null;

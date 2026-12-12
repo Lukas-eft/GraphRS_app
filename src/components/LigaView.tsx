@@ -398,15 +398,9 @@ export const LigaView: React.FC<LigaViewProps> = ({
                   ? 'Профиль ученика'
                   : 'Lernprofil'}
               </p>
-              <h1 className="text-[28px] font-bold tracking-tight text-[#fafafa] leading-tight mt-0.5 truncate">
-                {displayName}
+              <h1 className="text-[28px] font-bold tracking-tight text-[#fafafa] leading-tight mt-0.5">
+                {t.navProfil}
               </h1>
-              {publicProfile?.username && (
-                <p className="text-[13px] font-medium text-[#a1a1aa] mt-0.5 truncate">
-                  <span style={{ fontFamily: "'Roboto', sans-serif" }}>@</span>
-                  {publicProfile.username}
-                </p>
-              )}
             </div>
           </div>
 
@@ -433,18 +427,20 @@ export const LigaView: React.FC<LigaViewProps> = ({
                   </span>
                 )}
               </div>
-              {publicProfile?.username && (
-                <p className="text-[12px] text-[#a1a1aa] mt-0.5 truncate">
-                  <span style={{ fontFamily: "'Roboto', sans-serif" }}>@</span>
-                  {publicProfile.username}
-                  {publicProfile.school_type
-                    ? ` · ${publicProfile.school_type}${
-                        publicProfile.branch ? ` (${publicProfile.branch})` : ''
-                      }`
-                    : ''}
-                  {publicProfile.grade_level ? ` · ${publicProfile.grade_level}` : ''}
-                </p>
-              )}
+              <p className="text-[12px] text-[#a1a1aa] mt-0.5 truncate">
+                {publicProfile?.username ? (
+                  <>
+                    <span style={{ fontFamily: "'Roboto', sans-serif" }}>@</span>
+                    {publicProfile.username}
+                  </>
+                ) : null}
+                {publicProfile?.school_type
+                  ? `${publicProfile?.username ? ' · ' : ''}${publicProfile.school_type}${
+                      publicProfile.branch ? ` (${publicProfile.branch})` : ''
+                    }`
+                  : ''}
+                {publicProfile?.grade_level ? ` · ${publicProfile.grade_level}` : ''}
+              </p>
               {publicProfile?.created_at && (
                 <p className="text-[11px] text-[#71717a] mt-0.5">
                   {formatMemberSince(publicProfile.created_at)}
@@ -553,7 +549,6 @@ export const LigaView: React.FC<LigaViewProps> = ({
                         ? 'Текущая лига'
                         : 'Aktuelle Liga'}
                     </span>
-                    <LeagueEmblem tier={tierNum} stroke="#fafafa" size={16} />
                   </div>
                   <div>
                     <p className="text-[20px] font-bold tracking-tight text-[#fafafa] truncate">
