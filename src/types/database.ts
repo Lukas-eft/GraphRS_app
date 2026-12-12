@@ -296,6 +296,28 @@ export interface UserWarning {
   created_at: string;
 }
 
+export interface PublicUserProfile {
+  id: string;
+  full_name: string;
+  username: string;
+  avatar_initials: string;
+  avatar_url?: string | null;
+  school_type?: string | null;
+  branch?: string | null;
+  grade_level?: string | null;
+  streak_days: number;
+  best_streak_days: number;
+  weekly_xp: number;
+  total_xp: number;
+  is_teacher: boolean;
+  is_admin: boolean;
+  is_developer: boolean;
+  created_at: string;
+  completed_lessons_count: number;
+  active_days_7: number;
+  league_tier: number;
+}
+
 export type AppView =
   | 'welcome'
   | 'onboarding'

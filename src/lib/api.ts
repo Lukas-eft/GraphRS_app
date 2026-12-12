@@ -27,6 +27,7 @@ import type {
   PiNotebook,
   PiRateLimitStatus,
   Profile,
+  PublicUserProfile,
   TeacherRequest,
   Tutorial,
   UserLessonProgress,
@@ -3172,4 +3173,14 @@ export async function acknowledgeUserWarning(warningId: string): Promise<void> {
   if (error) {
     throw new Error(error.message || 'Failed to acknowledge warning.');
   }
+}
+
+export async function fetchPublicUserProfile(userId: string): Promise<PublicUserProfile | null> {
+  const { data, error } = await supabase.rpc('get_public_user_profile', {
+    p_user_id: userId,
+  });
+  if (error || !data) {
+    return null;
+  }
+  return data as PublicUserProfile;
 }

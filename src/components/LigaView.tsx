@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { useI18n } from '../lib/i18n';
-import type { LeaderboardEntry } from '../types/database';
+import { fetchPublicUserProfile } from '../lib/api';
+import { MONTH_NAMES_SHORT, useI18n } from '../lib/i18n';
+import type { LeaderboardEntry, PublicUserProfile } from '../types/database';
 
 interface LigaViewProps {
   entries: LeaderboardEntry[];
@@ -236,7 +237,31 @@ export const LigaView: React.FC<LigaViewProps> = ({
   onRefresh,
 }) => {
   const [refreshing, setRefreshing] = useState(false);
-  const { t } = useI18n();
+  const [selectedEntry, setSelectedEntry] = useState<LeaderboardEntry | null>(null);
+  const [publicProfile, setPublicProfile] = useState<PublicUserProfile | null>(null);
+  const [loadingProfile, setLoadingProfile] = useState(false);
+  const { lang, t } = useI18n();
+
+  const handleOpenProfile = async (entry?: LeaderboardEntry) => {
+    if (!entry?.user_id) return;
+    setSelectedEntry(entry);
+    setPublicProfile(null);
+    setLoadingProfile(true);
+    try {
+      const data = await fetchPublicUserProfile(entry.user_id);
+      setPublicProfile(data);
+    } finally {
+      setLoadingProfile(false);
+    }
+  };
+
+  const formatMemberSince = (iso?: string) => {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    const months = MONTH_NAMES_SHORT[lang];
+    return `${t.profSince} ${months[d.getMonth()]} ${d.getFullYear()}`;
+  };
 
   const allRealUsers = entries.filter((e) => Boolean(e.user_id));
   const myEntry = allRealUsers.find((e) => e.user_id === currentUserId);
@@ -269,7 +294,8 @@ export const LigaView: React.FC<LigaViewProps> = ({
   };
 
   return (
-    <div className="animate-view-enter flex-1 overflow-y-auto no-scrollbar px-5 pt-4 pb-32 space-y-5 max-w-[680px] mx-auto w-full">
+    <div className="animate-view-enter flex-1 overflow-y-auto no-scrollbar overscroll-y-contain w-full">
+      <div className="px-5 pt-4 pb-32 space-y-5 max-w-[680px] mx-auto w-full">
       {/* Duolingo-Style Centered League Shield Header */}
       <div className="pt-1 pb-4 border-b border-[#27272a] flex flex-col items-center text-center">
         <div className="flex items-center justify-center gap-2.5 pt-1 pb-3.5">
@@ -342,8 +368,12 @@ export const LigaView: React.FC<LigaViewProps> = ({
         {/* #2 */}
         <div className="flex flex-col items-center">
           {top2 ? (
-            <>
-              <div className="w-11 h-11 rounded-full border border-[#52525b] bg-[#1e1e22] flex items-center justify-center text-xs font-bold text-[#fafafa] shadow-md overflow-hidden">
+            <button
+              type="button"
+              onClick={() => void handleOpenProfile(top2)}
+              className="flex flex-col items-center max-w-full group cursor-pointer"
+            >
+              <div className="w-11 h-11 rounded-full border border-[#52525b] group-hover:border-[#fafafa] bg-[#1e1e22] flex items-center justify-center text-xs font-bold text-[#fafafa] shadow-md overflow-hidden transition-colors">
                 {top2.avatar_url ? (
                   <img
                     src={top2.avatar_url}
@@ -358,7 +388,7 @@ export const LigaView: React.FC<LigaViewProps> = ({
                 {isMe(top2) ? t.ligaYou : top2.display_name}
               </p>
               <p className="font-mono text-[10.5px] text-[#a1a1aa] mb-2">{top2.weekly_xp} XP</p>
-            </>
+            </button>
           ) : (
             <>
               <div className="w-11 h-11 rounded-full border border-dashed border-[#27272a] bg-[#141416] flex items-center justify-center text-xs font-mono text-[#52525b]">
@@ -391,8 +421,12 @@ export const LigaView: React.FC<LigaViewProps> = ({
             <path d="M5 21h14" />
           </svg>
           {top1 ? (
-            <>
-              <div className="w-14 h-14 rounded-full border-2 border-[#fafafa] bg-[#18181b] flex items-center justify-center text-sm font-bold text-[#fafafa] shadow-[0_0_24px_rgba(250,250,250,0.16)] overflow-hidden">
+            <button
+              type="button"
+              onClick={() => void handleOpenProfile(top1)}
+              className="flex flex-col items-center max-w-full group cursor-pointer"
+            >
+              <div className="w-14 h-14 rounded-full border-2 border-[#fafafa] bg-[#18181b] flex items-center justify-center text-sm font-bold text-[#fafafa] shadow-[0_0_24px_rgba(250,250,250,0.16)] group-hover:scale-105 transition-transform overflow-hidden">
                 {top1.avatar_url ? (
                   <img
                     src={top1.avatar_url}
@@ -409,7 +443,7 @@ export const LigaView: React.FC<LigaViewProps> = ({
               <span className="keep-dark-btn mt-0.5 mb-2 rounded-full bg-[#fafafa] text-[#18181b] px-2 py-0.5 font-mono text-[10px] font-bold">
                 {top1.weekly_xp} XP
               </span>
-            </>
+            </button>
           ) : (
             <>
               <div className="w-14 h-14 rounded-full border border-dashed border-[#3f3f46] bg-[#141416] flex items-center justify-center text-sm font-mono text-[#52525b]">
@@ -427,8 +461,12 @@ export const LigaView: React.FC<LigaViewProps> = ({
         {/* #3 */}
         <div className="flex flex-col items-center">
           {top3 ? (
-            <>
-              <div className="w-11 h-11 rounded-full border-2 border-[#a1a1aa] bg-[#27272a] flex items-center justify-center text-xs font-bold text-[#fafafa] shadow-md overflow-hidden">
+            <button
+              type="button"
+              onClick={() => void handleOpenProfile(top3)}
+              className="flex flex-col items-center max-w-full group cursor-pointer"
+            >
+              <div className="w-11 h-11 rounded-full border-2 border-[#a1a1aa] group-hover:border-[#fafafa] bg-[#27272a] flex items-center justify-center text-xs font-bold text-[#fafafa] shadow-md overflow-hidden transition-colors">
                 {top3.avatar_url ? (
                   <img
                     src={top3.avatar_url}
@@ -443,7 +481,7 @@ export const LigaView: React.FC<LigaViewProps> = ({
                 {isMe(top3) ? t.ligaYou : top3.display_name}
               </p>
               <p className="font-mono text-[10.5px] text-[#e4e4e7] mb-2">{top3.weekly_xp} XP</p>
-            </>
+            </button>
           ) : (
             <>
               <div className="w-11 h-11 rounded-full border border-dashed border-[#27272a] bg-[#141416] flex items-center justify-center text-xs font-mono text-[#52525b]">
@@ -488,11 +526,13 @@ export const LigaView: React.FC<LigaViewProps> = ({
                 </div>
               )}
 
-              <div
+              <button
+                type="button"
+                onClick={() => void handleOpenProfile(entry)}
                 className={
                   me
-                    ? 'relative overflow-hidden rounded-2xl border border-[#52525b] bg-[#1c1c21] px-3.5 py-3 flex items-center justify-between gap-3 shadow-md'
-                    : 'rounded-2xl border border-[#27272a] bg-[#141416] px-3.5 py-3 flex items-center justify-between gap-3'
+                    ? 'w-full text-left relative overflow-hidden rounded-2xl border border-[#52525b] bg-[#1c1c21] hover:bg-[#222228] px-3.5 py-3 flex items-center justify-between gap-3 shadow-md transition-colors cursor-pointer'
+                    : 'w-full text-left rounded-2xl border border-[#27272a] bg-[#141416] hover:bg-[#18181b] hover:border-[#3f3f46] px-3.5 py-3 flex items-center justify-between gap-3 transition-colors cursor-pointer'
                 }
               >
                 {me && (
@@ -562,11 +602,158 @@ export const LigaView: React.FC<LigaViewProps> = ({
                   </span>
                   <span className="font-mono text-[10px] text-[#71717a] ml-0.5">XP</span>
                 </div>
-              </div>
+              </button>
             </React.Fragment>
           );
         })}
       </div>
+      </div>
+
+      {/* Public User Profile Modal */}
+      {selectedEntry && (
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setSelectedEntry(null);
+              setPublicProfile(null);
+            }
+          }}
+          className="fixed inset-0 z-[75] bg-[#09090b]/85 backdrop-blur-sm flex items-center justify-center p-5"
+        >
+          <div className="animate-modal-enter w-full max-w-[350px] rounded-[24px] border border-[#27272a] bg-[#141416] p-5 shadow-2xl space-y-4 relative">
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedEntry(null);
+                setPublicProfile(null);
+              }}
+              aria-label="Close"
+              className="absolute top-4 right-4 w-7 h-7 rounded-full border border-[#27272a] bg-[#0e0e10] hover:bg-[#18181b] text-[#a1a1aa] hover:text-[#fafafa] flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M18 6 6 18" />
+                <path d="m6 6 12 12" />
+              </svg>
+            </button>
+
+            {/* Identity Header */}
+            <div className="flex items-center gap-3.5 pr-7">
+              <div className="w-14 h-14 rounded-full border border-[#3f3f46] bg-[#1e1e22] flex items-center justify-center text-base font-bold text-[#fafafa] shrink-0 overflow-hidden">
+                {(publicProfile?.avatar_url || selectedEntry.avatar_url) ? (
+                  <img
+                    src={publicProfile?.avatar_url || selectedEntry.avatar_url || ''}
+                    alt={publicProfile?.full_name || selectedEntry.display_name}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  publicProfile?.avatar_initials || selectedEntry.avatar_initials
+                )}
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <h3 className="text-[16px] font-bold tracking-tight text-[#fafafa] truncate">
+                    {publicProfile?.full_name || selectedEntry.display_name}
+                  </h3>
+                  {publicProfile?.is_teacher && (
+                    <span className="keep-dark-badge rounded-full bg-[#fafafa] text-[#18181b] px-2 py-0.5 text-[9.5px] font-semibold">
+                      {t.profTeacherBadge}
+                    </span>
+                  )}
+                  {publicProfile?.is_admin && (
+                    <span className="rounded-full border border-[#3f3f46] bg-[#18181b] px-2 py-0.5 text-[9.5px] font-semibold text-[#e4e4e7]">
+                      Admin
+                    </span>
+                  )}
+                </div>
+                {publicProfile?.username && (
+                  <p className="text-[12px] text-[#a1a1aa] truncate mt-0.5">
+                    <span style={{ fontFamily: "'Roboto', sans-serif" }}>@</span>
+                    {publicProfile.username}
+                    {publicProfile.school_type ? ` · ${publicProfile.school_type}` : ''}
+                    {publicProfile.grade_level ? ` · ${publicProfile.grade_level}` : ''}
+                  </p>
+                )}
+                {publicProfile?.created_at && (
+                  <p className="text-[10.5px] text-[#71717a] mt-0.5">
+                    {formatMemberSince(publicProfile.created_at)}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {loadingProfile ? (
+              <div className="py-8 flex items-center justify-center">
+                <span className="w-5 h-5 rounded-full border-2 border-[#27272a] border-t-[#fafafa] animate-spin" />
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="rounded-2xl border border-[#27272a] bg-[#0e0e10] p-3">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
+                    {t.profStreak}
+                  </p>
+                  <p className="text-[18px] font-bold text-[#fafafa] mt-1">
+                    {publicProfile?.streak_days ?? selectedEntry.streak_days}{' '}
+                    {(publicProfile?.streak_days ?? selectedEntry.streak_days) === 1
+                      ? t.ligaDay
+                      : t.ligaDays}
+                  </p>
+                  {publicProfile && (
+                    <p className="text-[10.5px] text-[#71717a] mt-0.5">
+                      {t.profRecord}: {Math.max(publicProfile.best_streak_days, publicProfile.streak_days)}
+                    </p>
+                  )}
+                </div>
+
+                <div className="rounded-2xl border border-[#27272a] bg-[#0e0e10] p-3">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
+                    {lang === 'en' ? 'Total XP' : lang === 'ru' ? 'Всего XP' : 'Gesamt-XP'}
+                  </p>
+                  <p className="font-mono text-[18px] font-bold text-[#fafafa] mt-1">
+                    {publicProfile?.total_xp ?? selectedEntry.weekly_xp}
+                  </p>
+                  <p className="text-[10.5px] text-[#71717a] mt-0.5">
+                    {publicProfile?.weekly_xp ?? selectedEntry.weekly_xp} XP · {t.profThisWeek}
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border border-[#27272a] bg-[#0e0e10] p-3">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
+                    {lang === 'en' ? 'Lessons' : lang === 'ru' ? 'Уроки' : 'Lektionen'}
+                  </p>
+                  <p className="font-mono text-[18px] font-bold text-[#fafafa] mt-1">
+                    {publicProfile?.completed_lessons_count ?? 0}
+                  </p>
+                  <p className="text-[10.5px] text-[#71717a] mt-0.5">
+                    {lang === 'en' ? 'Completed' : lang === 'ru' ? 'Пройдено' : 'Abgeschlossen'}
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border border-[#27272a] bg-[#0e0e10] p-3">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
+                    {t.ligaTitle}
+                  </p>
+                  <p className="font-mono text-[18px] font-bold text-[#fafafa] mt-1">
+                    {LEAGUE_ROMANS[Math.max(0, Math.min(4, (publicProfile?.league_tier ?? selectedEntry.league_tier ?? 1) - 1))]}
+                  </p>
+                  <p className="text-[10.5px] text-[#71717a] mt-0.5">
+                    {publicProfile?.active_days_7 ?? 0}/7 {lang === 'en' ? 'active days' : 'aktive Tage'}
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 };
