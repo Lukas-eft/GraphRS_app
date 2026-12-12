@@ -50,6 +50,42 @@ interface MapSection {
   lessons: Lesson[];
 }
 
+const THOUGHT_RULES: Array<{ pattern: RegExp; formulas: readonly string[] }> = [
+  { pattern: /integral|stammfunktion|интеграл|antideriv/i, formulas: ['∫ 2x dx', '∫ x dx = x²/2'] },
+  { pattern: /ableit|differenz|extrema|wendepunkt|kurvendisk|deriv|производн/i, formulas: ["f'(x) = 2x", "f'(x) = 0"] },
+  { pattern: /vektor|geraden|ebenen|skalarprodukt|vector|вектор/i, formulas: ['a⃗ · b⃗ = 0', '|v⃗| = √(x²+y²)'] },
+  { pattern: /trigon|sinus|kosinus|cos|tangens|bogenmaß|sine|cosine|тригоном|синус/i, formulas: ['sin 30° = ½', 'sin² + cos² = 1'] },
+  { pattern: /pythagoras|katheten|höhensatz|rechtwinklig|пифагор/i, formulas: ['a² + b² = c²', 'c = √(a²+b²)'] },
+  { pattern: /quadrat|parabel|scheitel|pq-formel|mitternacht|vieta|parabola|квадрат|парабол/i, formulas: ['f(x) = x²', 'x² - 9 = 0'] },
+  { pattern: /logarithm|exponent|wachstum|zerfall|логарифм|показательн/i, formulas: ['2ˣ = 8', 'log₂ 8 = 3'] },
+  { pattern: /wurzel|potenz|root|power|степен|корн/i, formulas: ['√81 = 9', '2⁴ = 16'] },
+  { pattern: /kreis|zylinder|kegel|kugel|prisma|volumen|oberfläche|fläche|umfang|pyramide|circle|volume|sphere|круг|цилиндр|объём|площад/i, formulas: ['A = π · r²', 'U = 2π · r'] },
+  { pattern: /wahrscheinlich|stochastik|zufall|laplace|binomial|kombinatorik|baumdiagramm|probab|вероятн|комбинат/i, formulas: ['P = 1/6', 'P(A) = 0,5'] },
+  { pattern: /gleichung|lgs|system|ungleichung|equation|уравнен|систем/i, formulas: ['2x + 4 = 10', '3x = 12'] },
+  { pattern: /linear|funktion|steigung|gerade|proportion|dreisatz|function|функц|пропорц/i, formulas: ['f(x) = 2x + 1', 'm = Δy / Δx'] },
+  { pattern: /prozent|rabatt|zins|percent|процент|скидк/i, formulas: ['25% = 1/4', '10% · 80 = 8'] },
+  { pattern: /bruch|brüche|rational|kuerzen|kürzen|fraction|дроб/i, formulas: ['1/2 + 1/4', '3/4 = 0,75'] },
+  { pattern: /binom|term|klammer|variable|ausmultipl|term|выражен|бином/i, formulas: ['(a + b)²', '3a + 2a = 5a'] },
+  { pattern: /winkel|dreieck|geometr|symmetr|konstruk|angle|triangle|geomet|геометр|треуголь|угол/i, formulas: ['α + β = 90°', 'α+β+γ = 180°'] },
+  { pattern: /dezimal|komma|runden|groessen|größen|einheit|decimal|десятич/i, formulas: ['0,5 · 8 = 4', '1 km = 1000m'] },
+];
+
+const FALLBACK_THOUGHT_FORMULAS = ['3 · 4 = 12', 'x + 5 = 9', '7 + 8 = 15', '24 : 6 = 4'] as const;
+
+function getSectionThoughtFormula(
+  sectionTitle: string,
+  lessonTitles: string[],
+  sectionIndex: number
+): string {
+  const haystack = `${sectionTitle} ${lessonTitles.join(' ')}`;
+  for (const rule of THOUGHT_RULES) {
+    if (rule.pattern.test(haystack)) {
+      return rule.formulas[Math.abs(sectionIndex) % rule.formulas.length];
+    }
+  }
+  return FALLBACK_THOUGHT_FORMULAS[Math.abs(sectionIndex) % FALLBACK_THOUGHT_FORMULAS.length];
+}
+
 // Collision-free S-curve positions inside 350px canvas:
 // Left-center (112) leaves generous open room on right; right-center (238) leaves open room on left;
 // final bonus node sits cleanly centered (175) with label underneath.
@@ -465,8 +501,12 @@ export const HomeView: React.FC<HomeViewProps> = ({
                                 strokeWidth="1.4"
                               />
                             </svg>
-                            <span className="absolute top-[16px] left-1/2 -translate-x-1/2 whitespace-nowrap font-mono text-[10.5px] font-semibold tracking-tight text-[#fafafa]">
-                              1 + 1 = 3
+                            <span className="absolute top-[17px] left-1/2 -translate-x-1/2 whitespace-nowrap font-mono text-[9.5px] font-semibold tracking-tight text-[#fafafa]">
+                              {getSectionThoughtFormula(
+                                section.title,
+                                section.lessons.map((l) => l.title),
+                                section.sectionIndex
+                              )}
                             </span>
                           </div>
                           <PiMascot

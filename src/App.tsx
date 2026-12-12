@@ -1779,6 +1779,12 @@ export function App() {
     } catch {
       // ignore storage errors
     }
+    setWorkspace((prev) =>
+      prev ? { ...prev, profile: { ...prev.profile, home_tour_completed: true } } : prev
+    );
+    void updateProfileInDb(userId, { home_tour_completed: true }).catch(() => {
+      // ignore transient offline errors; local cache triggers backfill on next online session
+    });
   }, [userId]);
 
   useEffect(() => {
@@ -1804,13 +1810,29 @@ export function App() {
       return;
     }
 
-    let alreadyDone = false;
-    try {
-      alreadyDone = localStorage.getItem(`graphrs_home_tour_done:${userId}`) === '1';
-    } catch {
-      alreadyDone = true;
+    if (workspace.profile.home_tour_completed) {
+      try {
+        localStorage.setItem(`graphrs_home_tour_done:${userId}`, '1');
+      } catch {
+        // ignore storage errors
+      }
+      return;
     }
-    if (alreadyDone) return;
+
+    let localDone = false;
+    try {
+      localDone = localStorage.getItem(`graphrs_home_tour_done:${userId}`) === '1';
+    } catch {
+      localDone = false;
+    }
+
+    if (localDone) {
+      setWorkspace((prev) =>
+        prev ? { ...prev, profile: { ...prev.profile, home_tour_completed: true } } : prev
+      );
+      void updateProfileInDb(userId, { home_tour_completed: true }).catch(() => {});
+      return;
+    }
 
     const timer = window.setTimeout(() => {
       setHomeTourOpen(true);
