@@ -316,6 +316,12 @@ export interface PublicUserProfile {
   completed_lessons_count: number;
   active_days_7: number;
   league_tier: number;
+  daily_activity?: Array<{
+    activity_date: string;
+    minutes_spent: number;
+    lessons_completed: number;
+    xp_earned: number;
+  }>;
 }
 
 export type AppView =

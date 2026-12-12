@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { fetchPublicUserProfile } from '../lib/api';
-import { MONTH_NAMES_SHORT, useI18n } from '../lib/i18n';
+import { DAY_NAMES_FULL, DAY_NAMES_SHORT, MONTH_NAMES_SHORT, useI18n } from '../lib/i18n';
 import type { LeaderboardEntry, PublicUserProfile } from '../types/database';
 
 interface LigaViewProps {
@@ -263,6 +263,50 @@ export const LigaView: React.FC<LigaViewProps> = ({
     return `${t.profSince} ${months[d.getMonth()]} ${d.getFullYear()}`;
   };
 
+  const formatLearningHours = (totalMinutes: number) => {
+    if (totalMinutes < 60) return `${totalMinutes} ${t.profMinShort}`;
+    const hrs = (totalMinutes / 60).toFixed(1).replace('.', ',');
+    return `${hrs} ${t.profHrShort}`;
+  };
+
+  const publicWeekData = useMemo(() => {
+    const activityList = publicProfile?.daily_activity || [];
+    const byDate = new Map(activityList.map((a) => [a.activity_date, a]));
+    const today = new Date();
+    const bars: Array<{
+      iso: string;
+      short: string;
+      full: string;
+      mins: number;
+      lessons: number;
+      xp: number;
+      isToday: boolean;
+    }> = [];
+    for (let offset = 6; offset >= 0; offset--) {
+      const d = new Date(today);
+      d.setDate(today.getDate() - offset);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      const iso = `${y}-${m}-${day}`;
+      const rec = byDate.get(iso);
+      const dow = d.getDay();
+      bars.push({
+        iso,
+        short: DAY_NAMES_SHORT[lang][dow],
+        full: DAY_NAMES_FULL[lang][dow],
+        mins: rec?.minutes_spent ?? 0,
+        lessons: rec?.lessons_completed ?? 0,
+        xp: rec?.xp_earned ?? 0,
+        isToday: offset === 0,
+      });
+    }
+    const maxMins = Math.max(15, ...bars.map((b) => b.mins));
+    const rollingWeekMinutes = bars.reduce((acc, b) => acc + b.mins, 0);
+    const activeDaysCount = bars.filter((b) => b.mins > 0 || b.lessons > 0).length;
+    return { bars, maxMins, rollingWeekMinutes, activeDaysCount };
+  }, [publicProfile?.daily_activity, lang]);
+
   const allRealUsers = entries.filter((e) => Boolean(e.user_id));
   const myEntry = allRealUsers.find((e) => e.user_id === currentUserId);
   const activeTier = Math.max(1, Math.min(5, myEntry?.league_tier ?? 1));
@@ -292,6 +336,306 @@ export const LigaView: React.FC<LigaViewProps> = ({
       setRefreshing(false);
     }
   };
+
+  if (selectedEntry) {
+    const streakDays = publicProfile?.streak_days ?? selectedEntry.streak_days;
+    const bestStreak = Math.max(publicProfile?.best_streak_days ?? 0, streakDays);
+    const tierNum = Math.max(
+      1,
+      Math.min(5, publicProfile?.league_tier ?? selectedEntry.league_tier ?? activeTier)
+    );
+    const tierRoman = LEAGUE_ROMANS[tierNum - 1];
+    const displayName = publicProfile?.full_name || selectedEntry.display_name;
+    const avatarUrl = publicProfile?.avatar_url || selectedEntry.avatar_url;
+    const avatarInitials = publicProfile?.avatar_initials || selectedEntry.avatar_initials;
+
+    return (
+      <div className="animate-view-enter flex-1 overflow-y-auto no-scrollbar overscroll-y-contain w-full">
+        <div className="px-5 pt-4 pb-36 space-y-5 max-w-[680px] mx-auto w-full">
+          {/* Back button + Header matching ProfilView */}
+          <div className="space-y-2">
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedEntry(null);
+                setPublicProfile(null);
+              }}
+              className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[#a1a1aa] hover:text-[#fafafa] transition-colors cursor-pointer"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="m15 18-6-6 6-6" />
+              </svg>
+              <span>
+                {lang === 'en'
+                  ? 'Back to League'
+                  : lang === 'ru'
+                  ? 'Назад к лиге'
+                  : 'Zurück zur Liga'}
+              </span>
+            </button>
+
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
+                {lang === 'en'
+                  ? 'Learner Profile'
+                  : lang === 'ru'
+                  ? 'Профиль ученика'
+                  : 'Lernprofil'}
+              </p>
+              <h1 className="text-[28px] font-bold tracking-tight text-[#fafafa] leading-tight mt-0.5 truncate">
+                {displayName}
+              </h1>
+            </div>
+          </div>
+
+          {/* Identity Card (View-Only, identical to ProfilView) */}
+          <div className="rounded-2xl border border-[#27272a] bg-[#141416] p-4 flex items-center gap-4">
+            <div className="w-14 h-14 rounded-full border border-[#3f3f46] bg-[#1e1e22] flex items-center justify-center text-base font-bold text-[#fafafa] shrink-0 overflow-hidden">
+              {avatarUrl ? (
+                <img src={avatarUrl} alt={displayName} className="w-full h-full object-cover" />
+              ) : (
+                avatarInitials
+              )}
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <p className="text-[16px] font-bold text-[#fafafa] truncate">{displayName}</p>
+                {publicProfile?.is_teacher && (
+                  <span className="keep-dark-badge shrink-0 rounded-full border border-[#3f3f46] bg-[#fafafa] px-2 py-0.5 text-[10px] font-semibold text-[#18181b]">
+                    {t.profTeacherBadge}
+                  </span>
+                )}
+                {publicProfile?.is_admin && (
+                  <span className="shrink-0 rounded-full border border-[#3f3f46] bg-[#18181b] px-2 py-0.5 text-[10px] font-semibold text-[#e4e4e7]">
+                    Admin
+                  </span>
+                )}
+              </div>
+              {publicProfile?.username && (
+                <p className="text-[12px] text-[#a1a1aa] mt-0.5 truncate">
+                  <span style={{ fontFamily: "'Roboto', sans-serif" }}>@</span>
+                  {publicProfile.username}
+                  {publicProfile.school_type
+                    ? ` · ${publicProfile.school_type}${
+                        publicProfile.branch ? ` (${publicProfile.branch})` : ''
+                      }`
+                    : ''}
+                  {publicProfile.grade_level ? ` · ${publicProfile.grade_level}` : ''}
+                </p>
+              )}
+              {publicProfile?.created_at && (
+                <p className="text-[11px] text-[#71717a] mt-0.5">
+                  {formatMemberSince(publicProfile.created_at)}
+                </p>
+              )}
+            </div>
+          </div>
+
+          {loadingProfile ? (
+            <div className="py-12 flex items-center justify-center">
+              <span className="w-6 h-6 rounded-full border-2 border-[#27272a] border-t-[#fafafa] animate-spin" />
+            </div>
+          ) : (
+            <>
+              {/* Stats Section Header */}
+              <div className="pt-0.5">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
+                  {t.profOverview}
+                </span>
+              </div>
+
+              {/* 2x2 Stats Grid matching ProfilView */}
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-2xl border border-[#27272a] bg-[#141416] p-3.5 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
+                      {t.profStreak}
+                    </span>
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      width="15"
+                      height="15"
+                      viewBox="0 0 24 24"
+                      fill={streakDays > 0 ? 'currentColor' : 'none'}
+                      stroke="currentColor"
+                      strokeWidth="1.9"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className={streakDays > 0 ? 'streak-flame-active' : 'text-[#fafafa]'}
+                    >
+                      <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
+                    </svg>
+                  </div>
+                  <div>
+                    <p className="text-[20px] font-bold tracking-tight text-[#fafafa]">
+                      {streakDays} {streakDays === 1 ? t.ligaDay : t.ligaDays}
+                    </p>
+                    <p className="text-[11px] text-[#71717a] mt-0.5">
+                      {t.profRecord}: {bestStreak} {bestStreak === 1 ? t.ligaDay : t.ligaDays}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border border-[#27272a] bg-[#141416] p-3.5 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
+                      {t.profStudyTime}
+                    </span>
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      width="15"
+                      height="15"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.9"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="text-[#fafafa]"
+                    >
+                      <circle cx="12" cy="12" r="10" />
+                      <polyline points="12 6 12 12 16 14" />
+                    </svg>
+                  </div>
+                  <div>
+                    <p className="text-[20px] font-bold tracking-tight text-[#fafafa]">
+                      {formatLearningHours(publicWeekData.rollingWeekMinutes)}
+                    </p>
+                    <p className="text-[11px] text-[#71717a] mt-0.5">{t.profThisWeek}</p>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border border-[#27272a] bg-[#141416] p-3.5 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
+                      {lang === 'en' ? 'Total XP' : lang === 'ru' ? 'Всего XP' : 'Gesamt-XP'}
+                    </span>
+                    <span className="font-mono text-[10.5px] font-bold text-[#a1a1aa]">XP</span>
+                  </div>
+                  <div>
+                    <p className="font-mono text-[20px] font-bold tracking-tight text-[#fafafa]">
+                      {publicProfile?.total_xp ?? selectedEntry.weekly_xp}
+                    </p>
+                    <p className="text-[11px] text-[#71717a] mt-0.5">
+                      {publicProfile?.weekly_xp ?? selectedEntry.weekly_xp} XP · {t.profThisWeek}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border border-[#27272a] bg-[#141416] p-3.5 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
+                      {lang === 'en' ? 'Lessons' : lang === 'ru' ? 'Уроки' : 'Lektionen'}
+                    </span>
+                    <span className="font-mono text-[10.5px] font-semibold text-[#a1a1aa]">
+                      {t.ligaTitle} {tierRoman}
+                    </span>
+                  </div>
+                  <div>
+                    <p className="font-mono text-[20px] font-bold tracking-tight text-[#fafafa]">
+                      {publicProfile?.completed_lessons_count ?? 0}
+                    </p>
+                    <p className="text-[11px] text-[#71717a] mt-0.5">
+                      {lang === 'en' ? 'Completed' : lang === 'ru' ? 'Пройдено' : 'Abgeschlossen'}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Weekly Activity Bar Chart (identical to ProfilView) */}
+              <div className="rounded-[22px] border border-[#27272a] bg-[#141416] p-4 space-y-2">
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
+                    {t.profWeeklyActivity}
+                  </p>
+                  <p className="text-[15px] font-bold text-[#fafafa] mt-0.5">
+                    {publicWeekData.activeDaysCount} {t.profActiveDaysOf7}
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-7 gap-2 items-end h-[132px] pt-[74px]">
+                  {publicWeekData.bars.map((d, idx) => {
+                    const alignClass =
+                      idx === 0
+                        ? 'left-0'
+                        : idx === publicWeekData.bars.length - 1
+                        ? 'right-0'
+                        : 'left-1/2 -translate-x-1/2';
+                    const barClass =
+                      d.isToday && d.mins > 0
+                        ? 'activity-bar-today bg-[#fafafa]'
+                        : d.mins > 20
+                        ? 'bg-[#52525b]'
+                        : d.mins > 0
+                        ? 'bg-[#3f3f46]'
+                        : d.isToday
+                        ? 'bg-[#3f3f46]'
+                        : 'bg-[#27272a]';
+                    const pct =
+                      d.mins > 0
+                        ? Math.max(18, Math.round((d.mins / publicWeekData.maxMins) * 100))
+                        : 12;
+
+                    return (
+                      <div
+                        key={d.iso}
+                        tabIndex={0}
+                        className="group relative flex flex-col items-center gap-1.5 h-full justify-end cursor-pointer outline-none"
+                      >
+                        <div
+                          className={`pointer-events-none opacity-0 group-hover:opacity-100 group-focus:opacity-100 translate-y-1 group-hover:translate-y-0 group-focus:translate-y-0 transition-all duration-150 absolute -top-[70px] ${alignClass} z-30 whitespace-nowrap rounded-xl border border-[#3f3f46] bg-[#18181b] px-3 py-2 shadow-xl text-left`}
+                        >
+                          <div className="flex items-center justify-between gap-3">
+                            <p className="font-sans text-[11px] font-semibold text-[#fafafa] tracking-tight">
+                              {d.full}
+                            </p>
+                            <span className="font-sans text-[10.5px] font-semibold text-[#e4e4e7]">
+                              {d.mins} {t.profMinShort}
+                            </span>
+                          </div>
+                          <p className="font-sans text-[10px] text-[#a1a1aa] mt-0.5">
+                            {d.mins === 0
+                              ? t.profRestDay
+                              : `${d.lessons} ${
+                                  d.lessons === 1 ? t.homeGoalLesson : t.homeGoalLessons
+                                } · ${d.xp} XP`}
+                          </p>
+                        </div>
+
+                        <div className="w-full h-14 flex items-end justify-center">
+                          <div
+                            style={{ height: `${pct}%` }}
+                            className={`w-5 rounded-md transition-all duration-300 ${barClass}`}
+                          />
+                        </div>
+                        <span
+                          className={`text-[10.5px] font-medium ${
+                            d.isToday ? 'text-[#fafafa] font-semibold' : 'text-[#71717a]'
+                          }`}
+                        >
+                          {d.short}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="animate-view-enter flex-1 overflow-y-auto no-scrollbar overscroll-y-contain w-full">
@@ -608,152 +952,6 @@ export const LigaView: React.FC<LigaViewProps> = ({
         })}
       </div>
       </div>
-
-      {/* Public User Profile Modal */}
-      {selectedEntry && (
-        <div
-          onClick={(e) => {
-            if (e.target === e.currentTarget) {
-              setSelectedEntry(null);
-              setPublicProfile(null);
-            }
-          }}
-          className="fixed inset-0 z-[75] bg-[#09090b]/85 backdrop-blur-sm flex items-center justify-center p-5"
-        >
-          <div className="animate-modal-enter w-full max-w-[350px] rounded-[24px] border border-[#27272a] bg-[#141416] p-5 shadow-2xl space-y-4 relative">
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedEntry(null);
-                setPublicProfile(null);
-              }}
-              aria-label="Close"
-              className="absolute top-4 right-4 w-7 h-7 rounded-full border border-[#27272a] bg-[#0e0e10] hover:bg-[#18181b] text-[#a1a1aa] hover:text-[#fafafa] flex items-center justify-center transition-colors cursor-pointer"
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M18 6 6 18" />
-                <path d="m6 6 12 12" />
-              </svg>
-            </button>
-
-            {/* Identity Header */}
-            <div className="flex items-center gap-3.5 pr-7">
-              <div className="w-14 h-14 rounded-full border border-[#3f3f46] bg-[#1e1e22] flex items-center justify-center text-base font-bold text-[#fafafa] shrink-0 overflow-hidden">
-                {(publicProfile?.avatar_url || selectedEntry.avatar_url) ? (
-                  <img
-                    src={publicProfile?.avatar_url || selectedEntry.avatar_url || ''}
-                    alt={publicProfile?.full_name || selectedEntry.display_name}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  publicProfile?.avatar_initials || selectedEntry.avatar_initials
-                )}
-              </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <h3 className="text-[16px] font-bold tracking-tight text-[#fafafa] truncate">
-                    {publicProfile?.full_name || selectedEntry.display_name}
-                  </h3>
-                  {publicProfile?.is_teacher && (
-                    <span className="keep-dark-badge rounded-full bg-[#fafafa] text-[#18181b] px-2 py-0.5 text-[9.5px] font-semibold">
-                      {t.profTeacherBadge}
-                    </span>
-                  )}
-                  {publicProfile?.is_admin && (
-                    <span className="rounded-full border border-[#3f3f46] bg-[#18181b] px-2 py-0.5 text-[9.5px] font-semibold text-[#e4e4e7]">
-                      Admin
-                    </span>
-                  )}
-                </div>
-                {publicProfile?.username && (
-                  <p className="text-[12px] text-[#a1a1aa] truncate mt-0.5">
-                    <span style={{ fontFamily: "'Roboto', sans-serif" }}>@</span>
-                    {publicProfile.username}
-                    {publicProfile.school_type ? ` · ${publicProfile.school_type}` : ''}
-                    {publicProfile.grade_level ? ` · ${publicProfile.grade_level}` : ''}
-                  </p>
-                )}
-                {publicProfile?.created_at && (
-                  <p className="text-[10.5px] text-[#71717a] mt-0.5">
-                    {formatMemberSince(publicProfile.created_at)}
-                  </p>
-                )}
-              </div>
-            </div>
-
-            {loadingProfile ? (
-              <div className="py-8 flex items-center justify-center">
-                <span className="w-5 h-5 rounded-full border-2 border-[#27272a] border-t-[#fafafa] animate-spin" />
-              </div>
-            ) : (
-              <div className="grid grid-cols-2 gap-2.5">
-                <div className="rounded-2xl border border-[#27272a] bg-[#0e0e10] p-3">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
-                    {t.profStreak}
-                  </p>
-                  <p className="text-[18px] font-bold text-[#fafafa] mt-1">
-                    {publicProfile?.streak_days ?? selectedEntry.streak_days}{' '}
-                    {(publicProfile?.streak_days ?? selectedEntry.streak_days) === 1
-                      ? t.ligaDay
-                      : t.ligaDays}
-                  </p>
-                  {publicProfile && (
-                    <p className="text-[10.5px] text-[#71717a] mt-0.5">
-                      {t.profRecord}: {Math.max(publicProfile.best_streak_days, publicProfile.streak_days)}
-                    </p>
-                  )}
-                </div>
-
-                <div className="rounded-2xl border border-[#27272a] bg-[#0e0e10] p-3">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
-                    {lang === 'en' ? 'Total XP' : lang === 'ru' ? 'Всего XP' : 'Gesamt-XP'}
-                  </p>
-                  <p className="font-mono text-[18px] font-bold text-[#fafafa] mt-1">
-                    {publicProfile?.total_xp ?? selectedEntry.weekly_xp}
-                  </p>
-                  <p className="text-[10.5px] text-[#71717a] mt-0.5">
-                    {publicProfile?.weekly_xp ?? selectedEntry.weekly_xp} XP · {t.profThisWeek}
-                  </p>
-                </div>
-
-                <div className="rounded-2xl border border-[#27272a] bg-[#0e0e10] p-3">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
-                    {lang === 'en' ? 'Lessons' : lang === 'ru' ? 'Уроки' : 'Lektionen'}
-                  </p>
-                  <p className="font-mono text-[18px] font-bold text-[#fafafa] mt-1">
-                    {publicProfile?.completed_lessons_count ?? 0}
-                  </p>
-                  <p className="text-[10.5px] text-[#71717a] mt-0.5">
-                    {lang === 'en' ? 'Completed' : lang === 'ru' ? 'Пройдено' : 'Abgeschlossen'}
-                  </p>
-                </div>
-
-                <div className="rounded-2xl border border-[#27272a] bg-[#0e0e10] p-3">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
-                    {t.ligaTitle}
-                  </p>
-                  <p className="font-mono text-[18px] font-bold text-[#fafafa] mt-1">
-                    {LEAGUE_ROMANS[Math.max(0, Math.min(4, (publicProfile?.league_tier ?? selectedEntry.league_tier ?? 1) - 1))]}
-                  </p>
-                  <p className="text-[10.5px] text-[#71717a] mt-0.5">
-                    {publicProfile?.active_days_7 ?? 0}/7 {lang === 'en' ? 'active days' : 'aktive Tage'}
-                  </p>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
     </div>
   );
 };

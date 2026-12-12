@@ -1,5 +1,5 @@
 -- ============================================================================
--- Graph.rs(a) — Public User Profile RPC for Leaderboard Profile Viewing
+-- Graph.rs(a) — Public User Profile RPC for Fullscreen Leaderboard Profile View
 -- Project: GraphRS (qmokfuflfsxsalsaqksg)
 -- Idempotent migration: safe to re-run in Supabase SQL Editor.
 -- ============================================================================
@@ -18,6 +18,7 @@ declare
   v_completed_lessons integer := 0;
   v_active_days_7 integer := 0;
   v_league_tier integer := 1;
+  v_daily_activity jsonb := '[]'::jsonb;
 begin
   if v_caller is null then
     raise exception 'NOT_AUTHENTICATED';
@@ -68,6 +69,23 @@ begin
      where user_id = p_user_id
        and activity_date >= (current_date - interval '6 days')::date
        and (coalesce(lessons_completed, 0) > 0 or coalesce(minutes_spent, 0) > 0);
+
+    select coalesce(
+      jsonb_agg(
+        jsonb_build_object(
+          'activity_date', d.activity_date,
+          'minutes_spent', coalesce(d.minutes_spent, 0),
+          'lessons_completed', coalesce(d.lessons_completed, 0),
+          'xp_earned', coalesce(d.xp_earned, 0)
+        )
+        order by d.activity_date asc
+      ),
+      '[]'::jsonb
+    )
+      into v_daily_activity
+      from public.daily_activity d
+     where d.user_id = p_user_id
+       and d.activity_date >= (current_date - interval '6 days')::date;
   end if;
 
   if to_regclass('public.leaderboard_entries') is not null then
@@ -96,7 +114,8 @@ begin
     'created_at', v_profile.created_at,
     'completed_lessons_count', v_completed_lessons,
     'active_days_7', v_active_days_7,
-    'league_tier', v_league_tier
+    'league_tier', v_league_tier,
+    'daily_activity', v_daily_activity
   );
 end;
 $$;
