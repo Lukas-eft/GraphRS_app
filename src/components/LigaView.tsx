@@ -12,6 +12,42 @@ interface LigaViewProps {
 
 const LEAGUE_ROMANS = ['I', 'II', 'III', 'IV', 'V'] as const;
 
+const LEAGUE_TIER_NAMES: Record<'de' | 'en' | 'ru', readonly string[]> = {
+  de: ['Fundament', 'Aufsteiger', 'Fortgeschritten', 'Meister', 'Legende'],
+  en: ['Foundation', 'Challenger', 'Contender', 'Master', 'Legend'],
+  ru: ['Фундамент', 'Претендент', 'Профи', 'Мастер', 'Легенда'],
+};
+
+function getCurrentLeagueWeekStartBerlinIso(): string {
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Europe/Berlin',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(new Date());
+    const year = Number(parts.find((p) => p.type === 'year')?.value);
+    const month = Number(parts.find((p) => p.type === 'month')?.value);
+    const day = Number(parts.find((p) => p.type === 'day')?.value);
+    if (year && month && day) {
+      const utcDate = new Date(Date.UTC(year, month - 1, day));
+      const dow = utcDate.getUTCDay(); // 0=Sun..6=Sat
+      const offsetToSat = (dow + 1) % 7;
+      utcDate.setUTCDate(utcDate.getUTCDate() - offsetToSat);
+      return utcDate.toISOString().slice(0, 10);
+    }
+  } catch {
+    // fallback to local calendar date
+  }
+  const d = new Date();
+  const dow = d.getDay();
+  d.setDate(d.getDate() - ((dow + 1) % 7));
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
 function LeagueEmblem({
   tier,
   stroke,
@@ -239,6 +275,7 @@ export const LigaView: React.FC<LigaViewProps> = ({
   onShowToast,
 }) => {
   const [refreshing, setRefreshing] = useState(false);
+  const [previewTier, setPreviewTier] = useState<number | null>(null);
   const [selectedEntry, setSelectedEntry] = useState<LeaderboardEntry | null>(null);
   const [publicProfile, setPublicProfile] = useState<PublicUserProfile | null>(null);
   const [loadingProfile, setLoadingProfile] = useState(false);
@@ -390,12 +427,52 @@ export const LigaView: React.FC<LigaViewProps> = ({
   const allRealUsers = entries.filter((e) => Boolean(e.user_id));
   const myEntry = allRealUsers.find((e) => e.user_id === currentUserId);
   const activeTier = Math.max(1, Math.min(5, myEntry?.league_tier ?? 1));
+  const viewTier = previewTier ? Math.max(1, Math.min(5, previewTier)) : activeTier;
   const activeRoman = LEAGUE_ROMANS[activeTier - 1];
-  const nextRoman = activeTier < 5 ? LEAGUE_ROMANS[activeTier] : null;
+  const viewRoman = LEAGUE_ROMANS[viewTier - 1];
+  const nextViewRoman = viewTier < 5 ? LEAGUE_ROMANS[viewTier] : null;
+  const nextActiveRoman = activeTier < 5 ? LEAGUE_ROMANS[activeTier] : null;
+  const viewTierName = LEAGUE_TIER_NAMES[lang][viewTier - 1];
+  const isViewingOwnTier = viewTier === activeTier;
 
   const realUsers = allRealUsers
-    .filter((e) => Math.max(1, Math.min(5, e.league_tier ?? 1)) === activeTier)
+    .filter((e) => Math.max(1, Math.min(5, e.league_tier ?? 1)) === viewTier)
     .sort((a, b) => b.weekly_xp - a.weekly_xp);
+
+  const myTierUsers = useMemo(
+    () =>
+      isViewingOwnTier
+        ? realUsers
+        : allRealUsers
+            .filter((e) => Math.max(1, Math.min(5, e.league_tier ?? 1)) === activeTier)
+            .sort((a, b) => b.weekly_xp - a.weekly_xp),
+    [isViewingOwnTier, realUsers, allRealUsers, activeTier]
+  );
+
+  const myRank = myTierUsers.findIndex((e) => e.user_id === currentUserId) + 1;
+  const myWeeklyXp = myEntry?.weekly_xp ?? 0;
+  const thirdPlaceXp = myTierUsers[2]?.weekly_xp ?? 0;
+  const inPromoZone = myRank > 0 && myRank <= 3 && myWeeklyXp > 0 && activeTier < 5;
+  const xpToPromo =
+    activeTier >= 5 || inPromoZone
+      ? 0
+      : myRank > 0 && myRank <= 3
+      ? 1
+      : Math.max(1, thirdPlaceXp - myWeeklyXp + (thirdPlaceXp > 0 ? 1 : 0));
+  const promoProgressPct = inPromoZone
+    ? 100
+    : thirdPlaceXp > 0
+    ? Math.min(95, Math.max(myWeeklyXp > 0 ? 14 : 6, Math.round((myWeeklyXp / (thirdPlaceXp + 1)) * 100)))
+    : myWeeklyXp > 0
+    ? 100
+    : 6;
+
+  const currentWeekStartIso = useMemo(() => getCurrentLeagueWeekStartBerlinIso(), []);
+  const wasPromotedThisWeek = Boolean(
+    myEntry?.last_promoted_week &&
+      myEntry.last_promoted_week.slice(0, 10) === currentWeekStartIso &&
+      activeTier > 1
+  );
 
   const countdownLabel = useMemo(
     () => getWeekCountdownLabel(t.ligaDay, t.ligaDays, t.ligaHoursShort),
@@ -852,318 +929,478 @@ export const LigaView: React.FC<LigaViewProps> = ({
 
   return (
     <div className="animate-view-enter flex-1 overflow-y-auto no-scrollbar overscroll-y-contain w-full">
-      <div className="px-5 pt-4 pb-32 space-y-5 max-w-[680px] mx-auto w-full">
-      {/* Duolingo-Style Centered League Shield Header */}
-      <div className="pt-1 pb-4 border-b border-[#27272a] flex flex-col items-center text-center">
-        <div className="flex items-center justify-center gap-2.5 pt-1 pb-3.5">
-          {[1, 2, 3, 4, 5].map((tier) => (
-            <LeagueShieldIcon
-              key={tier}
-              tier={tier}
-              state={tier === activeTier ? 'active' : tier > activeTier ? 'locked' : 'passed'}
-            />
-          ))}
-        </div>
+      <div className="px-5 pt-4 pb-32 space-y-4 max-w-[680px] mx-auto w-full">
+        {/* Weekly Promotion Celebration Banner (shown during the week after advancing) */}
+        {wasPromotedThisWeek && isViewingOwnTier && (
+          <div className="animate-accordion-open rounded-2xl border border-[#3f3f46] bg-[#141416] px-4 py-3 flex items-center gap-3">
+            <span className="keep-dark-btn w-8 h-8 rounded-xl bg-[#fafafa] text-[#18181b] flex items-center justify-center shrink-0">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="m18 15-6-6-6 6" />
+              </svg>
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[12.5px] font-bold text-[#fafafa]">
+                {lang === 'en'
+                  ? `Promoted to ${t.ligaTitle} ${activeRoman}!`
+                  : lang === 'ru'
+                  ? `Повышение в ${t.ligaTitle} ${activeRoman}!`
+                  : `Aufgestiegen in ${t.ligaTitle} ${activeRoman}!`}
+              </p>
+              <p className="text-[11px] text-[#a1a1aa] truncate">
+                {lang === 'en'
+                  ? 'You finished last week in the Top 3.'
+                  : lang === 'ru'
+                  ? 'Ты завершил прошлую неделю в топ-3.'
+                  : 'Du hast letzte Woche unter den Top 3 beendet.'}
+              </p>
+            </div>
+          </div>
+        )}
 
-        <h1 className="text-[24px] font-bold tracking-tight text-[#fafafa] leading-tight">
-          {t.ligaTitle} {activeRoman}
-        </h1>
-        <p className="text-[12.5px] text-[#a1a1aa] mt-1">
-          {nextRoman
-            ? `${t.ligaPromotePrefix} ${nextRoman}${t.ligaPromoteSuffix ? ` ${t.ligaPromoteSuffix}` : ''}`
-            : t.ligaMaxTier}
-        </p>
-
-        <div className="mt-3 flex items-center gap-2">
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-[#27272a] bg-[#141416] px-3 py-1 font-mono text-[11px] font-medium text-[#e4e4e7]">
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="12"
-              height="12"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="#a1a1aa"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <circle cx="12" cy="12" r="10" />
-              <polyline points="12 6 12 12 16 14" />
-            </svg>
-            <span>{countdownLabel}</span>
+        {/* Overhauled Interactive 5-Tier League Hero Card */}
+        <div className="rounded-[26px] border border-[#27272a] bg-[#141416] px-4 pt-4 pb-4 space-y-4">
+          {/* Interactive 5-Tier Shield Selector */}
+          <div className="flex items-center justify-center gap-2 pt-0.5">
+            {[1, 2, 3, 4, 5].map((tier) => {
+              const tierState: 'active' | 'passed' | 'locked' =
+                tier === viewTier ? 'active' : tier <= activeTier ? 'passed' : 'locked';
+              const isMyOwnTier = tier === activeTier;
+              return (
+                <button
+                  key={tier}
+                  type="button"
+                  onClick={() => setPreviewTier(tier === activeTier ? null : tier)}
+                  title={`${t.ligaTitle} ${LEAGUE_ROMANS[tier - 1]}`}
+                  aria-label={`${t.ligaTitle} ${LEAGUE_ROMANS[tier - 1]}`}
+                  className="relative flex flex-col items-center cursor-pointer transition-transform active:scale-95"
+                >
+                  <LeagueShieldIcon tier={tier} state={tierState} />
+                  {isMyOwnTier && viewTier !== activeTier && (
+                    <span className="mt-0.5 w-1.5 h-1.5 rounded-full bg-[#fafafa]" />
+                  )}
+                </button>
+              );
+            })}
           </div>
 
-          <button
-            type="button"
-            onClick={handleRefresh}
-            disabled={refreshing}
-            className="inline-flex items-center gap-1 rounded-full border border-[#27272a] bg-[#141416] hover:bg-[#18181b] px-2.5 py-1 text-[11px] font-medium text-[#a1a1aa] hover:text-[#fafafa] transition-colors cursor-pointer"
-            title="Rangliste aktualisieren"
-          >
+          {/* League Title, Tier Subtitle & Countdown */}
+          <div className="flex flex-col items-center text-center">
+            <div className="inline-flex items-center gap-2">
+              <span className="text-[10px] font-mono font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
+                {viewTierName}
+              </span>
+              {!isViewingOwnTier && (
+                <span className="rounded-full border border-[#3f3f46] bg-[#18181b] px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-[0.08em] text-[#a1a1aa]">
+                  {lang === 'en' ? 'Preview' : lang === 'ru' ? 'Обзор' : 'Vorschau'}
+                </span>
+              )}
+            </div>
+
+            <h1 className="text-[24px] font-bold tracking-tight text-[#fafafa] leading-tight mt-0.5">
+              {t.ligaTitle} {viewRoman}
+            </h1>
+            <p className="text-[12px] text-[#a1a1aa] mt-1">
+              {nextViewRoman
+                ? `${t.ligaPromotePrefix} ${nextViewRoman}${t.ligaPromoteSuffix ? ` ${t.ligaPromoteSuffix}` : ''}`
+                : t.ligaMaxTier}
+            </p>
+
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-[#27272a] bg-[#0e0e10] px-3 py-1 font-mono text-[11px] font-medium text-[#e4e4e7]">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="12"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="#a1a1aa"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <circle cx="12" cy="12" r="10" />
+                  <polyline points="12 6 12 12 16 14" />
+                </svg>
+                <span>{countdownLabel}</span>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleRefresh}
+                disabled={refreshing}
+                className="inline-flex items-center gap-1 rounded-full border border-[#27272a] bg-[#0e0e10] hover:bg-[#18181b] px-2.5 py-1 text-[11px] font-medium text-[#a1a1aa] hover:text-[#fafafa] transition-colors cursor-pointer"
+                title={lang === 'en' ? 'Refresh rankings' : lang === 'ru' ? 'Обновить рейтинг' : 'Rangliste aktualisieren'}
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="12"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className={refreshing ? 'animate-spin' : ''}
+                >
+                  <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
+                  <path d="M21 3v5h-5" />
+                </svg>
+                <span>Live</span>
+              </button>
+
+              {!isViewingOwnTier && (
+                <button
+                  type="button"
+                  onClick={() => setPreviewTier(null)}
+                  className="keep-dark-btn inline-flex items-center gap-1 rounded-full bg-[#fafafa] hover:bg-[#e4e4e7] text-[#18181b] px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer"
+                >
+                  <span>
+                    {lang === 'en'
+                      ? `Back to ${t.ligaTitle} ${activeRoman}`
+                      : lang === 'ru'
+                      ? `К лиге ${activeRoman}`
+                      : `Zu ${t.ligaTitle} ${activeRoman}`}
+                  </span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Personal Weekly Promotion Status Strip */}
+          {myEntry && isViewingOwnTier && (
+            <div className="rounded-2xl border border-[#27272a] bg-[#0e0e10] p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2 text-[12px]">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="font-mono font-bold text-[#fafafa]">
+                    #{myRank > 0 ? myRank : '–'}
+                  </span>
+                  <span className="text-[#52525b]">·</span>
+                  <span className="font-mono font-semibold text-[#e4e4e7]">
+                    {myWeeklyXp} XP
+                  </span>
+                </div>
+
+                {activeTier >= 5 ? (
+                  <span className="text-[11px] font-semibold text-[#fafafa]">
+                    {lang === 'en'
+                      ? 'Top League'
+                      : lang === 'ru'
+                      ? 'Высшая лига'
+                      : 'Höchste Liga'}
+                  </span>
+                ) : inPromoZone ? (
+                  <span className="keep-dark-btn inline-flex items-center gap-1 rounded-full bg-[#fafafa] text-[#18181b] px-2.5 py-0.5 text-[10.5px] font-bold">
+                    <span>↑</span>
+                    <span>
+                      {lang === 'en'
+                        ? `On pace for ${t.ligaTitle} ${nextActiveRoman}`
+                        : lang === 'ru'
+                        ? `Вверх в ${t.ligaTitle} ${nextActiveRoman}`
+                        : `Aufstiegsplatz · ${t.ligaTitle} ${nextActiveRoman}`}
+                    </span>
+                  </span>
+                ) : (
+                  <span className="text-[11px] font-medium text-[#a1a1aa]">
+                    {lang === 'en'
+                      ? `${xpToPromo} XP to Top 3`
+                      : lang === 'ru'
+                      ? `Ещё ${xpToPromo} XP до топ-3`
+                      : `Noch ${xpToPromo} XP bis Platz 3`}
+                  </span>
+                )}
+              </div>
+
+              {activeTier < 5 && (
+                <div className="h-1.5 w-full rounded-full bg-[#27272a] overflow-hidden">
+                  <div
+                    className="progress-bar-fill h-full rounded-full bg-[#fafafa] transition-all duration-300"
+                    style={{ width: `${promoProgressPct}%` }}
+                  />
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Top 3 Staggered Pedestal Podium (100% Real Users) */}
+        <div className="grid grid-cols-3 gap-2.5 items-end pt-1 px-0.5">
+          {/* #2 */}
+          <div className="flex flex-col items-center">
+            {top2 ? (
+              <button
+                type="button"
+                onClick={() => void handleOpenProfile(top2)}
+                className="flex flex-col items-center max-w-full group cursor-pointer"
+              >
+                <div className="w-11 h-11 rounded-full border border-[#52525b] group-hover:border-[#fafafa] bg-[#1e1e22] flex items-center justify-center text-xs font-bold text-[#fafafa] shadow-md overflow-hidden transition-colors">
+                  {top2.avatar_url ? (
+                    <img
+                      src={top2.avatar_url}
+                      alt={top2.display_name}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    top2.avatar_initials
+                  )}
+                </div>
+                <p className="text-[12px] font-semibold text-[#fafafa] mt-2 truncate max-w-full">
+                  {isMe(top2) ? t.ligaYou : top2.display_name}
+                </p>
+                <p className="font-mono text-[10.5px] text-[#a1a1aa] mb-2">{top2.weekly_xp} XP</p>
+              </button>
+            ) : (
+              <>
+                <div className="w-11 h-11 rounded-full border border-dashed border-[#27272a] bg-[#141416] flex items-center justify-center text-xs font-mono text-[#52525b]">
+                  –
+                </div>
+                <p className="text-[11px] font-medium text-[#71717a] mt-2">{t.ligaOpenSpot}</p>
+                <p className="font-mono text-[10px] text-[#52525b] mb-2">0 XP</p>
+              </>
+            )}
+            <div className="liga-podium-2 w-full h-[58px] rounded-t-2xl rounded-b-lg border border-[#27272a] bg-gradient-to-b from-[#1f1f24] to-[#121214] flex flex-col items-center justify-center">
+              <span className="font-mono text-[20px] font-bold text-[#a1a1aa] leading-none">2</span>
+            </div>
+          </div>
+
+          {/* #1 */}
+          <div className="flex flex-col items-center">
             <svg
               xmlns="http://www.w3.org/2000/svg"
-              width="12"
-              height="12"
+              width="16"
+              height="16"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
               strokeWidth="2"
               strokeLinecap="round"
               strokeLinejoin="round"
-              className={refreshing ? 'animate-spin' : ''}
+              className="mb-1.5 text-[#fafafa]"
             >
-              <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
-              <path d="M21 3v5h-5" />
+              <path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z" />
+              <path d="M5 21h14" />
             </svg>
-            <span>Live</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Top 3 Staggered Pedestal Podium (100% Real Users) */}
-      <div className="grid grid-cols-3 gap-2.5 items-end pt-2 px-0.5">
-        {/* #2 */}
-        <div className="flex flex-col items-center">
-          {top2 ? (
-            <button
-              type="button"
-              onClick={() => void handleOpenProfile(top2)}
-              className="flex flex-col items-center max-w-full group cursor-pointer"
-            >
-              <div className="w-11 h-11 rounded-full border border-[#52525b] group-hover:border-[#fafafa] bg-[#1e1e22] flex items-center justify-center text-xs font-bold text-[#fafafa] shadow-md overflow-hidden transition-colors">
-                {top2.avatar_url ? (
-                  <img
-                    src={top2.avatar_url}
-                    alt={top2.display_name}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  top2.avatar_initials
-                )}
-              </div>
-              <p className="text-[12px] font-semibold text-[#fafafa] mt-2 truncate max-w-full">
-                {isMe(top2) ? t.ligaYou : top2.display_name}
-              </p>
-              <p className="font-mono text-[10.5px] text-[#a1a1aa] mb-2">{top2.weekly_xp} XP</p>
-            </button>
-          ) : (
-            <>
-              <div className="w-11 h-11 rounded-full border border-dashed border-[#27272a] bg-[#141416] flex items-center justify-center text-xs font-mono text-[#52525b]">
-                –
-              </div>
-              <p className="text-[11px] font-medium text-[#71717a] mt-2">{t.ligaOpenSpot}</p>
-              <p className="font-mono text-[10px] text-[#52525b] mb-2">0 XP</p>
-            </>
-          )}
-          <div className="liga-podium-2 w-full h-[60px] rounded-t-2xl rounded-b-lg border border-[#27272a] bg-gradient-to-b from-[#1f1f24] to-[#121214] flex flex-col items-center justify-center">
-            <span className="font-mono text-[20px] font-bold text-[#a1a1aa] leading-none">2</span>
-          </div>
-        </div>
-
-        {/* #1 */}
-        <div className="flex flex-col items-center">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="mb-1.5 text-[#fafafa]"
-          >
-            <path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z" />
-            <path d="M5 21h14" />
-          </svg>
-          {top1 ? (
-            <button
-              type="button"
-              onClick={() => void handleOpenProfile(top1)}
-              className="flex flex-col items-center max-w-full group cursor-pointer"
-            >
-              <div className="w-14 h-14 rounded-full border-2 border-[#fafafa] bg-[#18181b] flex items-center justify-center text-sm font-bold text-[#fafafa] shadow-[0_0_24px_rgba(250,250,250,0.16)] group-hover:scale-105 transition-transform overflow-hidden">
-                {top1.avatar_url ? (
-                  <img
-                    src={top1.avatar_url}
-                    alt={top1.display_name}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  top1.avatar_initials
-                )}
-              </div>
-              <p className="text-[13px] font-bold text-[#fafafa] mt-2 truncate max-w-full">
-                {isMe(top1) ? t.ligaYou : top1.display_name}
-              </p>
-              <span className="keep-dark-btn mt-0.5 mb-2 rounded-full bg-[#fafafa] text-[#18181b] px-2 py-0.5 font-mono text-[10px] font-bold">
-                {top1.weekly_xp} XP
-              </span>
-            </button>
-          ) : (
-            <>
-              <div className="w-14 h-14 rounded-full border border-dashed border-[#3f3f46] bg-[#141416] flex items-center justify-center text-sm font-mono text-[#52525b]">
-                –
-              </div>
-              <p className="text-[12px] font-medium text-[#71717a] mt-2">{t.ligaStillOpen}</p>
-              <p className="font-mono text-[10px] text-[#52525b] mb-2">0 XP</p>
-            </>
-          )}
-          <div className="liga-podium-1 w-full h-[84px] rounded-t-2xl rounded-b-lg border border-[#3f3f46] bg-gradient-to-b from-[#2a2a30] to-[#141416] flex flex-col items-center justify-center">
-            <span className="font-mono text-[26px] font-bold text-[#fafafa] leading-none">1</span>
-          </div>
-        </div>
-
-        {/* #3 */}
-        <div className="flex flex-col items-center">
-          {top3 ? (
-            <button
-              type="button"
-              onClick={() => void handleOpenProfile(top3)}
-              className="flex flex-col items-center max-w-full group cursor-pointer"
-            >
-              <div className="w-11 h-11 rounded-full border-2 border-[#a1a1aa] group-hover:border-[#fafafa] bg-[#27272a] flex items-center justify-center text-xs font-bold text-[#fafafa] shadow-md overflow-hidden transition-colors">
-                {top3.avatar_url ? (
-                  <img
-                    src={top3.avatar_url}
-                    alt={top3.display_name}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  top3.avatar_initials
-                )}
-              </div>
-              <p className="text-[12px] font-semibold text-[#fafafa] mt-2 truncate max-w-full">
-                {isMe(top3) ? t.ligaYou : top3.display_name}
-              </p>
-              <p className="font-mono text-[10.5px] text-[#e4e4e7] mb-2">{top3.weekly_xp} XP</p>
-            </button>
-          ) : (
-            <>
-              <div className="w-11 h-11 rounded-full border border-dashed border-[#27272a] bg-[#141416] flex items-center justify-center text-xs font-mono text-[#52525b]">
-                –
-              </div>
-              <p className="text-[11px] font-medium text-[#71717a] mt-2">{t.ligaOpenSpot}</p>
-              <p className="font-mono text-[10px] text-[#52525b] mb-2">0 XP</p>
-            </>
-          )}
-          <div className="liga-podium-3 w-full h-[46px] rounded-t-2xl rounded-b-lg border border-[#3f3f46] bg-gradient-to-b from-[#232329] to-[#121214] flex flex-col items-center justify-center">
-            <span className="font-mono text-[18px] font-bold text-[#e4e4e7] leading-none">3</span>
-          </div>
-        </div>
-      </div>
-
-      {/* Leaderboard Section Header */}
-      <div className="flex items-center justify-between pt-1 px-0.5">
-        <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
-          {t.ligaRankings} · {realUsers.length} {realUsers.length === 1 ? t.ligaMember : t.ligaMembers}
-        </span>
-        <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#71717a]">
-          {t.ligaXpWeek}
-        </span>
-      </div>
-
-      {/* Real-User Leaderboard List */}
-      <div className="space-y-2">
-        {realUsers.map((entry, idx) => {
-          const rank = idx + 1;
-          const me = isMe(entry);
-          const trendSymbol = entry.trend === 'up' ? '↑' : entry.trend === 'down' ? '↓' : '•';
-
-          return (
-            <React.Fragment key={entry.id}>
-              {rank === 4 && activeTier < 5 && (
-                <div className="flex items-center gap-2.5 py-1.5 px-1">
-                  <div className="flex-1 h-px border-t border-dashed border-[#3f3f46]" />
-                  <span className="rounded-full border border-[#27272a] bg-[#141416] px-2.5 py-0.5 text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
-                    {t.ligaPromoZone}
-                  </span>
-                  <div className="flex-1 h-px border-t border-dashed border-[#3f3f46]" />
-                </div>
-              )}
-
+            {top1 ? (
               <button
                 type="button"
-                onClick={() => void handleOpenProfile(entry)}
-                className={
-                  me
-                    ? 'w-full text-left relative overflow-hidden rounded-2xl border border-[#52525b] bg-[#1c1c21] hover:bg-[#222228] px-3.5 py-3 flex items-center justify-between gap-3 shadow-md transition-colors cursor-pointer'
-                    : 'w-full text-left rounded-2xl border border-[#27272a] bg-[#141416] hover:bg-[#18181b] hover:border-[#3f3f46] px-3.5 py-3 flex items-center justify-between gap-3 transition-colors cursor-pointer'
-                }
+                onClick={() => void handleOpenProfile(top1)}
+                className="flex flex-col items-center max-w-full group cursor-pointer"
               >
-                {me && (
-                  <span className="liga-active-bar absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-[#fafafa]" />
-                )}
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="flex flex-col items-center w-6 shrink-0">
-                    <span
-                      className={`font-mono text-xs ${
-                        me || rank <= 3 ? 'font-bold text-[#fafafa]' : 'text-[#71717a]'
-                      }`}
-                    >
-                      {String(rank).padStart(2, '0')}
-                    </span>
-                    <span
-                      className={`text-[9px] leading-none mt-0.5 ${
-                        me ? 'text-[#fafafa]' : 'text-[#71717a]'
-                      }`}
-                    >
-                      {trendSymbol}
-                    </span>
-                  </div>
-
-                  <div
-                    className={`w-9 h-9 rounded-full flex items-center justify-center text-[11px] font-bold shrink-0 overflow-hidden ${
-                      me
-                        ? 'border-2 border-[#fafafa] bg-[#27272a] text-[#fafafa]'
-                        : 'border border-[#3f3f46] bg-[#18181b] text-[#e4e4e7]'
-                    }`}
-                  >
-                    {entry.avatar_url ? (
-                      <img
-                        src={entry.avatar_url}
-                        alt={entry.display_name}
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      entry.avatar_initials
-                    )}
-                  </div>
-
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <p className="text-[13.5px] font-semibold text-[#fafafa] truncate">
-                        {entry.display_name}
-                      </p>
-                      {me && (
-                        <span className="keep-dark-btn rounded bg-[#fafafa] text-[#18181b] px-1.5 py-0.2 text-[9px] font-bold uppercase tracking-wider">
-                          {t.ligaYou}
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-[11px] text-[#71717a] truncate">
-                      {entry.streak_days} {entry.streak_days === 1 ? t.ligaDay : t.ligaDays} {t.ligaStreak}
-                      {entry.school_type ? ` · ${entry.school_type}` : ''}
-                    </p>
-                  </div>
+                <div className="w-14 h-14 rounded-full border-2 border-[#fafafa] bg-[#18181b] flex items-center justify-center text-sm font-bold text-[#fafafa] shadow-[0_0_24px_rgba(250,250,250,0.16)] group-hover:scale-105 transition-transform overflow-hidden">
+                  {top1.avatar_url ? (
+                    <img
+                      src={top1.avatar_url}
+                      alt={top1.display_name}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    top1.avatar_initials
+                  )}
                 </div>
-
-                <div className="text-right shrink-0">
-                  <span
-                    className={`font-mono text-[13px] ${
-                      me || rank <= 3 ? 'font-bold text-[#fafafa]' : 'font-medium text-[#a1a1aa]'
-                    }`}
-                  >
-                    {entry.weekly_xp}
-                  </span>
-                  <span className="font-mono text-[10px] text-[#71717a] ml-0.5">XP</span>
-                </div>
+                <p className="text-[13px] font-bold text-[#fafafa] mt-2 truncate max-w-full">
+                  {isMe(top1) ? t.ligaYou : top1.display_name}
+                </p>
+                <span className="keep-dark-btn mt-0.5 mb-2 rounded-full bg-[#fafafa] text-[#18181b] px-2 py-0.5 font-mono text-[10px] font-bold">
+                  {top1.weekly_xp} XP
+                </span>
               </button>
-            </React.Fragment>
-          );
-        })}
-      </div>
+            ) : (
+              <>
+                <div className="w-14 h-14 rounded-full border border-dashed border-[#3f3f46] bg-[#141416] flex items-center justify-center text-sm font-mono text-[#52525b]">
+                  –
+                </div>
+                <p className="text-[12px] font-medium text-[#71717a] mt-2">{t.ligaStillOpen}</p>
+                <p className="font-mono text-[10px] text-[#52525b] mb-2">0 XP</p>
+              </>
+            )}
+            <div className="liga-podium-1 w-full h-[80px] rounded-t-2xl rounded-b-lg border border-[#3f3f46] bg-gradient-to-b from-[#2a2a30] to-[#141416] flex flex-col items-center justify-center">
+              <span className="font-mono text-[26px] font-bold text-[#fafafa] leading-none">1</span>
+            </div>
+          </div>
+
+          {/* #3 */}
+          <div className="flex flex-col items-center">
+            {top3 ? (
+              <button
+                type="button"
+                onClick={() => void handleOpenProfile(top3)}
+                className="flex flex-col items-center max-w-full group cursor-pointer"
+              >
+                <div className="w-11 h-11 rounded-full border-2 border-[#a1a1aa] group-hover:border-[#fafafa] bg-[#27272a] flex items-center justify-center text-xs font-bold text-[#fafafa] shadow-md overflow-hidden transition-colors">
+                  {top3.avatar_url ? (
+                    <img
+                      src={top3.avatar_url}
+                      alt={top3.display_name}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    top3.avatar_initials
+                  )}
+                </div>
+                <p className="text-[12px] font-semibold text-[#fafafa] mt-2 truncate max-w-full">
+                  {isMe(top3) ? t.ligaYou : top3.display_name}
+                </p>
+                <p className="font-mono text-[10.5px] text-[#e4e4e7] mb-2">{top3.weekly_xp} XP</p>
+              </button>
+            ) : (
+              <>
+                <div className="w-11 h-11 rounded-full border border-dashed border-[#27272a] bg-[#141416] flex items-center justify-center text-xs font-mono text-[#52525b]">
+                  –
+                </div>
+                <p className="text-[11px] font-medium text-[#71717a] mt-2">{t.ligaOpenSpot}</p>
+                <p className="font-mono text-[10px] text-[#52525b] mb-2">0 XP</p>
+              </>
+            )}
+            <div className="liga-podium-3 w-full h-[46px] rounded-t-2xl rounded-b-lg border border-[#3f3f46] bg-gradient-to-b from-[#232329] to-[#121214] flex flex-col items-center justify-center">
+              <span className="font-mono text-[18px] font-bold text-[#e4e4e7] leading-none">3</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Leaderboard Section Header */}
+        <div className="flex items-center justify-between pt-1 px-0.5">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
+            {t.ligaRankings} · {realUsers.length} {realUsers.length === 1 ? t.ligaMember : t.ligaMembers}
+          </span>
+          <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#71717a]">
+            {t.ligaXpWeek}
+          </span>
+        </div>
+
+        {/* Grouped Leaderboard Card */}
+        {realUsers.length === 0 ? (
+          <div className="rounded-[22px] border border-[#27272a] bg-[#141416] p-6 text-center space-y-1.5">
+            <p className="text-[13.5px] font-semibold text-[#fafafa]">
+              {lang === 'en'
+                ? `No learners in ${t.ligaTitle} ${viewRoman} yet`
+                : lang === 'ru'
+                ? `В ${t.ligaTitle} ${viewRoman} пока никого нет`
+                : `Noch niemand in ${t.ligaTitle} ${viewRoman}`}
+            </p>
+            <p className="text-[12px] text-[#71717a]">
+              {lang === 'en'
+                ? 'Top 3 learners advance each Friday at 23:59.'
+                : lang === 'ru'
+                ? 'Топ-3 участников переходят выше каждую пятницу в 23:59.'
+                : 'Die Top 3 steigen jeden Freitag um 23:59 Uhr auf.'}
+            </p>
+          </div>
+        ) : (
+          <div className="rounded-[22px] border border-[#27272a] bg-[#141416] overflow-hidden divide-y divide-[#27272a]/70">
+            {realUsers.map((entry, idx) => {
+              const rank = idx + 1;
+              const me = isMe(entry);
+              const inTopThree = rank <= 3;
+              const trendSymbol = entry.trend === 'up' ? '↑' : entry.trend === 'down' ? '↓' : '•';
+
+              return (
+                <React.Fragment key={entry.id}>
+                  {rank === 4 && viewTier < 5 && (
+                    <div className="bg-[#0e0e10] px-3.5 py-2 flex items-center gap-2.5">
+                      <div className="flex-1 h-px border-t border-dashed border-[#3f3f46]" />
+                      <span className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
+                        {t.ligaPromoZone}
+                      </span>
+                      <div className="flex-1 h-px border-t border-dashed border-[#3f3f46]" />
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => void handleOpenProfile(entry)}
+                    className={`w-full text-left relative overflow-hidden px-3.5 py-3 flex items-center justify-between gap-3 transition-colors cursor-pointer ${
+                      me
+                        ? 'bg-[#1c1c21] hover:bg-[#222228]'
+                        : inTopThree
+                        ? 'bg-[#fafafa]/[0.025] hover:bg-[#18181b]'
+                        : 'hover:bg-[#18181b]'
+                    }`}
+                  >
+                    {me && (
+                      <span className="liga-active-bar absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-[#fafafa]" />
+                    )}
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="flex flex-col items-center w-6 shrink-0">
+                        <span
+                          className={`font-mono text-xs ${
+                            me || inTopThree ? 'font-bold text-[#fafafa]' : 'text-[#71717a]'
+                          }`}
+                        >
+                          {String(rank).padStart(2, '0')}
+                        </span>
+                        <span
+                          className={`text-[9px] leading-none mt-0.5 ${
+                            me || inTopThree ? 'text-[#fafafa]' : 'text-[#71717a]'
+                          }`}
+                        >
+                          {trendSymbol}
+                        </span>
+                      </div>
+
+                      <div
+                        className={`w-9 h-9 rounded-full flex items-center justify-center text-[11px] font-bold shrink-0 overflow-hidden ${
+                          me
+                            ? 'border-2 border-[#fafafa] bg-[#27272a] text-[#fafafa]'
+                            : inTopThree
+                            ? 'border border-[#52525b] bg-[#18181b] text-[#fafafa]'
+                            : 'border border-[#3f3f46] bg-[#18181b] text-[#e4e4e7]'
+                        }`}
+                      >
+                        {entry.avatar_url ? (
+                          <img
+                            src={entry.avatar_url}
+                            alt={entry.display_name}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          entry.avatar_initials
+                        )}
+                      </div>
+
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <p className="text-[13.5px] font-semibold text-[#fafafa] truncate">
+                            {entry.display_name}
+                          </p>
+                          {me && (
+                            <span className="keep-dark-btn rounded bg-[#fafafa] text-[#18181b] px-1.5 py-0.2 text-[9px] font-bold uppercase tracking-wider">
+                              {t.ligaYou}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-[#71717a] truncate">
+                          {entry.streak_days} {entry.streak_days === 1 ? t.ligaDay : t.ligaDays}{' '}
+                          {t.ligaStreak}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="text-right shrink-0">
+                      <span
+                        className={`font-mono text-[13px] ${
+                          me || inTopThree ? 'font-bold text-[#fafafa]' : 'font-medium text-[#a1a1aa]'
+                        }`}
+                      >
+                        {entry.weekly_xp}
+                      </span>
+                      <span className="font-mono text-[10px] text-[#71717a] ml-0.5">XP</span>
+                    </div>
+                  </button>
+                </React.Fragment>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );

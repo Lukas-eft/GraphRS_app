@@ -23,6 +23,7 @@ export interface Profile {
   total_xp: number;
   total_minutes_week: number;
   onboarding_completed: boolean;
+  home_tour_completed?: boolean;
   is_admin?: boolean;
   is_teacher?: boolean;
   is_developer?: boolean;
@@ -205,6 +206,8 @@ export interface LeaderboardEntry {
   weekly_xp: number;
   trend: 'up' | 'same' | 'down';
   league_tier: number;
+  last_promoted_week?: string | null;
+  last_promoted_tier?: number | null;
   school_type?: string;
   grade_level?: string;
 }

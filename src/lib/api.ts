@@ -633,6 +633,29 @@ export async function deleteOwnAccountInDb(userId: string): Promise<void> {
   await forceLocalSignOut();
 }
 
+async function fetchActiveLeaderboardEntries(): Promise<LeaderboardEntry[]> {
+  try {
+    const { data, error } = await supabase.rpc('get_league_leaderboard');
+    if (!error && Array.isArray(data)) {
+      return data as LeaderboardEntry[];
+    }
+  } catch {
+    // fallback if RPC is not yet deployed
+  }
+
+  const { data, error } = await supabase
+    .from('leaderboard_entries')
+    .select('*')
+    .not('user_id', 'is', null)
+    .order('weekly_xp', { ascending: false })
+    .limit(100);
+
+  if (error) {
+    throw new Error(error.message);
+  }
+  return (data || []) as LeaderboardEntry[];
+}
+
 export async function loadUserWorkspace(userId: string): Promise<WorkspaceData> {
   const cachedSnapshot = loadWorkspaceSnapshot(userId);
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
@@ -801,10 +824,16 @@ export async function loadUserWorkspace(userId: string): Promise<WorkspaceData> 
   // Trigger idempotent Friday end-of-week Top-3 promotion rollover if a Friday just passed
   // Best-effort server-side streak sync & Friday league rollover
   try {
-    await Promise.allSettled([
+    const [rolloverOutcome, streakOutcome] = await Promise.allSettled([
       supabase.rpc('process_league_week_rollover'),
       supabase.rpc('sync_user_streak'),
     ]);
+    if (rolloverOutcome.status === 'fulfilled' && rolloverOutcome.value.error) {
+      console.warn('League rollover warning:', rolloverOutcome.value.error.message);
+    }
+    if (streakOutcome.status === 'fulfilled' && streakOutcome.value.error) {
+      console.warn('Streak sync warning:', streakOutcome.value.error.message);
+    }
   } catch {
     // non-fatal if RPC is temporarily unreachable
   }
@@ -816,7 +845,7 @@ export async function loadUserWorkspace(userId: string): Promise<WorkspaceData> 
     tutorialsRes,
     tutProgRes,
     activityRes,
-    leaderboardRes,
+    leaderboardEntries,
     mistakesRes,
   ] = await Promise.all([
     supabase
@@ -833,12 +862,7 @@ export async function loadUserWorkspace(userId: string): Promise<WorkspaceData> 
       .select('*')
       .eq('user_id', userId)
       .order('activity_date', { ascending: true }),
-    supabase
-      .from('leaderboard_entries')
-      .select('*')
-      .not('user_id', 'is', null)
-      .order('weekly_xp', { ascending: false })
-      .limit(50),
+    fetchActiveLeaderboardEntries().catch(() => [] as LeaderboardEntry[]),
     supabase
       .from('user_exercise_mistakes')
       .select('*')
@@ -878,7 +902,7 @@ export async function loadUserWorkspace(userId: string): Promise<WorkspaceData> 
       tutorials: (tutorialsRes.data || []) as Tutorial[],
       tutorialProgress,
       dailyActivity,
-      leaderboard: (leaderboardRes.data || []) as LeaderboardEntry[],
+      leaderboard: leaderboardEntries,
       recentMistakes: mistakesRes.error ? [] : ((mistakesRes.data || []) as ExerciseMistake[]),
     };
 
@@ -895,22 +919,15 @@ export async function loadUserWorkspace(userId: string): Promise<WorkspaceData> 
 
 export async function fetchRealLeaderboard(): Promise<LeaderboardEntry[]> {
   try {
-    await supabase.rpc('process_league_week_rollover');
+    const { error: rolloverErr } = await supabase.rpc('process_league_week_rollover');
+    if (rolloverErr) {
+      console.warn('League rollover warning:', rolloverErr.message);
+    }
   } catch {
     // non-fatal
   }
 
-  const { data, error } = await supabase
-    .from('leaderboard_entries')
-    .select('*')
-    .not('user_id', 'is', null)
-    .order('weekly_xp', { ascending: false })
-    .limit(50);
-
-  if (error) {
-    throw new Error(error.message);
-  }
-  return (data || []) as LeaderboardEntry[];
+  return fetchActiveLeaderboardEntries();
 }
 
 export async function fetchTutorialsAndProgress(userId: string): Promise<{
