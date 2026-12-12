@@ -342,13 +342,28 @@ body,
   will-change: transform;
 }
 
-/* Clean correct-answer dopamine micro-animations */
+/* Punchy monochrome correct-answer dopamine micro-animations */
+@keyframes dopamineHop {
+  0% {
+    transform: translateY(0) scale(1);
+  }
+  35% {
+    transform: translateY(-10px) scale(1.14);
+  }
+  70% {
+    transform: translateY(2px) scale(0.97);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+  }
+}
+
 @keyframes dopaminePop {
   0% {
-    transform: scale(0.92);
+    transform: scale(0.9);
   }
   55% {
-    transform: scale(1.09);
+    transform: scale(1.1);
   }
   100% {
     transform: scale(1);
@@ -357,23 +372,83 @@ body,
 
 @keyframes dopamineRing {
   0% {
-    opacity: 0.72;
-    transform: scale(0.7);
+    opacity: 0.8;
+    transform: scale(0.55);
   }
   100% {
     opacity: 0;
-    transform: scale(1.68);
+    transform: scale(2.15);
   }
 }
 
-@keyframes dopamineSpark {
+@keyframes dopamineParticle {
   0% {
-    opacity: 0.95;
-    transform: translate(-50%, -50%) rotate(var(--spark-angle, 0deg)) translateY(0) scale(1);
+    opacity: 1;
+    transform: translate(-50%, -50%) translate(0px, 0px) rotate(0deg) scale(1);
+  }
+  75% {
+    opacity: 0.9;
   }
   100% {
     opacity: 0;
-    transform: translate(-50%, -50%) rotate(var(--spark-angle, 0deg)) translateY(var(--spark-dist, -32px)) scale(0.35);
+    transform: translate(-50%, -50%) translate(var(--px, 0px), var(--py, -70px)) rotate(var(--pr, 90deg)) scale(0.2);
+  }
+}
+
+@keyframes answerCorrectPop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.045);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes shimmerSweep {
+  0% {
+    transform: translateX(-140%) skewX(-18deg);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.45;
+  }
+  100% {
+    transform: translateX(240%) skewX(-18deg);
+    opacity: 0;
+  }
+}
+
+@keyframes floatReward {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 6px) scale(0.82);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -8px) scale(1.06);
+  }
+  70% {
+    opacity: 1;
+    transform: translate(-50%, -26px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -40px) scale(0.94);
+  }
+}
+
+@keyframes segmentPop {
+  0% {
+    transform: scaleY(1);
+  }
+  45% {
+    transform: scaleY(1.75);
+  }
+  100% {
+    transform: scaleY(1);
   }
 }
 
@@ -386,18 +461,43 @@ body,
   }
 }
 
+.animate-dopamine-hop {
+  animation: dopamineHop 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform;
+}
+
 .animate-dopamine-pop {
-  animation: dopaminePop 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: dopaminePop 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-dopamine-ring {
-  animation: dopamineRing 520ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: dopamineRing 620ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
   will-change: transform, opacity;
 }
 
-.animate-dopamine-spark {
-  animation: dopamineSpark 520ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+.animate-dopamine-particle {
+  animation: dopamineParticle 760ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
   will-change: transform, opacity;
+}
+
+.animate-answer-correct {
+  animation: answerCorrectPop 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform;
+}
+
+.animate-shimmer-sweep {
+  animation: shimmerSweep 620ms ease-out forwards;
+  will-change: transform, opacity;
+}
+
+.animate-float-reward {
+  animation: floatReward 900ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.animate-segment-pop {
+  animation: segmentPop 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform;
 }
 
 .animate-check-draw {
@@ -410,9 +510,14 @@ body,
   .animate-marquee-track {
     animation: none;
   }
+  .animate-dopamine-hop,
   .animate-dopamine-pop,
   .animate-dopamine-ring,
-  .animate-dopamine-spark,
+  .animate-dopamine-particle,
+  .animate-answer-correct,
+  .animate-shimmer-sweep,
+  .animate-float-reward,
+  .animate-segment-pop,
   .animate-check-draw {
     animation: none;
   }
@@ -781,6 +886,17 @@ input[type='range'].ob-range-slider::-moz-range-thumb {
 }
 .app-shell.phone-light .border-dashed.border-\[\#3f3f46\] {
   border-color: #d4d4d8 !important;
+}
+.app-shell.phone-light .dopamine-particle {
+  background-color: #18181b !important;
+}
+.app-shell.phone-light .dopamine-ring {
+  border-color: rgba(24, 24, 27, 0.72) !important;
+}
+.app-shell.phone-light .dopamine-float-pill {
+  background-color: #18181b !important;
+  color: #fafafa !important;
+  border-color: #27272a !important;
 }
 
 /* Right-edge fade for horizontal Pi suggestion pills */

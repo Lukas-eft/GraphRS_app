@@ -65,18 +65,22 @@ function playTone(
   osc.stop(now + duration + 0.02);
 }
 
-/** Soft, warm marimba-like ascending chime for a correct answer (gently shifts up per combo) */
+/** Bright, crisp major-chord dopamine chime + double-tap haptic for a correct answer */
 export function playCorrectSound(combo = 1) {
-  vibrate(14);
+  vibrate([12, 24, 18]);
   if (!globalSoundEnabled) return;
   const ctx = getCtx();
   if (!ctx) return;
 
   const semitones = Math.min(4, Math.max(0, combo - 1));
   const ratio = Math.pow(2, semitones / 12);
-  // Pure sine waves in a warm register: C5 -> E5, climbing subtly with consecutive hits
-  playTone(ctx, 523.25 * ratio, 0, 0.16, 0.1, 'sine');
-  playTone(ctx, 659.25 * ratio, 0.075, 0.28, 0.11, 'sine');
+  // Crisp major triad progression (C5 -> E5 -> G5), shifting up smoothly on consecutive hits
+  playTone(ctx, 523.25 * ratio, 0.0, 0.14, 0.1, 'sine');
+  playTone(ctx, 659.25 * ratio, 0.055, 0.17, 0.11, 'sine');
+  playTone(ctx, 783.99 * ratio, 0.115, 0.28, 0.115, 'sine');
+  if (combo >= 2) {
+    playTone(ctx, 1046.5 * ratio, 0.15, 0.24, 0.055, 'sine');
+  }
 }
 
 /** Soft, gentle descending double-boop for a wrong answer */

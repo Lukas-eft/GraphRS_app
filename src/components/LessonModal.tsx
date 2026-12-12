@@ -672,11 +672,15 @@ export const LessonModal: React.FC<LessonModalProps> = ({
               {baseQuestions.map((_, idx) => {
                 const isDoneSeg = idx < completedCount;
                 const isCurrentSeg = !finished && idx === activeSegmentIdx;
+                const justCompletedSeg =
+                  selectedOption !== null && isCorrect && idx === completedCount - 1;
                 return (
                   <div
-                    key={idx}
+                    key={justCompletedSeg ? `${idx}-done-${correctBurstKey}` : idx}
                     className={`h-1.5 flex-1 rounded-full transition-all duration-300 ${
-                      isDoneSeg
+                      justCompletedSeg
+                        ? 'progress-bar-fill bg-[#fafafa] animate-segment-pop shadow-[0_0_12px_rgba(250,250,250,0.65)]'
+                        : isDoneSeg
                         ? 'progress-bar-fill bg-[#fafafa]'
                         : isCurrentSeg
                         ? 'progress-bar-fill bg-[#fafafa] shadow-[0_0_8px_rgba(255,255,255,0.4)]'
@@ -694,26 +698,54 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                   <div
                     key={correctBurstKey}
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 flex items-center justify-center"
+                    className="pointer-events-none absolute inset-0 flex items-center justify-center z-20"
                   >
-                    <span className="animate-dopamine-ring absolute w-11 h-11 rounded-full border border-[#fafafa]/70" />
-                    {[0, 60, 120, 180, 240, 300].map((deg, idx) => (
+                    {/* Staggered monochrome expansion rings */}
+                    <span className="dopamine-ring animate-dopamine-ring absolute w-11 h-11 rounded-full border-2 border-[#fafafa]/80" />
+                    <span
+                      style={{ animationDelay: '110ms' }}
+                      className="dopamine-ring animate-dopamine-ring absolute w-9 h-9 rounded-full border border-[#fafafa]/55"
+                    />
+                    {/* 14 crisp geometric monochrome particles bursting outward */}
+                    {[
+                      { px: '0px', py: '-96px', pr: '45deg', cls: 'w-2 h-2 rounded-full' },
+                      { px: '36px', py: '-88px', pr: '120deg', cls: 'w-1.5 h-3 rounded-full' },
+                      { px: '72px', py: '-64px', pr: '45deg', cls: 'w-2 h-2 rotate-45 rounded-[2px]' },
+                      { px: '98px', py: '-28px', pr: '150deg', cls: 'w-1.5 h-3.5 rounded-full' },
+                      { px: '108px', py: '12px', pr: '90deg', cls: 'w-2 h-2 rounded-full' },
+                      { px: '84px', py: '48px', pr: '45deg', cls: 'w-2 h-2 rotate-45 rounded-[2px]' },
+                      { px: '44px', py: '72px', pr: '130deg', cls: 'w-1.5 h-2.5 rounded-full' },
+                      { px: '0px', py: '82px', pr: '60deg', cls: 'w-1.5 h-1.5 rounded-full' },
+                      { px: '-46px', py: '70px', pr: '-120deg', cls: 'w-2 h-2 rotate-45 rounded-[2px]' },
+                      { px: '-80px', py: '44px', pr: '-60deg', cls: 'w-1.5 h-3 rounded-full' },
+                      { px: '-94px', py: '8px', pr: '-90deg', cls: 'w-2 h-2 rounded-full' },
+                      { px: '-86px', py: '-34px', pr: '-140deg', cls: 'w-1.5 h-3.5 rounded-full' },
+                      { px: '-62px', py: '-68px', pr: '-45deg', cls: 'w-2 h-2 rotate-45 rounded-[2px]' },
+                      { px: '-28px', py: '-88px', pr: '-110deg', cls: 'w-1.5 h-2.5 rounded-full' },
+                    ].map((p, idx) => (
                       <span
-                        key={deg}
+                        key={idx}
                         style={
                           {
-                            '--spark-angle': `${deg}deg`,
-                            '--spark-dist': idx % 2 === 0 ? '-34px' : '-28px',
+                            '--px': p.px,
+                            '--py': p.py,
+                            '--pr': p.pr,
+                            animationDelay: `${(idx % 3) * 28}ms`,
                           } as React.CSSProperties
                         }
-                        className="animate-dopamine-spark absolute left-1/2 top-1/2 w-1.5 h-1.5 rounded-full bg-[#fafafa]"
+                        className={`dopamine-particle animate-dopamine-particle absolute left-1/2 top-1/2 bg-[#fafafa] ${p.cls}`}
                       />
                     ))}
+                    {/* Rising tactile reward badge */}
+                    <span className="dopamine-float-pill animate-float-reward keep-dark-btn absolute left-1/2 -top-2 inline-flex items-center gap-1 rounded-full border border-[#3f3f46] bg-[#fafafa] px-2 py-0.5 font-mono text-[10px] font-extrabold text-[#18181b] shadow-lg whitespace-nowrap">
+                      <span>✓</span>
+                      {correctStreak >= 2 && <span>{correctStreak}×</span>}
+                    </span>
                   </div>
                 )}
                 <div
                   key={isCorrect ? `pop-${correctBurstKey}` : 'idle'}
-                  className={isCorrect ? 'animate-dopamine-pop' : ''}
+                  className={isCorrect ? 'animate-dopamine-hop' : ''}
                 >
                   <PiMascot
                     state={mascotMood}
@@ -800,14 +832,20 @@ export const LessonModal: React.FC<LessonModalProps> = ({
             {currentQ?.inputType === 'text' ? (
               <form onSubmit={handleSubmitTypedAnswer} className="space-y-1.5">
                 <div
-                  className={`flex items-center gap-1.5 rounded-2xl border pl-3.5 pr-1.5 py-1.5 transition-colors ${
+                  className={`relative overflow-hidden flex items-center gap-1.5 rounded-2xl border pl-3.5 pr-1.5 py-1.5 transition-colors ${
                     selectedOption !== null
                       ? isCorrect
-                        ? 'border-[#fafafa] bg-[#141416]'
+                        ? 'border-[#fafafa] bg-[#141416] animate-answer-correct shadow-[0_0_20px_rgba(250,250,250,0.18)]'
                         : 'border-[#dc2626] bg-[#dc2626]/10'
                       : 'border-[#27272a] bg-[#141416] focus-within:border-[#3f3f46]'
                   }`}
                 >
+                  {selectedOption !== null && isCorrect && (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-y-0 w-1/2 bg-gradient-to-r from-transparent via-white/15 to-transparent animate-shimmer-sweep"
+                    />
+                  )}
                   <input
                     ref={typedInputRef}
                     type="text"
@@ -908,7 +946,7 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                   if (selectedOption !== null) {
                     if (isPicked && isRightOption) {
                       cls =
-                        'keep-dark-btn touch-manipulation select-none rounded-2xl border border-[#fafafa] bg-[#fafafa] text-[#09090b] py-2.5 px-3 text-[13.5px] font-semibold transition-all flex items-center justify-center min-h-[52px]';
+                        'keep-dark-btn relative overflow-hidden touch-manipulation select-none rounded-2xl border border-[#fafafa] bg-[#fafafa] text-[#09090b] py-2.5 px-3 text-[13.5px] font-semibold transition-all animate-answer-correct shadow-[0_0_24px_rgba(250,250,250,0.28)] flex items-center justify-center min-h-[52px]';
                     } else if (isPicked && !isRightOption) {
                       cls =
                         'touch-manipulation select-none rounded-2xl border border-[#dc2626] bg-[#dc2626]/15 text-[#fafafa] py-2.5 px-3 text-[13.5px] font-semibold transition-all flex items-center justify-center min-h-[52px]';
@@ -953,7 +991,13 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                       }}
                       className={cls}
                     >
-                      <span className="pointer-events-none select-none">
+                      {selectedOption !== null && isPicked && isRightOption && (
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-y-0 w-1/2 bg-gradient-to-r from-transparent via-black/15 to-transparent animate-shimmer-sweep"
+                        />
+                      )}
+                      <span className="relative pointer-events-none select-none">
                         <SmartMath text={opt} />
                       </span>
                     </button>
