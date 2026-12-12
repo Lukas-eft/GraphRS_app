@@ -261,11 +261,19 @@ export const ProfilView: React.FC<ProfilViewProps> = ({
             <h2 className="text-[17px] font-bold tracking-tight text-[#fafafa] truncate">
               {profile.full_name || 'Lernender'}
             </h2>
-            {profile.is_teacher && (
+            {profile.is_admin ? (
+              <span className="keep-dark-badge shrink-0 rounded-full border border-[#3f3f46] bg-[#fafafa] px-2 py-0.5 text-[10px] font-semibold text-[#18181b]">
+                Admin
+              </span>
+            ) : profile.is_developer ? (
+              <span className="keep-dark-badge shrink-0 rounded-full border border-[#3f3f46] bg-[#fafafa] px-2 py-0.5 text-[10px] font-semibold text-[#18181b]">
+                Developer
+              </span>
+            ) : profile.is_teacher ? (
               <span className="keep-dark-badge shrink-0 rounded-full border border-[#3f3f46] bg-[#fafafa] px-2 py-0.5 text-[10px] font-semibold text-[#18181b]">
                 {t.profTeacherBadge}
               </span>
-            )}
+            ) : null}
           </div>
           <p className="text-[12px] text-[#a1a1aa] mt-0.5 truncate">
             @{profile.username} · {profile.school_type} ({profile.branch}) · {profile.grade_level}

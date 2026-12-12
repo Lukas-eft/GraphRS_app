@@ -416,16 +416,19 @@ export const LigaView: React.FC<LigaViewProps> = ({
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 flex-wrap">
                 <p className="text-[16px] font-bold text-[#fafafa] truncate">{displayName}</p>
-                {publicProfile?.is_teacher && (
+                {publicProfile?.is_admin ? (
+                  <span className="keep-dark-badge shrink-0 rounded-full border border-[#3f3f46] bg-[#fafafa] px-2 py-0.5 text-[10px] font-semibold text-[#18181b]">
+                    Admin
+                  </span>
+                ) : publicProfile?.is_developer ? (
+                  <span className="keep-dark-badge shrink-0 rounded-full border border-[#3f3f46] bg-[#fafafa] px-2 py-0.5 text-[10px] font-semibold text-[#18181b]">
+                    Developer
+                  </span>
+                ) : publicProfile?.is_teacher ? (
                   <span className="keep-dark-badge shrink-0 rounded-full border border-[#3f3f46] bg-[#fafafa] px-2 py-0.5 text-[10px] font-semibold text-[#18181b]">
                     {t.profTeacherBadge}
                   </span>
-                )}
-                {publicProfile?.is_admin && (
-                  <span className="shrink-0 rounded-full border border-[#3f3f46] bg-[#18181b] px-2 py-0.5 text-[10px] font-semibold text-[#e4e4e7]">
-                    Admin
-                  </span>
-                )}
+                ) : null}
               </div>
               <p className="text-[12px] text-[#a1a1aa] mt-0.5 truncate">
                 {publicProfile?.username ? (
