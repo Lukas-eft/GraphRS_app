@@ -271,9 +271,11 @@ export const LigaView: React.FC<LigaViewProps> = ({
 
   const publicWeekData = useMemo(() => {
     const activityList = publicProfile?.daily_activity || [];
-    const byDate = new Map(activityList.map((a) => [a.activity_date, a]));
+    const byDate = new Map(
+      activityList.map((a) => [String(a.activity_date || '').slice(0, 10), a])
+    );
     const today = new Date();
-    const bars: Array<{
+    const raw: Array<{
       iso: string;
       short: string;
       full: string;
@@ -291,20 +293,24 @@ export const LigaView: React.FC<LigaViewProps> = ({
       const iso = `${y}-${m}-${day}`;
       const rec = byDate.get(iso);
       const dow = d.getDay();
-      bars.push({
+      raw.push({
         iso,
         short: DAY_NAMES_SHORT[lang][dow],
         full: DAY_NAMES_FULL[lang][dow],
-        mins: rec?.minutes_spent ?? 0,
-        lessons: rec?.lessons_completed ?? 0,
-        xp: rec?.xp_earned ?? 0,
+        mins: Number(rec?.minutes_spent ?? 0),
+        lessons: Number(rec?.lessons_completed ?? 0),
+        xp: Number(rec?.xp_earned ?? 0),
         isToday: offset === 0,
       });
     }
-    const maxMins = Math.max(15, ...bars.map((b) => b.mins));
+    const maxMins = Math.max(15, ...raw.map((b) => b.mins));
+    const bars = raw.map((b) => ({
+      ...b,
+      pct: b.mins === 0 ? 18 : Math.min(100, Math.max(26, Math.round((b.mins / maxMins) * 100))),
+    }));
     const rollingWeekMinutes = bars.reduce((acc, b) => acc + b.mins, 0);
     const activeDaysCount = bars.filter((b) => b.mins > 0 || b.lessons > 0).length;
-    return { bars, maxMins, rollingWeekMinutes, activeDaysCount };
+    return { bars, rollingWeekMinutes, activeDaysCount };
   }, [publicProfile?.daily_activity, lang]);
 
   const allRealUsers = entries.filter((e) => Boolean(e.user_id));
@@ -395,6 +401,12 @@ export const LigaView: React.FC<LigaViewProps> = ({
               <h1 className="text-[28px] font-bold tracking-tight text-[#fafafa] leading-tight mt-0.5 truncate">
                 {displayName}
               </h1>
+              {publicProfile?.username && (
+                <p className="text-[13px] font-medium text-[#a1a1aa] mt-0.5 truncate">
+                  <span style={{ fontFamily: "'Roboto', sans-serif" }}>@</span>
+                  {publicProfile.username}
+                </p>
+              )}
             </div>
           </div>
 
@@ -535,24 +547,31 @@ export const LigaView: React.FC<LigaViewProps> = ({
                 <div className="rounded-2xl border border-[#27272a] bg-[#141416] p-3.5 space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
-                      {lang === 'en' ? 'Lessons' : lang === 'ru' ? 'Уроки' : 'Lektionen'}
+                      {lang === 'en'
+                        ? 'Current League'
+                        : lang === 'ru'
+                        ? 'Текущая лига'
+                        : 'Aktuelle Liga'}
                     </span>
-                    <span className="font-mono text-[10.5px] font-semibold text-[#a1a1aa]">
-                      {t.ligaTitle} {tierRoman}
-                    </span>
+                    <LeagueEmblem tier={tierNum} stroke="#fafafa" size={16} />
                   </div>
                   <div>
-                    <p className="font-mono text-[20px] font-bold tracking-tight text-[#fafafa]">
-                      {publicProfile?.completed_lessons_count ?? 0}
+                    <p className="text-[20px] font-bold tracking-tight text-[#fafafa] truncate">
+                      {t.ligaTitle} {tierRoman}
                     </p>
                     <p className="text-[11px] text-[#71717a] mt-0.5">
-                      {lang === 'en' ? 'Completed' : lang === 'ru' ? 'Пройдено' : 'Abgeschlossen'}
+                      {publicProfile?.completed_lessons_count ?? 0}{' '}
+                      {lang === 'en'
+                        ? 'lessons completed'
+                        : lang === 'ru'
+                        ? 'уроков пройдено'
+                        : 'Lektionen erledigt'}
                     </p>
                   </div>
                 </div>
               </div>
 
-              {/* Weekly Activity Bar Chart (identical to ProfilView) */}
+              {/* Weekly Activity Bar Chart (exact 1:1 match with ProfilView) */}
               <div className="rounded-[22px] border border-[#27272a] bg-[#141416] p-4 space-y-2">
                 <div>
                   <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
@@ -581,10 +600,6 @@ export const LigaView: React.FC<LigaViewProps> = ({
                         : d.isToday
                         ? 'bg-[#3f3f46]'
                         : 'bg-[#27272a]';
-                    const pct =
-                      d.mins > 0
-                        ? Math.max(18, Math.round((d.mins / publicWeekData.maxMins) * 100))
-                        : 12;
 
                     return (
                       <div
@@ -612,15 +627,15 @@ export const LigaView: React.FC<LigaViewProps> = ({
                           </p>
                         </div>
 
-                        <div className="w-full h-14 flex items-end justify-center">
-                          <div
-                            style={{ height: `${pct}%` }}
-                            className={`w-5 rounded-md transition-all duration-300 ${barClass}`}
-                          />
-                        </div>
+                        <div
+                          className={`w-full max-w-[20px] rounded-md ${barClass} group-hover:bg-[#fafafa] group-focus:bg-[#fafafa] group-hover:scale-x-110 transition-all duration-150`}
+                          style={{ height: `${d.pct}%` }}
+                        />
                         <span
-                          className={`text-[10.5px] font-medium ${
-                            d.isToday ? 'text-[#fafafa] font-semibold' : 'text-[#71717a]'
+                          className={`text-[10px] transition-colors ${
+                            d.isToday
+                              ? 'font-semibold text-[#fafafa]'
+                              : 'font-medium text-[#71717a] group-hover:text-[#fafafa]'
                           }`}
                         >
                           {d.short}
