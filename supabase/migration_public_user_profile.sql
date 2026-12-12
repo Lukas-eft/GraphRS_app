@@ -67,13 +67,13 @@ begin
       from public.daily_activity
      where user_id = p_user_id
        and activity_date >= (current_date - interval '6 days')::date
-       and (coalesce(lessons_completed, 0) > 0 or coalesce(minutes_spent, 0) > 0);
+       and (coalesce(lessons_completed, 0) > 0 or coalesce(minutes_learned, 0) > 0);
 
     select coalesce(
       jsonb_agg(
         jsonb_build_object(
           'activity_date', d.activity_date,
-          'minutes_spent', coalesce(d.minutes_spent, 0),
+          'minutes_spent', coalesce(d.minutes_learned, 0),
           'lessons_completed', coalesce(d.lessons_completed, 0),
           'xp_earned', coalesce(d.xp_earned, 0)
         )
