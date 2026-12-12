@@ -325,6 +325,99 @@ body,
   animation: piThinkDotPulse 1.6s ease-in-out infinite;
 }
 
+/* News-ticker marquee for Live Double XP events */
+@keyframes marqueeScroll {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: marqueeScroll 24s linear infinite;
+  will-change: transform;
+}
+
+/* Clean correct-answer dopamine micro-animations */
+@keyframes dopaminePop {
+  0% {
+    transform: scale(0.92);
+  }
+  55% {
+    transform: scale(1.09);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes dopamineRing {
+  0% {
+    opacity: 0.72;
+    transform: scale(0.7);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.68);
+  }
+}
+
+@keyframes dopamineSpark {
+  0% {
+    opacity: 0.95;
+    transform: translate(-50%, -50%) rotate(var(--spark-angle, 0deg)) translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(var(--spark-angle, 0deg)) translateY(var(--spark-dist, -32px)) scale(0.35);
+  }
+}
+
+@keyframes checkDraw {
+  0% {
+    stroke-dashoffset: 28;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.animate-dopamine-pop {
+  animation: dopaminePop 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-dopamine-ring {
+  animation: dopamineRing 520ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.animate-dopamine-spark {
+  animation: dopamineSpark 520ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.animate-check-draw {
+  stroke-dasharray: 28;
+  stroke-dashoffset: 28;
+  animation: checkDraw 300ms cubic-bezier(0.22, 1, 0.36, 1) 40ms forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee-track {
+    animation: none;
+  }
+  .animate-dopamine-pop,
+  .animate-dopamine-ring,
+  .animate-dopamine-spark,
+  .animate-check-draw {
+    animation: none;
+  }
+}
+
 /* Subtle thin scrollbar for desktop split-pane lists & editors */
 .admin-scroll {
   scrollbar-width: thin;

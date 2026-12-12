@@ -65,16 +65,18 @@ function playTone(
   osc.stop(now + duration + 0.02);
 }
 
-/** Soft, warm marimba-like ascending chime for a correct answer */
-export function playCorrectSound() {
+/** Soft, warm marimba-like ascending chime for a correct answer (gently shifts up per combo) */
+export function playCorrectSound(combo = 1) {
   vibrate(14);
   if (!globalSoundEnabled) return;
   const ctx = getCtx();
   if (!ctx) return;
 
-  // Pure sine waves in a warm register: C5 -> E5 (gentle, pleasant, non-harsh)
-  playTone(ctx, 523.25, 0, 0.16, 0.1, 'sine');
-  playTone(ctx, 659.25, 0.075, 0.28, 0.11, 'sine');
+  const semitones = Math.min(4, Math.max(0, combo - 1));
+  const ratio = Math.pow(2, semitones / 12);
+  // Pure sine waves in a warm register: C5 -> E5, climbing subtly with consecutive hits
+  playTone(ctx, 523.25 * ratio, 0, 0.16, 0.1, 'sine');
+  playTone(ctx, 659.25 * ratio, 0.075, 0.28, 0.11, 'sine');
 }
 
 /** Soft, gentle descending double-boop for a wrong answer */

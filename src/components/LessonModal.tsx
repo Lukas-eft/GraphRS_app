@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { checkTypedMathAnswer, generateLessonBonusQuestion } from '../lib/bonusTask';
 import { useI18n } from '../lib/i18n';
+import { getDoubleXpEventStatus } from '../lib/liveEvents';
 import {
   playCorrectSound,
   playLessonCompleteSound,
@@ -171,6 +172,8 @@ export const LessonModal: React.FC<LessonModalProps> = ({
   const [skipTestFailed, setSkipTestFailed] = useState(false);
   const [wrongIndices, setWrongIndices] = useState<Set<number>>(() => new Set());
   const [mascotMood, setMascotMood] = useState<PiState>('thinking');
+  const [correctStreak, setCorrectStreak] = useState(0);
+  const [correctBurstKey, setCorrectBurstKey] = useState(0);
   const [finished, setFinished] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -194,6 +197,8 @@ export const LessonModal: React.FC<LessonModalProps> = ({
     setSkipTestFailed(false);
     setWrongIndices(new Set());
     setMascotMood('thinking');
+    setCorrectStreak(0);
+    setCorrectBurstKey(0);
     setFinished(false);
     setSaving(false);
     setSaveError(null);
@@ -245,8 +250,12 @@ export const LessonModal: React.FC<LessonModalProps> = ({
       }
       setCompletedCount((prev) => Math.min(baseQuestions.length, prev + 1));
       setMascotMood('happy');
-      playCorrectSound();
+      const nextStreak = correctStreak + 1;
+      setCorrectStreak(nextStreak);
+      setCorrectBurstKey((prev) => prev + 1);
+      playCorrectSound(nextStreak);
     } else {
+      setCorrectStreak(0);
       setWrongIndices((prev) => {
         const next = new Set(prev);
         next.add(currentItem.origIdx);
@@ -309,6 +318,8 @@ export const LessonModal: React.FC<LessonModalProps> = ({
     setFinished(false);
     setSaveError(null);
     setMascotMood('thinking');
+    setCorrectStreak(0);
+    setCorrectBurstKey(0);
   };
 
   const handleNext = async () => {
@@ -545,7 +556,10 @@ export const LessonModal: React.FC<LessonModalProps> = ({
             </button>
           </div>
         </div>
-      ) : finished ? (
+      ) : finished ? (() => {
+        const doubleXpActive = !previewMode && !isSkipTest && getDoubleXpEventStatus().active;
+        const displayedXp = doubleXpActive ? lesson.xp_reward * 2 : lesson.xp_reward;
+        return (
         <div className="flex-1 p-6 flex flex-col items-center justify-center text-center space-y-5 bg-[#09090b]">
           <PiMascot state="happy" theme={theme} size={132} />
           <div>
@@ -578,17 +592,17 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                   : 'Im Vorschau-Modus werden keine XP oder Fortschritte gespeichert.'
               ) : lang === 'en' ? (
                 <>
-                  You earned <span className="font-mono text-[#fafafa]">+{lesson.xp_reward} XP</span> and
+                  You earned <span className="font-mono text-[#fafafa]">+{displayedXp} XP</span> and
                   saved your progress.
                 </>
               ) : lang === 'ru' ? (
                 <>
-                  Ты заработал <span className="font-mono text-[#fafafa]">+{lesson.xp_reward} XP</span> и
+                  Ты заработал <span className="font-mono text-[#fafafa]">+{displayedXp} XP</span> и
                   сохранил свой прогресс.
                 </>
               ) : (
                 <>
-                  Du hast <span className="font-mono text-[#fafafa]">+{lesson.xp_reward} XP</span> gesammelt
+                  Du hast <span className="font-mono text-[#fafafa]">+{displayedXp} XP</span> gesammelt
                   und deinen Fortschritt gespeichert.
                 </>
               )}
@@ -597,9 +611,16 @@ export const LessonModal: React.FC<LessonModalProps> = ({
 
           <div className="grid grid-cols-2 gap-3 w-full max-w-[260px]">
             <div className="rounded-2xl border border-[#27272a] bg-[#141416] p-3">
-              <p className="text-[10px] uppercase tracking-[0.12em] text-[#a1a1aa]">XP</p>
+              <div className="flex items-center justify-center gap-1.5">
+                <p className="text-[10px] uppercase tracking-[0.12em] text-[#a1a1aa]">XP</p>
+                {doubleXpActive && (
+                  <span className="keep-dark-badge rounded bg-[#27272a] px-1.5 py-0.2 font-mono text-[9px] font-bold text-[#fafafa]">
+                    2× XP
+                  </span>
+                )}
+              </div>
               <p className="font-mono text-[20px] font-bold text-[#fafafa] mt-0.5">
-                +{lesson.xp_reward}
+                +{displayedXp}
               </p>
             </div>
             <div className="rounded-2xl border border-[#27272a] bg-[#141416] p-3">
@@ -618,7 +639,8 @@ export const LessonModal: React.FC<LessonModalProps> = ({
             {t.lesBackToPath}
           </button>
         </div>
-      ) : baseQuestions.length === 0 ? (
+        );
+      })() : baseQuestions.length === 0 ? (
         <div className="flex-1 p-6 flex flex-col items-center justify-center text-center space-y-4 bg-[#09090b]">
           <PiMascot state="thinking" theme={theme} size={110} />
           <p className="text-sm font-semibold text-[#fafafa]">
@@ -667,13 +689,39 @@ export const LessonModal: React.FC<LessonModalProps> = ({
 
             {/* Mascot + Question Header */}
             <div className="flex items-center gap-3">
-              <div className="flex items-center justify-center shrink-0">
-                <PiMascot
-                  state={mascotMood}
-                  theme="currentColor"
-                  size={62}
-                  className="text-[#fafafa]"
-                />
+              <div className="relative flex items-center justify-center shrink-0 w-[62px] h-[62px]">
+                {selectedOption !== null && isCorrect && (
+                  <div
+                    key={correctBurstKey}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 flex items-center justify-center"
+                  >
+                    <span className="animate-dopamine-ring absolute w-11 h-11 rounded-full border border-[#fafafa]/70" />
+                    {[0, 60, 120, 180, 240, 300].map((deg, idx) => (
+                      <span
+                        key={deg}
+                        style={
+                          {
+                            '--spark-angle': `${deg}deg`,
+                            '--spark-dist': idx % 2 === 0 ? '-34px' : '-28px',
+                          } as React.CSSProperties
+                        }
+                        className="animate-dopamine-spark absolute left-1/2 top-1/2 w-1.5 h-1.5 rounded-full bg-[#fafafa]"
+                      />
+                    ))}
+                  </div>
+                )}
+                <div
+                  key={isCorrect ? `pop-${correctBurstKey}` : 'idle'}
+                  className={isCorrect ? 'animate-dopamine-pop' : ''}
+                >
+                  <PiMascot
+                    state={mascotMood}
+                    theme="currentColor"
+                    size={62}
+                    className="text-[#fafafa]"
+                  />
+                </div>
               </div>
               <div className="min-w-0 flex-1">
                 <h3 className="text-[15px] font-semibold tracking-[-0.01em] text-[#fafafa] leading-snug">
@@ -931,24 +979,35 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                 <div className="animate-accordion-open rounded-2xl border border-[#27272a] bg-[#141416] p-3 space-y-2.5">
                   {isCorrect ? (
                     <>
-                      <div className="flex items-center gap-2">
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          width="13"
-                          height="13"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2.5"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          className="text-[#fafafa] shrink-0"
-                        >
-                          <polyline points="20 6 9 17 4 12" />
-                        </svg>
-                        <p className="text-[12.5px] font-semibold text-[#fafafa]">
-                          {t.lesCorrectTitle}
-                        </p>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="13"
+                            height="13"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2.5"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            className="text-[#fafafa] shrink-0"
+                          >
+                            <polyline points="20 6 9 17 4 12" className="animate-check-draw" />
+                          </svg>
+                          <p className="text-[12.5px] font-semibold text-[#fafafa] truncate">
+                            {t.lesCorrectTitle}
+                          </p>
+                        </div>
+                        {correctStreak >= 2 && (
+                          <span
+                            key={`streak-${correctBurstKey}`}
+                            className="animate-dopamine-pop shrink-0 rounded-full border border-[#3f3f46] bg-[#18181b] px-2 py-0.5 font-mono text-[10px] font-bold text-[#fafafa]"
+                          >
+                            {correctStreak}×{' '}
+                            {lang === 'en' ? 'streak' : lang === 'ru' ? 'подряд' : 'in Folge'}
+                          </span>
+                        )}
                       </div>
                       <p className="text-[11.5px] text-[#a1a1aa] leading-snug line-clamp-2">
                         <SmartMath text={currentQ.explanation} />

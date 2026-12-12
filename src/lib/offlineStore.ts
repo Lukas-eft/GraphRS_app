@@ -1,3 +1,4 @@
+import { getDoubleXpEventStatus } from './liveEvents';
 import type {
   Course,
   DailyActivity,
@@ -336,7 +337,8 @@ export function applyOfflineLessonCompletion(
   const clampedScore = Math.max(0, Math.min(100, Math.round(score || 0)));
   const existingProg = workspace.lessonProgress[lesson.id];
   const alreadyCompleted = existingProg?.status === 'completed';
-  const xpDelta = alreadyCompleted ? 0 : lesson.xp_reward || 0;
+  const xpMult = getDoubleXpEventStatus().multiplier;
+  const xpDelta = alreadyCompleted ? 0 : (lesson.xp_reward || 0) * xpMult;
   const minutesDelta = Math.max(1, lesson.duration_minutes || 5);
 
   const nextLessonProgress: UserLessonProgress = {
