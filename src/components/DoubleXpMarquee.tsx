@@ -34,18 +34,7 @@ export const DoubleXpMarquee: React.FC<DoubleXpMarqueeProps> = ({ hasTopBar = fa
       aria-live="polite"
       className={`shrink-0 w-full max-w-[680px] mx-auto px-5 ${hasTopBar ? 'pb-2' : 'pt-4 pb-1'}`}
     >
-      <div className="h-[30px] rounded-full border border-[#27272a] bg-[#141416] p-[3px] flex items-center gap-2 overflow-hidden select-none">
-        {/* Pinned Left Live Event Pill */}
-        <div className="keep-dark-badge h-full shrink-0 rounded-full bg-[#18181b] border border-[#27272a] px-2.5 flex items-center gap-1.5">
-          <span className="relative flex h-1.5 w-1.5">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#fafafa] opacity-75" />
-            <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-[#fafafa]" />
-          </span>
-          <span className="font-mono text-[10px] font-bold tracking-[0.06em] text-[#fafafa] whitespace-nowrap leading-none">
-            2× XP
-          </span>
-        </div>
-
+      <div className="h-[30px] rounded-full border border-[#27272a] bg-[#141416] px-2 flex items-center overflow-hidden select-none">
         {/* Smooth Continuous Marquee with Soft Left & Right Edge Fade */}
         <div
           className="flex-1 min-w-0 overflow-hidden"
