@@ -2218,6 +2218,9 @@ export function App() {
           </div>
         ) : (
           <>
+            {/* Floating Live Event Pill Ticker (above the course dropdown on Learn/Home) */}
+            {!hideNav && workspace && effectiveView === 'home' && <DoubleXpMarquee hasTopBar />}
+
             {/* Top App Bar: ONLY visible on Lernen (Home) tab */}
             {/* Subtle Offline / Pending Sync Status Banner */}
             {(isOffline || pendingSyncCount > 0) && (
@@ -2278,9 +2281,6 @@ export function App() {
                 />
               );
             })()}
-
-            {/* Floating Live Event Pill Ticker (shown ONLY on the Learn/Home screen on active 2x XP days) */}
-            {!hideNav && workspace && effectiveView === 'home' && <DoubleXpMarquee hasTopBar />}
 
             {/* Views (stable outer drag container + separate inner transition wrapper so iOS WebKit never freezes/blackscreens) */}
             <div

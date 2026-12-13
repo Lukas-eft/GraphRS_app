@@ -32,7 +32,7 @@ export const DoubleXpMarquee: React.FC<DoubleXpMarqueeProps> = ({ hasTopBar = fa
     <div
       role="status"
       aria-live="polite"
-      className={`shrink-0 w-full max-w-[680px] mx-auto px-5 ${hasTopBar ? 'pb-2' : 'pt-4 pb-1'}`}
+      className={`shrink-0 w-full max-w-[680px] mx-auto px-5 ${hasTopBar ? 'pt-3.5 pb-0' : 'pt-4 pb-1'}`}
     >
       <div className="h-[32px] rounded-full border border-[#27272a] bg-[#141416] px-2.5 flex items-center overflow-hidden select-none">
         {/* Smooth Continuous Marquee with Soft Left & Right Edge Fade */}
