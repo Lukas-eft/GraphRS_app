@@ -34,7 +34,7 @@ export const DoubleXpMarquee: React.FC<DoubleXpMarqueeProps> = ({ hasTopBar = fa
       aria-live="polite"
       className={`shrink-0 w-full max-w-[680px] mx-auto px-5 ${hasTopBar ? 'pb-2' : 'pt-4 pb-1'}`}
     >
-      <div className="h-[30px] rounded-full border border-[#27272a] bg-[#141416] px-2 flex items-center overflow-hidden select-none">
+      <div className="h-[32px] rounded-full border border-[#27272a] bg-[#141416] px-2.5 flex items-center overflow-hidden select-none">
         {/* Smooth Continuous Marquee with Soft Left & Right Edge Fade */}
         <div
           className="flex-1 min-w-0 overflow-hidden"
@@ -45,7 +45,7 @@ export const DoubleXpMarquee: React.FC<DoubleXpMarqueeProps> = ({ hasTopBar = fa
               'linear-gradient(to right, transparent 0px, black 14px, black calc(100% - 14px), transparent 100%)',
           }}
         >
-          <div className="animate-marquee-track flex items-center text-[11px] font-medium tracking-tight text-[#e4e4e7] whitespace-nowrap">
+          <div className="animate-marquee-track flex items-center font-sans text-[12px] font-medium tracking-normal tabular-nums text-[#e4e4e7] whitespace-nowrap">
             <span className="pr-8 inline-flex items-center gap-8">
               <span>{tickerText}</span>
               <span aria-hidden="true" className="text-[#52525b]">
