@@ -2279,8 +2279,8 @@ export function App() {
               );
             })()}
 
-            {/* Floating Live Event Pill Ticker (shown on active 2x XP days, zero pop-ups) */}
-            {!hideNav && workspace && <DoubleXpMarquee hasTopBar={view === 'home'} />}
+            {/* Floating Live Event Pill Ticker (shown ONLY on the Learn/Home screen on active 2x XP days) */}
+            {!hideNav && workspace && effectiveView === 'home' && <DoubleXpMarquee hasTopBar />}
 
             {/* Views (stable outer drag container + separate inner transition wrapper so iOS WebKit never freezes/blackscreens) */}
             <div
