@@ -1,10 +1,12 @@
 // Graph.rs(a) — Secure Pi AI Math Tutor Edge Function (SSE Token Streaming + Multi-Key Fallback)
 // - API keys stored exclusively in Supabase Edge Function Secrets:
 //   GEMINI_API_KEY, GEMINI_API_KEY_FALLBACK_1, GEMINI_API_KEY_FALLBACK_2,
-//   GROQ_API_KEY, GROQ_API_KEY_FALLBACK_1, MISTRAL_API_KEY, MISTRAL_API_KEY_FALLBACK_1
+//   GROQ_API_KEY, GROQ_API_KEY_FALLBACK_1, MISTRAL_API_KEY, MISTRAL_API_KEY_FALLBACK_1,
+//   OPENROUTER_API_KEY, OPENROUTER_API_KEY_FALLBACK_1
 // - Gemini model strictly locked server-side to: gemini-4-hydrogen (thinking_level: low)
 // - Groq fallback model strictly locked server-side to lightest active model: openai/gpt-oss-20b
 // - Mistral fallback model strictly locked server-side to cheapest model: ministral-3b-latest
+// - OpenRouter fallback models strictly locked server-side to cheapest/free models: google/gemma-4-26b-a4b-it:free -> openrouter/free
 // - Atomic rate limit strictly enforced server-side: max 30 requests/hour/user
 // - Personalized server-side with user profile, course/progress, and exercise mistakes
 // - Strictly restricted to mathematics topics
@@ -16,12 +18,15 @@ const GEMINI_INTERACTIONS_URL = "https://generativelanguage.googleapis.com/v1/in
 const GEMINI_GENERATE_CONTENT_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
 const GROQ_CHAT_COMPLETIONS_URL = "https://api.groq.com/openai/v1/chat/completions";
 const MISTRAL_CHAT_COMPLETIONS_URL = "https://api.mistral.ai/v1/chat/completions";
+const OPENROUTER_CHAT_COMPLETIONS_URL = "https://openrouter.ai/api/v1/chat/completions";
 const LOCKED_MODEL = "gemini-4-hydrogen";
 const LOCKED_GEMINI_FALLBACK_MODEL = "gemini-2.5-flash";
 const LOCKED_THINKING_LEVEL = "low";
 const LOCKED_GROQ_MODEL = "openai/gpt-oss-20b";
 const LOCKED_GROQ_BACKUP_MODEL = "llama-3.3-70b-versatile";
 const LOCKED_MISTRAL_MODEL = "ministral-3b-latest";
+const LOCKED_OPENROUTER_MODEL = "google/gemma-4-26b-a4b-it:free";
+const LOCKED_OPENROUTER_BACKUP_MODEL = "openrouter/free";
 const UPSTREAM_TIMEOUT_MS = 12_000;
 const HOURLY_LIMIT = 30;
 const MAX_MESSAGE_LENGTH = 2000;
@@ -590,6 +595,7 @@ async function openOpenAiCompatibleStream(params: {
   visionModel?: string;
   stripImages?: boolean;
   apiKey: string;
+  extraHeaders?: Record<string, string>;
   systemInstruction: string;
   history: ChatHistoryRow[];
   userMessage: string;
@@ -602,6 +608,7 @@ async function openOpenAiCompatibleStream(params: {
     visionModel,
     stripImages = false,
     apiKey,
+    extraHeaders = {},
     systemInstruction,
     history,
     userMessage,
@@ -662,6 +669,7 @@ async function openOpenAiCompatibleStream(params: {
         Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
         "Accept": "text/event-stream",
+        ...extraHeaders,
       },
       body: JSON.stringify({
         model: hasAnyImage && visionModel ? visionModel : model,
@@ -692,6 +700,7 @@ async function openFailoverStream(params: {
   geminiKeys: string[];
   groqKeys: string[];
   mistralKeys: string[];
+  openRouterKeys: string[];
   systemInstruction: string;
   history: ChatHistoryRow[];
   userMessage: string;
@@ -705,6 +714,7 @@ async function openFailoverStream(params: {
     geminiKeys,
     groqKeys,
     mistralKeys,
+    openRouterKeys,
     systemInstruction,
     history,
     userMessage,
@@ -792,7 +802,7 @@ async function openFailoverStream(params: {
     }
   }
 
-  // 4. Final fallback: Mistral's cheapest active model (ministral-3b-latest, also supports vision)
+  // 4. Mistral fallback: cheapest active model (ministral-3b-latest, also supports vision)
   for (let i = 0; i < mistralKeys.length; i++) {
     const mistralRes = await openOpenAiCompatibleStream({
       endpointUrl: MISTRAL_CHAT_COMPLETIONS_URL,
@@ -810,6 +820,39 @@ async function openFailoverStream(params: {
     lastStatus = mistralRes.status;
     lastDetails = mistralRes.details;
     console.warn(`Mistral key #${i + 1} failed (${mistralRes.status}): ${mistralRes.details.slice(0, 200)}`);
+  }
+
+  // 5. Final fallback: OpenRouter cheapest/free models (google/gemma-4-26b-a4b-it:free, then openrouter/free)
+  const openRouterModels = [LOCKED_OPENROUTER_MODEL, LOCKED_OPENROUTER_BACKUP_MODEL];
+  for (const openRouterModel of openRouterModels) {
+    for (let i = 0; i < openRouterKeys.length; i++) {
+      const openRouterRes = await openOpenAiCompatibleStream({
+        endpointUrl: OPENROUTER_CHAT_COMPLETIONS_URL,
+        model: openRouterModel,
+        stripImages: true,
+        apiKey: openRouterKeys[i],
+        extraHeaders: {
+          "HTTP-Referer": "https://graph-rs-app.vercel.app",
+          "X-Title": "Graph.rs(a)",
+        },
+        systemInstruction,
+        history,
+        userMessage,
+        imageBase64,
+        imageMimeType,
+      });
+      if (openRouterRes.ok) {
+        return { ok: true, provider: "openai", response: openRouterRes.response };
+      }
+      lastStatus = openRouterRes.status;
+      lastDetails = openRouterRes.details;
+      console.warn(
+        `OpenRouter (${openRouterModel}) key #${i + 1} failed (${openRouterRes.status}): ${openRouterRes.details.slice(0, 200)}`
+      );
+      if (openRouterRes.status === 404 || openRouterRes.status === 400) {
+        break;
+      }
+    }
   }
 
   return { ok: false, status: lastStatus, details: lastDetails };
@@ -845,6 +888,13 @@ Deno.serve(async (req: Request) => {
   const mistralKeys = [
     Deno.env.get("MISTRAL_API_KEY"),
     Deno.env.get("MISTRAL_API_KEY_FALLBACK_1"),
+  ]
+    .map((k) => (k || "").trim())
+    .filter((k, idx, arr) => Boolean(k) && arr.indexOf(k) === idx);
+
+  const openRouterKeys = [
+    Deno.env.get("OPENROUTER_API_KEY"),
+    Deno.env.get("OPENROUTER_API_KEY_FALLBACK_1"),
   ]
     .map((k) => (k || "").trim())
     .filter((k, idx, arr) => Boolean(k) && arr.indexOf(k) === idx);
@@ -889,7 +939,7 @@ Deno.serve(async (req: Request) => {
       ? fallbackImagePrompt
       : "";
 
-  if (!supabaseUrl || !serviceRoleKey || (geminiKeys.length === 0 && groqKeys.length === 0 && mistralKeys.length === 0)) {
+  if (!supabaseUrl || !serviceRoleKey || (geminiKeys.length === 0 && groqKeys.length === 0 && mistralKeys.length === 0 && openRouterKeys.length === 0)) {
     return jsonResponse(
       { error: "SERVER_NOT_CONFIGURED", message: getLocalizedError("SERVER_CONFIG", lang) },
       500
@@ -1091,11 +1141,12 @@ Deno.serve(async (req: Request) => {
     recentTutorials,
   });
 
-  // 5. Open live SSE stream with Gemini multi-key -> Groq multi-key -> Mistral multi-key fallback
+  // 5. Open live SSE stream with Gemini multi-key -> Groq multi-key -> Mistral multi-key -> OpenRouter multi-key fallback
   const aiStream = await openFailoverStream({
     geminiKeys,
     groqKeys,
     mistralKeys,
+    openRouterKeys,
     systemInstruction,
     history,
     userMessage: rawMessage,
