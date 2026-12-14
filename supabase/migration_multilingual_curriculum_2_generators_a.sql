@@ -273,7 +273,7 @@ begin
             else format('Ein Rechteck ist $%s\,\text{cm}$ lang und $%s\,\text{cm}$ breit. Wie groß ist sein Umfang?', g, d + 1)
           end;
           f_txt := case lang
-            when 'ru' then format('$l = %s\,\text{см},\; w = %s\,\text{см}$', g, d + 1)
+            when 'ru' then format('$a = %s\,\text{см},\; b = %s\,\text{см}$', g, d + 1)
             else format('$a = %s\,\text{cm},\; b = %s\,\text{cm}$', g, d + 1)
           end;
           c_txt := case lang
@@ -293,7 +293,7 @@ begin
             else format('$%s\,\text{cm}$', 2 * g + d + 1)
           end;
           e_txt := case lang
-            when 'en' then format('The perimeter is $U = 2 \cdot (%s + %s) = 2 \cdot %s = %s\,\text{cm}$.', g, d + 1, g + d + 1, ans)
+            when 'en' then format('The perimeter is $P = 2 \cdot (%s + %s) = 2 \cdot %s = %s\,\text{cm}$.', g, d + 1, g + d + 1, ans)
             when 'ru' then format('Периметр равен $P = 2 \cdot (%s + %s) = 2 \cdot %s = %s\,\text{см}$.', g, d + 1, g + d + 1, ans)
             else format('Für den Umfang gilt $U = 2 \cdot (%s + %s) = 2 \cdot %s = %s\,\text{cm}$.', g, d + 1, g + d + 1, ans)
           end;
@@ -774,8 +774,8 @@ begin
           o2 := format('$%s\,\text{€}$', (a + 1) * ((10000 - g * g) / 25));
           o3 := format('$%s\,\text{€}$', (a + 1) * (400 + 2 * g));
           e_txt := case lang
-            when 'en' then format('The new price represents $%s\,\%%$ of the original price. Divide: $%s : %s \cdot 100 = %s\,\text{€}$.', 100 + g, (a + 1) * 4 * (100 + g), 100 + g, ans)
-            when 'ru' then format('Новая цена составляет $%s\,\%%$ от исходной. Делим: $%s : %s \cdot 100 = %s\,\text{€}$.', 100 + g, (a + 1) * 4 * (100 + g), 100 + g, ans)
+            when 'en' then format('The new price represents $%s\,\%%$ of the original price. Divide: $G = \frac{%s}{%s} \cdot 100 = %s\,\text{€}$.', 100 + g, (a + 1) * 4 * (100 + g), 100 + g, ans)
+            when 'ru' then format('Новая цена составляет $%s\,\%%$ от исходной. Делим: $G = \frac{%s}{%s} \cdot 100 = %s\,\text{€}$.', 100 + g, (a + 1) * 4 * (100 + g), 100 + g, ans)
             else format('Der neue Preis entspricht $%s\,\%%$ des alten Preises. Also $G = \frac{%s}{%s} \cdot 100 = %s\,\text{€}$.', 100 + g, (a + 1) * 4 * (100 + g), 100 + g, ans)
           end;
 
@@ -842,214 +842,214 @@ begin
                 ans := a * (a + b);
                 g := 2 * (2 * a + b);
                 p_txt := case lang
-                    when 'de' then format('Ein Rechteck hat den Umfang $U = %s\text{ cm}$ und eine Breite von $b = %s\text{ cm}$. Berechne den Flächeninhalt $A$.', g, a)
-                    when 'en' then format('A rectangle has a perimeter of $P = %s\text{ cm}$ and a width of $w = %s\text{ cm}$. Calculate its area $A$.', g, a)
-                    else format('Периметр прямоугольника равен $P = %s\text{ cm}$, а ширина — $b = %s\text{ cm}$. Найди его площадь $S$.', g, a)
+                    when 'de' then format('Ein Rechteck hat den Umfang $U = %s\,\text{cm}$ und eine Breite von $b = %s\,\text{cm}$. Berechne den Flächeninhalt $A$.', g, a)
+                    when 'en' then format('A rectangle has a perimeter of $P = %s\,\text{cm}$ and a width of $w = %s\,\text{cm}$. Calculate its area $A$.', g, a)
+                    else format('Периметр прямоугольника равен $P = %s\,\text{cm}$, а ширина — $b = %s\,\text{cm}$. Найди его площадь $S$.', g, a)
                 end;
                 f_txt := case lang
-                    when 'de' then format('$U = %s\text{ cm},\quad b = %s\text{ cm}$', g, a)
-                    when 'en' then format('$P = %s\text{ cm},\quad w = %s\text{ cm}$', g, a)
-                    else format('$P = %s\text{ cm},\quad b = %s\text{ cm}$', g, a)
+                    when 'de' then format('$U = %s\,\text{cm},\quad b = %s\,\text{cm}$', g, a)
+                    when 'en' then format('$P = %s\,\text{cm},\quad w = %s\,\text{cm}$', g, a)
+                    else format('$P = %s\,\text{cm},\quad b = %s\,\text{cm}$', g, a)
                 end;
-                c_txt := format('$%s\text{ cm}^2$', ans);
-                o1 := format('$%s\text{ cm}^2$', a * (2 * a + b));
-                o2 := format('$%s\text{ cm}^2$', 2 * a + b);
-                o3 := format('$%s\text{ cm}^2$', (a + b) * (a + b));
+                c_txt := format('$%s\,\text{cm}^2$', ans);
+                o1 := format('$%s\,\text{cm}^2$', a * (2 * a + b));
+                o2 := format('$%s\,\text{cm}^2$', 2 * a + b);
+                o3 := format('$%s\,\text{cm}^2$', (a + b) * (a + b));
                 e_txt := case lang
-                    when 'de' then format('Zuerst berechnen wir die fehlende Seite $l$: $2 \cdot (l + %s) = %s \Rightarrow l + %s = %s \Rightarrow l = %s\text{ cm}$. Dann gilt $A = l \cdot b = %s \cdot %s = %s\text{ cm}^2$.', a, g, a, 2 * a + b, a + b, a + b, a, ans)
-                    when 'en' then format('First find the missing length $l$: $2(l + %s) = %s \Rightarrow l + %s = %s \Rightarrow l = %s\text{ cm}$. Then $A = l \cdot w = %s \cdot %s = %s\text{ cm}^2$.', a, g, a, 2 * a + b, a + b, a + b, a, ans)
-                    else format('Сначала найдём длину $a$: $2(a + %s) = %s \Rightarrow a + %s = %s \Rightarrow a = %s\text{ cm}$. Тогда площадь $S = %s \cdot %s = %s\text{ cm}^2$.', a, g, a, 2 * a + b, a + b, a + b, a, ans)
+                    when 'de' then format('Zuerst berechnen wir die fehlende Seite $l$: $2 \cdot (l + %s) = %s \Rightarrow l + %s = %s \Rightarrow l = %s\,\text{cm}$. Dann gilt $A = l \cdot b = %s \cdot %s = %s\,\text{cm}^2$.', a, g, a, 2 * a + b, a + b, a + b, a, ans)
+                    when 'en' then format('First find the missing length $l$: $2(l + %s) = %s \Rightarrow l + %s = %s \Rightarrow l = %s\,\text{cm}$. Then $A = l \cdot w = %s \cdot %s = %s\,\text{cm}^2$.', a, g, a, 2 * a + b, a + b, a + b, a, ans)
+                    else format('Сначала найдём длину $a$: $2(a + %s) = %s \Rightarrow a + %s = %s \Rightarrow a = %s\,\text{cm}$. Тогда площадь $S = %s \cdot %s = %s\,\text{cm}^2$.', a, g, a, 2 * a + b, a + b, a + b, a, ans)
                 end;
             when 1 then
                 ans := a * (b + 1);
                 p_txt := case lang
-                    when 'de' then format('Ein Dreieck hat die Grundseite $g = %s\text{ cm}$ und die zugehörige Höhe $h = %s\text{ cm}$. Berechne den Flächeninhalt $A$.', 2 * a, b + 1)
-                    when 'en' then format('A triangle has a base of $b = %s\text{ cm}$ and a corresponding height of $h = %s\text{ cm}$. Calculate its area $A$.', 2 * a, b + 1)
-                    else format('Основание треугольника равно $a = %s\text{ cm}$, а проведённая к нему высота — $h = %s\text{ cm}$. Найди площадь треугольника.', 2 * a, b + 1)
+                    when 'de' then format('Ein Dreieck hat die Grundseite $g = %s\,\text{cm}$ und die zugehörige Höhe $h = %s\,\text{cm}$. Berechne den Flächeninhalt $A$.', 2 * a, b + 1)
+                    when 'en' then format('A triangle has a base of $b = %s\,\text{cm}$ and a corresponding height of $h = %s\,\text{cm}$. Calculate its area $A$.', 2 * a, b + 1)
+                    else format('Основание треугольника равно $a = %s\,\text{cm}$, а проведённая к нему высота — $h = %s\,\text{cm}$. Найди площадь треугольника.', 2 * a, b + 1)
                 end;
                 f_txt := format('$A = \frac{1}{2} \cdot %s \cdot %s$', 2 * a, b + 1);
-                c_txt := format('$%s\text{ cm}^2$', ans);
-                o1 := format('$%s\text{ cm}^2$', 2 * a * (b + 1));
-                o2 := format('$%s\text{ cm}^2$', a * b);
-                o3 := format('$%s\text{ cm}^2$', a * (b + 2));
+                c_txt := format('$%s\,\text{cm}^2$', ans);
+                o1 := format('$%s\,\text{cm}^2$', 2 * a * (b + 1));
+                o2 := format('$%s\,\text{cm}^2$', a * b);
+                o3 := format('$%s\,\text{cm}^2$', a * (b + 2));
                 e_txt := case lang
-                    when 'de' then format('Für den Flächeninhalt eines Dreiecks gilt $A = \frac{1}{2} \cdot g \cdot h = \frac{1}{2} \cdot %s \cdot %s = %s\text{ cm}^2$.', 2 * a, b + 1, ans)
-                    when 'en' then format('The area of a triangle is $A = \frac{1}{2} \cdot b \cdot h = \frac{1}{2} \cdot %s \cdot %s = %s\text{ cm}^2$.', 2 * a, b + 1, ans)
-                    else format('Площадь треугольника равна $S = \frac{1}{2} \cdot a \cdot h = \frac{1}{2} \cdot %s \cdot %s = %s\text{ cm}^2$.', 2 * a, b + 1, ans)
+                    when 'de' then format('Für den Flächeninhalt eines Dreiecks gilt $A = \frac{1}{2} \cdot g \cdot h = \frac{1}{2} \cdot %s \cdot %s = %s\,\text{cm}^2$.', 2 * a, b + 1, ans)
+                    when 'en' then format('The area of a triangle is $A = \frac{1}{2} \cdot b \cdot h = \frac{1}{2} \cdot %s \cdot %s = %s\,\text{cm}^2$.', 2 * a, b + 1, ans)
+                    else format('Площадь треугольника равна $S = \frac{1}{2} \cdot a \cdot h = \frac{1}{2} \cdot %s \cdot %s = %s\,\text{cm}^2$.', 2 * a, b + 1, ans)
                 end;
             when 2 then
                 ans := 2 * a * b;
                 p_txt := case lang
-                    when 'de' then format('Ein Parallelogramm hat die Grundseite $g = %s\text{ cm}$, die schräge Seitenlänge $s = %s\text{ cm}$ und die Höhe $h_g = %s\text{ cm}$. Berechne den Flächeninhalt $A$.', 2 * a, b + c, b)
-                    when 'en' then format('A parallelogram has a base of $b = %s\text{ cm}$, a slanted side of $s = %s\text{ cm}$, and a height of $h = %s\text{ cm}$. Calculate its area $A$.', 2 * a, b + c, b)
-                    else format('Основание параллелограмма равно $a = %s\text{ cm}$, боковая сторона — $s = %s\text{ cm}$, а высота к основанию — $h = %s\text{ cm}$. Найди площадь параллелограмма.', 2 * a, b + c, b)
+                    when 'de' then format('Ein Parallelogramm hat die Grundseite $g = %s\,\text{cm}$, die schräge Seitenlänge $s = %s\,\text{cm}$ und die Höhe $h_g = %s\,\text{cm}$. Berechne den Flächeninhalt $A$.', 2 * a, b + c, b)
+                    when 'en' then format('A parallelogram has a base of $b = %s\,\text{cm}$, a slanted side of $s = %s\,\text{cm}$, and a height of $h = %s\,\text{cm}$. Calculate its area $A$.', 2 * a, b + c, b)
+                    else format('Основание параллелограмма равно $a = %s\,\text{cm}$, боковая сторона — $s = %s\,\text{cm}$, а высота к основанию — $h = %s\,\text{cm}$. Найди площадь параллелограмма.', 2 * a, b + c, b)
                 end;
-                f_txt := format('$g = %s\text{ cm},\quad s = %s\text{ cm},\quad h = %s\text{ cm}$', 2 * a, b + c, b);
-                c_txt := format('$%s\text{ cm}^2$', ans);
-                o1 := format('$%s\text{ cm}^2$', 2 * a * (b + c));
-                o2 := format('$%s\text{ cm}^2$', a * b);
-                o3 := format('$%s\text{ cm}^2$', 2 * a * (b + 1));
+                f_txt := format('$g = %s\,\text{cm},\quad s = %s\,\text{cm},\quad h = %s\,\text{cm}$', 2 * a, b + c, b);
+                c_txt := format('$%s\,\text{cm}^2$', ans);
+                o1 := format('$%s\,\text{cm}^2$', 2 * a * (b + c));
+                o2 := format('$%s\,\text{cm}^2$', a * b);
+                o3 := format('$%s\,\text{cm}^2$', 2 * a * (b + 1));
                 e_txt := case lang
-                    when 'de' then format('Der Flächeninhalt ist das Produkt aus Grundseite und zugehöriger Höhe (nicht der schrägen Seite): $A = %s \cdot %s = %s\text{ cm}^2$.', 2 * a, b, ans)
-                    when 'en' then format('The area is base times perpendicular height (not the slanted side): $A = %s \cdot %s = %s\text{ cm}^2$.', 2 * a, b, ans)
-                    else format('Площадь равна произведению основания на высоту (а не на боковую сторону): $S = %s \cdot %s = %s\text{ cm}^2$.', 2 * a, b, ans)
+                    when 'de' then format('Der Flächeninhalt ist das Produkt aus Grundseite und zugehöriger Höhe (nicht der schrägen Seite): $A = %s \cdot %s = %s\,\text{cm}^2$.', 2 * a, b, ans)
+                    when 'en' then format('The area is base times perpendicular height (not the slanted side): $A = %s \cdot %s = %s\,\text{cm}^2$.', 2 * a, b, ans)
+                    else format('Площадь равна произведению основания на высоту (а не на боковую сторону): $S = %s \cdot %s = %s\,\text{cm}^2$.', 2 * a, b, ans)
                 end;
             when 3 then
                 ans := (2 * a + c) * b;
                 p_txt := case lang
-                    when 'de' then format('Ein Trapez hat die parallelen Seiten $a = %s\text{ cm}$ und $c = %s\text{ cm}$ sowie die Höhe $h = %s\text{ cm}$. Berechne den Flächeninhalt $A$.', 2 * a, 2 * (a + c), b)
-                    when 'en' then format('A trapezoid has parallel sides $a = %s\text{ cm}$ and $c = %s\text{ cm}$, and a height of $h = %s\text{ cm}$. Calculate its area $A$.', 2 * a, 2 * (a + c), b)
-                    else format('Параллельные основания трапеции равны $a = %s\text{ cm}$ и $b = %s\text{ cm}$, а высота — $h = %s\text{ cm}$. Найди площадь трапеции.', 2 * a, 2 * (a + c), b)
+                    when 'de' then format('Ein Trapez hat die parallelen Seiten $a = %s\,\text{cm}$ und $c = %s\,\text{cm}$ sowie die Höhe $h = %s\,\text{cm}$. Berechne den Flächeninhalt $A$.', 2 * a, 2 * (a + c), b)
+                    when 'en' then format('A trapezoid has parallel sides $a = %s\,\text{cm}$ and $c = %s\,\text{cm}$, and a height of $h = %s\,\text{cm}$. Calculate its area $A$.', 2 * a, 2 * (a + c), b)
+                    else format('Параллельные основания трапеции равны $a = %s\,\text{cm}$ и $b = %s\,\text{cm}$, а высота — $h = %s\,\text{cm}$. Найди площадь трапеции.', 2 * a, 2 * (a + c), b)
                 end;
                 f_txt := format('$A = \frac{%s + %s}{2} \cdot %s$', 2 * a, 2 * (a + c), b);
-                c_txt := format('$%s\text{ cm}^2$', ans);
-                o1 := format('$%s\text{ cm}^2$', 2 * ans);
-                o2 := format('$%s\text{ cm}^2$', 2 * a * b);
-                o3 := format('$%s\text{ cm}^2$', 2 * (a + c) * b);
+                c_txt := format('$%s\,\text{cm}^2$', ans);
+                o1 := format('$%s\,\text{cm}^2$', 2 * ans);
+                o2 := format('$%s\,\text{cm}^2$', 2 * a * b);
+                o3 := format('$%s\,\text{cm}^2$', 2 * (a + c) * b);
                 e_txt := case lang
-                    when 'de' then format('Mit der Trapezformel $A = \frac{a + c}{2} \cdot h$ erhalten wir $\frac{%s + %s}{2} \cdot %s = %s \cdot %s = %s\text{ cm}^2$.', 2 * a, 2 * (a + c), b, 2 * a + c, b, ans)
-                    when 'en' then format('Using $A = \frac{a + c}{2} \cdot h$, we get $\frac{%s + %s}{2} \cdot %s = %s \cdot %s = %s\text{ cm}^2$.', 2 * a, 2 * (a + c), b, 2 * a + c, b, ans)
-                    else format('По формуле площади трапеции $S = \frac{a + b}{2} \cdot h = \frac{%s + %s}{2} \cdot %s = %s \cdot %s = %s\text{ cm}^2$.', 2 * a, 2 * (a + c), b, 2 * a + c, b, ans)
+                    when 'de' then format('Mit der Trapezformel $A = \frac{a + c}{2} \cdot h$ erhalten wir $\frac{%s + %s}{2} \cdot %s = %s \cdot %s = %s\,\text{cm}^2$.', 2 * a, 2 * (a + c), b, 2 * a + c, b, ans)
+                    when 'en' then format('Using $A = \frac{a + c}{2} \cdot h$, we get $\frac{%s + %s}{2} \cdot %s = %s \cdot %s = %s\,\text{cm}^2$.', 2 * a, 2 * (a + c), b, 2 * a + c, b, ans)
+                    else format('По формуле площади трапеции $S = \frac{a + b}{2} \cdot h = \frac{%s + %s}{2} \cdot %s = %s \cdot %s = %s\,\text{cm}^2$.', 2 * a, 2 * (a + c), b, 2 * a + c, b, ans)
                 end;
             when 4 then
                 g := a + 1;
                 p_txt := case lang
-                    when 'de' then format('Ein Kreis hat den Radius $r = %s\text{ cm}$. Gib den exakten Umfang $U$ in Abhängigkeit von $\pi$ an.', g)
-                    when 'en' then format('A circle has a radius of $r = %s\text{ cm}$. Find its exact circumference $C$ in terms of $\pi$.', g)
-                    else format('Радиус окружности равен $r = %s\text{ cm}$. Найди точную длину окружности $C$ через $\pi$.', g)
+                    when 'de' then format('Ein Kreis hat den Radius $r = %s\,\text{cm}$. Gib den exakten Umfang $U$ in Abhängigkeit von $\pi$ an.', g)
+                    when 'en' then format('A circle has a radius of $r = %s\,\text{cm}$. Find its exact circumference $C$ in terms of $\pi$.', g)
+                    else format('Радиус окружности равен $r = %s\,\text{cm}$. Найди точную длину окружности $C$ через $\pi$.', g)
                 end;
-                f_txt := format('$r = %s\text{ cm}$', g);
-                c_txt := format('$%s\pi\text{ cm}$', 2 * g);
-                o1 := format('$%s\pi\text{ cm}$', g * g);
-                o2 := format('$%s\pi\text{ cm}$', g);
-                o3 := format('$%s\pi\text{ cm}$', 2 * g * g);
+                f_txt := format('$r = %s\,\text{cm}$', g);
+                c_txt := format('$%s\pi\,\text{cm}$', 2 * g);
+                o1 := format('$%s\pi\,\text{cm}$', g * g);
+                o2 := format('$%s\pi\,\text{cm}$', g);
+                o3 := format('$%s\pi\,\text{cm}$', 2 * g * g);
                 e_txt := case lang
-                    when 'de' then format('Der Kreisumfang lautet $U = 2\pi r = 2 \cdot \pi \cdot %s = %s\pi\text{ cm}$.', g, 2 * g)
-                    when 'en' then format('The circumference is $C = 2\pi r = 2 \cdot \pi \cdot %s = %s\pi\text{ cm}$.', g, 2 * g)
-                    else format('Длина окружности равна $C = 2\pi r = 2 \cdot \pi \cdot %s = %s\pi\text{ cm}$.', g, 2 * g)
+                    when 'de' then format('Der Kreisumfang lautet $U = 2\pi r = 2 \cdot \pi \cdot %s = %s\pi\,\text{cm}$.', g, 2 * g)
+                    when 'en' then format('The circumference is $C = 2\pi r = 2 \cdot \pi \cdot %s = %s\pi\,\text{cm}$.', g, 2 * g)
+                    else format('Длина окружности равна $C = 2\pi r = 2 \cdot \pi \cdot %s = %s\pi\,\text{cm}$.', g, 2 * g)
                 end;
             when 5 then
                 g := a + 1;
                 p_txt := case lang
-                    when 'de' then format('Ein Kreis hat den Durchmesser $d = %s\text{ cm}$. Gib den exakten Flächeninhalt $A$ in Abhängigkeit von $\pi$ an.', 2 * g)
-                    when 'en' then format('A circle has a diameter of $d = %s\text{ cm}$. Find its exact area $A$ in terms of $\pi$.', 2 * g)
-                    else format('Диаметр круга равен $d = %s\text{ cm}$. Найди точную площадь круга $S$ через $\pi$.', 2 * g)
+                    when 'de' then format('Ein Kreis hat den Durchmesser $d = %s\,\text{cm}$. Gib den exakten Flächeninhalt $A$ in Abhängigkeit von $\pi$ an.', 2 * g)
+                    when 'en' then format('A circle has a diameter of $d = %s\,\text{cm}$. Find its exact area $A$ in terms of $\pi$.', 2 * g)
+                    else format('Диаметр круга равен $d = %s\,\text{cm}$. Найди точную площадь круга $S$ через $\pi$.', 2 * g)
                 end;
-                f_txt := format('$d = %s\text{ cm}$', 2 * g);
-                c_txt := format('$%s\pi\text{ cm}^2$', g * g);
-                o1 := format('$%s\pi\text{ cm}^2$', 4 * g * g);
-                o2 := format('$%s\pi\text{ cm}^2$', 2 * g);
-                o3 := format('$%s\pi\text{ cm}^2$', g);
+                f_txt := format('$d = %s\,\text{cm}$', 2 * g);
+                c_txt := format('$%s\pi\,\text{cm}^2$', g * g);
+                o1 := format('$%s\pi\,\text{cm}^2$', 4 * g * g);
+                o2 := format('$%s\pi\,\text{cm}^2$', 2 * g);
+                o3 := format('$%s\pi\,\text{cm}^2$', g);
                 e_txt := case lang
-                    when 'de' then format('Der Radius beträgt $r = \frac{d}{2} = %s\text{ cm}$. Damit gilt $A = \pi r^2 = \pi \cdot %s^2 = %s\pi\text{ cm}^2$.', g, g, g * g)
-                    when 'en' then format('The radius is $r = \frac{d}{2} = %s\text{ cm}$. Thus $A = \pi r^2 = \pi \cdot %s^2 = %s\pi\text{ cm}^2$.', g, g, g * g)
-                    else format('Радиус равен $r = \frac{d}{2} = %s\text{ cm}$. Тогда $S = \pi r^2 = \pi \cdot %s^2 = %s\pi\text{ cm}^2$.', g, g, g * g)
+                    when 'de' then format('Der Radius beträgt $r = \frac{d}{2} = %s\,\text{cm}$. Damit gilt $A = \pi r^2 = \pi \cdot %s^2 = %s\pi\,\text{cm}^2$.', g, g, g * g)
+                    when 'en' then format('The radius is $r = \frac{d}{2} = %s\,\text{cm}$. Thus $A = \pi r^2 = \pi \cdot %s^2 = %s\pi\,\text{cm}^2$.', g, g, g * g)
+                    else format('Радиус равен $r = \frac{d}{2} = %s\,\text{cm}$. Тогда $S = \pi r^2 = \pi \cdot %s^2 = %s\pi\,\text{cm}^2$.', g, g, g * g)
                 end;
             when 6 then
                 g := a + 1;
                 ans := 6 * g * g;
                 p_txt := case lang
-                    when 'de' then format('Ein Würfel hat die Kantenlänge $s = %s\text{ cm}$. Berechne seinen Oberflächeninhalt $O$.', g)
-                    when 'en' then format('A cube has an edge length of $s = %s\text{ cm}$. Calculate its surface area $S$.', g)
-                    else format('Длина ребра куба равна $a = %s\text{ cm}$. Найди площадь его поверхности $S$.', g)
+                    when 'de' then format('Ein Würfel hat die Kantenlänge $s = %s\,\text{cm}$. Berechne seinen Oberflächeninhalt $O$.', g)
+                    when 'en' then format('A cube has an edge length of $s = %s\,\text{cm}$. Calculate its surface area $S$.', g)
+                    else format('Длина ребра куба равна $a = %s\,\text{cm}$. Найди площадь его поверхности $S$.', g)
                 end;
-                f_txt := format('$s = %s\text{ cm}$', g);
-                c_txt := format('$%s\text{ cm}^2$', ans);
-                o1 := format('$%s\text{ cm}^2$', 4 * g * g);
-                o2 := format('$%s\text{ cm}^2$', 5 * g * g);
-                o3 := format('$%s\text{ cm}^2$', g * g);
+                f_txt := format('$s = %s\,\text{cm}$', g);
+                c_txt := format('$%s\,\text{cm}^2$', ans);
+                o1 := format('$%s\,\text{cm}^2$', 4 * g * g);
+                o2 := format('$%s\,\text{cm}^2$', 5 * g * g);
+                o3 := format('$%s\,\text{cm}^2$', g * g);
                 e_txt := case lang
-                    when 'de' then format('Ein Würfel besteht aus $6$ quadratischen Seitenflächen. Also gilt $O = 6 \cdot s^2 = 6 \cdot %s^2 = 6 \cdot %s = %s\text{ cm}^2$.', g, g * g, ans)
-                    when 'en' then format('A cube has $6$ congruent square faces. So $S = 6s^2 = 6 \cdot %s^2 = 6 \cdot %s = %s\text{ cm}^2$.', g, g * g, ans)
-                    else format('У куба $6$ равных квадратных граней. Поэтому $S = 6a^2 = 6 \cdot %s^2 = 6 \cdot %s = %s\text{ cm}^2$.', g, g * g, ans)
+                    when 'de' then format('Ein Würfel besteht aus $6$ quadratischen Seitenflächen. Also gilt $O = 6 \cdot s^2 = 6 \cdot %s^2 = 6 \cdot %s = %s\,\text{cm}^2$.', g, g * g, ans)
+                    when 'en' then format('A cube has $6$ congruent square faces. So $S = 6s^2 = 6 \cdot %s^2 = 6 \cdot %s = %s\,\text{cm}^2$.', g, g * g, ans)
+                    else format('У куба $6$ равных квадратных граней. Поэтому $S = 6a^2 = 6 \cdot %s^2 = 6 \cdot %s = %s\,\text{cm}^2$.', g, g * g, ans)
                 end;
             when 7 then
                 g := a * b + a * c + b * c;
                 ans := 2 * g;
                 p_txt := case lang
-                    when 'de' then format('Ein Quader hat die Kantenlängen $a = %s\text{ cm}$, $b = %s\text{ cm}$ und $c = %s\text{ cm}$. Berechne den Oberflächeninhalt $O$.', a, b, c)
-                    when 'en' then format('A cuboid has dimensions $a = %s\text{ cm}$, $b = %s\text{ cm}$, and $c = %s\text{ cm}$. Calculate its surface area $S$.', a, b, c)
-                    else format('Измерения прямоугольного параллелепипеда равны $a = %s\text{ cm}$, $b = %s\text{ cm}$ и $c = %s\text{ cm}$. Найди площадь его поверхности $S$.', a, b, c)
+                    when 'de' then format('Ein Quader hat die Kantenlängen $a = %s\,\text{cm}$, $b = %s\,\text{cm}$ und $c = %s\,\text{cm}$. Berechne den Oberflächeninhalt $O$.', a, b, c)
+                    when 'en' then format('A cuboid has dimensions $a = %s\,\text{cm}$, $b = %s\,\text{cm}$, and $c = %s\,\text{cm}$. Calculate its surface area $S$.', a, b, c)
+                    else format('Измерения прямоугольного параллелепипеда равны $a = %s\,\text{cm}$, $b = %s\,\text{cm}$ и $c = %s\,\text{cm}$. Найди площадь его поверхности $S$.', a, b, c)
                 end;
                 f_txt := format('$O = 2 \cdot (%s \cdot %s + %s \cdot %s + %s \cdot %s)$', a, b, a, c, b, c);
-                c_txt := format('$%s\text{ cm}^2$', ans);
-                o1 := format('$%s\text{ cm}^2$', g);
-                o2 := format('$%s\text{ cm}^2$', ans + 2 * b * c);
-                o3 := format('$%s\text{ cm}^2$', 4 * g);
+                c_txt := format('$%s\,\text{cm}^2$', ans);
+                o1 := format('$%s\,\text{cm}^2$', g);
+                o2 := format('$%s\,\text{cm}^2$', ans + 2 * b * c);
+                o3 := format('$%s\,\text{cm}^2$', 4 * g);
                 e_txt := case lang
-                    when 'de' then format('Für den Quader gilt $O = 2(ab + ac + bc) = 2(%s + %s + %s) = 2 \cdot %s = %s\text{ cm}^2$.', a * b, a * c, b * c, g, ans)
-                    when 'en' then format('For a cuboid, $S = 2(ab + ac + bc) = 2(%s + %s + %s) = 2 \cdot %s = %s\text{ cm}^2$.', a * b, a * c, b * c, g, ans)
-                    else format('Площадь поверхности равна $S = 2(ab + ac + bc) = 2(%s + %s + %s) = 2 \cdot %s = %s\text{ cm}^2$.', a * b, a * c, b * c, g, ans)
+                    when 'de' then format('Für den Quader gilt $O = 2(ab + ac + bc) = 2(%s + %s + %s) = 2 \cdot %s = %s\,\text{cm}^2$.', a * b, a * c, b * c, g, ans)
+                    when 'en' then format('For a cuboid, $S = 2(ab + ac + bc) = 2(%s + %s + %s) = 2 \cdot %s = %s\,\text{cm}^2$.', a * b, a * c, b * c, g, ans)
+                    else format('Площадь поверхности равна $S = 2(ab + ac + bc) = 2(%s + %s + %s) = 2 \cdot %s = %s\,\text{cm}^2$.', a * b, a * c, b * c, g, ans)
                 end;
             when 8 then
                 ans := a * b * (c + 1);
                 p_txt := case lang
-                    when 'de' then format('Ein gerades dreiseitiges Prisma hat als Grundfläche ein rechtwinkliges Dreieck mit den Katheten $%s\text{ cm}$ und $%s\text{ cm}$. Die Körperhöhe beträgt $h = %s\text{ cm}$. Berechne das Volumen $V$.', 2 * a, b, c + 1)
-                    when 'en' then format('A right triangular prism has a right-triangle base with legs $%s\text{ cm}$ and $%s\text{ cm}$. The height of the prism is $h = %s\text{ cm}$. Calculate its volume $V$.', 2 * a, b, c + 1)
-                    else format('В основании прямой призмы лежит прямоугольный треугольник с катетами $%s\text{ cm}$ и $%s\text{ cm}$, а высота призмы равна $h = %s\text{ cm}$. Найди объём призмы $V$.', 2 * a, b, c + 1)
+                    when 'de' then format('Ein gerades dreiseitiges Prisma hat als Grundfläche ein rechtwinkliges Dreieck mit den Katheten $%s\,\text{cm}$ und $%s\,\text{cm}$. Die Körperhöhe beträgt $h = %s\,\text{cm}$. Berechne das Volumen $V$.', 2 * a, b, c + 1)
+                    when 'en' then format('A right triangular prism has a right-triangle base with legs $%s\,\text{cm}$ and $%s\,\text{cm}$. The height of the prism is $h = %s\,\text{cm}$. Calculate its volume $V$.', 2 * a, b, c + 1)
+                    else format('В основании прямой призмы лежит прямоугольный треугольник с катетами $%s\,\text{cm}$ и $%s\,\text{cm}$, а высота призмы равна $h = %s\,\text{cm}$. Найди объём призмы $V$.', 2 * a, b, c + 1)
                 end;
-                f_txt := format('$G = \frac{1}{2} \cdot %s \cdot %s,\quad h = %s\text{ cm}$', 2 * a, b, c + 1);
-                c_txt := format('$%s\text{ cm}^3$', ans);
-                o1 := format('$%s\text{ cm}^3$', 2 * ans);
-                o2 := format('$%s\text{ cm}^3$', a * b * c);
-                o3 := format('$%s\text{ cm}^3$', a * b * (c + 2));
+                f_txt := format('$G = \frac{1}{2} \cdot %s \cdot %s,\quad h = %s\,\text{cm}$', 2 * a, b, c + 1);
+                c_txt := format('$%s\,\text{cm}^3$', ans);
+                o1 := format('$%s\,\text{cm}^3$', 2 * ans);
+                o2 := format('$%s\,\text{cm}^3$', a * b * c);
+                o3 := format('$%s\,\text{cm}^3$', a * b * (c + 2));
                 e_txt := case lang
-                    when 'de' then format('Grundfläche $G = \frac{1}{2} \cdot %s \cdot %s = %s\text{ cm}^2$. Das Volumen ist $V = G \cdot h = %s \cdot %s = %s\text{ cm}^3$.', 2 * a, b, a * b, a * b, c + 1, ans)
-                    when 'en' then format('Base area $B = \frac{1}{2} \cdot %s \cdot %s = %s\text{ cm}^2$. Then $V = B \cdot h = %s \cdot %s = %s\text{ cm}^3$.', 2 * a, b, a * b, a * b, c + 1, ans)
-                    else format('Площадь основания $S_{\text{осн}} = \frac{1}{2} \cdot %s \cdot %s = %s\text{ cm}^2$. Тогда объём $V = %s \cdot %s = %s\text{ cm}^3$.', 2 * a, b, a * b, a * b, c + 1, ans)
+                    when 'de' then format('Grundfläche $G = \frac{1}{2} \cdot %s \cdot %s = %s\,\text{cm}^2$. Das Volumen ist $V = G \cdot h = %s \cdot %s = %s\,\text{cm}^3$.', 2 * a, b, a * b, a * b, c + 1, ans)
+                    when 'en' then format('Base area $B = \frac{1}{2} \cdot %s \cdot %s = %s\,\text{cm}^2$. Then $V = B \cdot h = %s \cdot %s = %s\,\text{cm}^3$.', 2 * a, b, a * b, a * b, c + 1, ans)
+                    else format('Площадь основания $S_{\text{осн}} = \frac{1}{2} \cdot %s \cdot %s = %s\,\text{cm}^2$. Тогда объём $V = %s \cdot %s = %s\,\text{cm}^3$.', 2 * a, b, a * b, a * b, c + 1, ans)
                 end;
             when 9 then
                 g := a + 1;
                 ans := g * g * b;
                 p_txt := case lang
-                    when 'de' then format('Ein Zylinder hat den Radius $r = %s\text{ cm}$ und die Höhe $h = %s\text{ cm}$. Gib das exakte Volumen $V$ in Abhängigkeit von $\pi$ an.', g, b)
-                    when 'en' then format('A cylinder has a radius of $r = %s\text{ cm}$ and a height of $h = %s\text{ cm}$. Find its exact volume $V$ in terms of $\pi$.', g, b)
-                    else format('Радиус цилиндра равен $r = %s\text{ cm}$, а высота — $h = %s\text{ cm}$. Найди точный объём цилиндра $V$ через $\pi$.', g, b)
+                    when 'de' then format('Ein Zylinder hat den Radius $r = %s\,\text{cm}$ und die Höhe $h = %s\,\text{cm}$. Gib das exakte Volumen $V$ in Abhängigkeit von $\pi$ an.', g, b)
+                    when 'en' then format('A cylinder has a radius of $r = %s\,\text{cm}$ and a height of $h = %s\,\text{cm}$. Find its exact volume $V$ in terms of $\pi$.', g, b)
+                    else format('Радиус цилиндра равен $r = %s\,\text{cm}$, а высота — $h = %s\,\text{cm}$. Найди точный объём цилиндра $V$ через $\pi$.', g, b)
                 end;
                 f_txt := format('$V = \pi \cdot %s^2 \cdot %s$', g, b);
-                c_txt := format('$%s\pi\text{ cm}^3$', ans);
-                o1 := format('$%s\pi\text{ cm}^3$', 2 * g * b);
-                o2 := format('$%s\pi\text{ cm}^3$', 2 * ans);
-                o3 := format('$%s\pi\text{ cm}^3$', 4 * ans);
+                c_txt := format('$%s\pi\,\text{cm}^3$', ans);
+                o1 := format('$%s\pi\,\text{cm}^3$', 2 * g * b);
+                o2 := format('$%s\pi\,\text{cm}^3$', 2 * ans);
+                o3 := format('$%s\pi\,\text{cm}^3$', 4 * ans);
                 e_txt := case lang
-                    when 'de' then format('Für das Zylindervolumen gilt $V = \pi r^2 h = \pi \cdot %s^2 \cdot %s = %s \cdot %s \cdot \pi = %s\pi\text{ cm}^3$.', g, b, g * g, b, ans)
-                    when 'en' then format('The cylinder volume is $V = \pi r^2 h = \pi \cdot %s^2 \cdot %s = %s \cdot %s \cdot \pi = %s\pi\text{ cm}^3$.', g, b, g * g, b, ans)
-                    else format('Объём цилиндра равен $V = \pi r^2 h = \pi \cdot %s^2 \cdot %s = %s \cdot %s \cdot \pi = %s\pi\text{ cm}^3$.', g, b, g * g, b, ans)
+                    when 'de' then format('Für das Zylindervolumen gilt $V = \pi r^2 h = \pi \cdot %s^2 \cdot %s = %s \cdot %s \cdot \pi = %s\pi\,\text{cm}^3$.', g, b, g * g, b, ans)
+                    when 'en' then format('The cylinder volume is $V = \pi r^2 h = \pi \cdot %s^2 \cdot %s = %s \cdot %s \cdot \pi = %s\pi\,\text{cm}^3$.', g, b, g * g, b, ans)
+                    else format('Объём цилиндра равен $V = \pi r^2 h = \pi \cdot %s^2 \cdot %s = %s \cdot %s \cdot \pi = %s\pi\,\text{cm}^3$.', g, b, g * g, b, ans)
                 end;
             when 10 then
                 g := a + 1;
                 ans := g * g * c;
                 p_txt := case lang
-                    when 'de' then format('Eine quadratische Pyramide hat die Grundkante $a = %s\text{ cm}$ und die Höhe $h = %s\text{ cm}$. Berechne das Volumen $V$.', g, 3 * c)
-                    when 'en' then format('A square pyramid has a base side of $s = %s\text{ cm}$ and a height of $h = %s\text{ cm}$. Calculate its volume $V$.', g, 3 * c)
-                    else format('Правильная четырёхугольная пирамида имеет сторону квадратного основания $a = %s\text{ cm}$ и высоту $h = %s\text{ cm}$. Найди её объём $V$.', g, 3 * c)
+                    when 'de' then format('Eine quadratische Pyramide hat die Grundkante $a = %s\,\text{cm}$ und die Höhe $h = %s\,\text{cm}$. Berechne das Volumen $V$.', g, 3 * c)
+                    when 'en' then format('A square pyramid has a base side of $s = %s\,\text{cm}$ and a height of $h = %s\,\text{cm}$. Calculate its volume $V$.', g, 3 * c)
+                    else format('Правильная четырёхугольная пирамида имеет сторону квадратного основания $a = %s\,\text{cm}$ и высоту $h = %s\,\text{cm}$. Найди её объём $V$.', g, 3 * c)
                 end;
                 f_txt := format('$V = \frac{1}{3} \cdot %s^2 \cdot %s$', g, 3 * c);
-                c_txt := format('$%s\text{ cm}^3$', ans);
-                o1 := format('$%s\text{ cm}^3$', 3 * ans);
-                o2 := format('$%s\text{ cm}^3$', g * c);
-                o3 := format('$%s\text{ cm}^3$', 2 * g * c);
+                c_txt := format('$%s\,\text{cm}^3$', ans);
+                o1 := format('$%s\,\text{cm}^3$', 3 * ans);
+                o2 := format('$%s\,\text{cm}^3$', g * c);
+                o3 := format('$%s\,\text{cm}^3$', 2 * g * c);
                 e_txt := case lang
-                    when 'de' then format('Grundfläche $G = %s^2 = %s\text{ cm}^2$. Damit ist $V = \frac{1}{3} \cdot G \cdot h = \frac{1}{3} \cdot %s \cdot %s = %s\text{ cm}^3$.', g, g * g, g * g, 3 * c, ans)
-                    when 'en' then format('Base area $B = %s^2 = %s\text{ cm}^2$. Thus $V = \frac{1}{3} \cdot B \cdot h = \frac{1}{3} \cdot %s \cdot %s = %s\text{ cm}^3$.', g, g * g, g * g, 3 * c, ans)
-                    else format('Площадь основания $S_{\text{осн}} = %s^2 = %s\text{ cm}^2$. Тогда $V = \frac{1}{3} \cdot %s \cdot %s = %s\text{ cm}^3$.', g, g * g, g * g, 3 * c, ans)
+                    when 'de' then format('Grundfläche $G = %s^2 = %s\,\text{cm}^2$. Damit ist $V = \frac{1}{3} \cdot G \cdot h = \frac{1}{3} \cdot %s \cdot %s = %s\,\text{cm}^3$.', g, g * g, g * g, 3 * c, ans)
+                    when 'en' then format('Base area $B = %s^2 = %s\,\text{cm}^2$. Thus $V = \frac{1}{3} \cdot B \cdot h = \frac{1}{3} \cdot %s \cdot %s = %s\,\text{cm}^3$.', g, g * g, g * g, 3 * c, ans)
+                    else format('Площадь основания $S_{\text{осн}} = %s^2 = %s\,\text{cm}^2$. Тогда $V = \frac{1}{3} \cdot %s \cdot %s = %s\,\text{cm}^3$.', g, g * g, g * g, 3 * c, ans)
                 end;
             else
                 ans := 10000 * a + 100 * b;
                 p_txt := case lang
-                    when 'de' then format('Rechne den Flächeninhalt $%s\text{ m}^2 + %s\text{ dm}^2$ in $\text{cm}^2$ um.', a, b)
-                    when 'en' then format('Convert the area $%s\text{ m}^2 + %s\text{ dm}^2$ into $\text{cm}^2$.', a, b)
-                    else format('Переведи площадь $%s\text{ m}^2 + %s\text{ dm}^2$ в $\text{cm}^2$.', a, b)
+                    when 'de' then format('Rechne den Flächeninhalt $%s\,\text{m}^2 + %s\,\text{dm}^2$ in $\text{cm}^2$ um.', a, b)
+                    when 'en' then format('Convert the area $%s\,\text{m}^2 + %s\,\text{dm}^2$ into $\text{cm}^2$.', a, b)
+                    else format('Переведи площадь $%s\,\text{m}^2 + %s\,\text{dm}^2$ в $\text{cm}^2$.', a, b)
                 end;
-                f_txt := format('$%s\text{ m}^2 + %s\text{ dm}^2 = \text{? }\text{cm}^2$', a, b);
-                c_txt := format('$%s\text{ cm}^2$', ans);
-                o1 := format('$%s\text{ cm}^2$', 100 * a + 10 * b);
-                o2 := format('$%s\text{ cm}^2$', 1000 * a + 100 * b);
-                o3 := format('$%s\text{ cm}^2$', 10000 * a + 10 * b);
+                f_txt := format('$%s\,\text{m}^2 + %s\,\text{dm}^2 = \text{? }\text{cm}^2$', a, b);
+                c_txt := format('$%s\,\text{cm}^2$', ans);
+                o1 := format('$%s\,\text{cm}^2$', 100 * a + 10 * b);
+                o2 := format('$%s\,\text{cm}^2$', 1000 * a + 100 * b);
+                o3 := format('$%s\,\text{cm}^2$', 10000 * a + 10 * b);
                 e_txt := case lang
-                    when 'de' then format('Es gilt $1\text{ m}^2 = 10000\text{ cm}^2$ und $1\text{ dm}^2 = 100\text{ cm}^2$. Also ergibt sich $%s \cdot 10000 + %s \cdot 100 = %s\text{ cm}^2$.', a, b, ans)
-                    when 'en' then format('Since $1\text{ m}^2 = 10000\text{ cm}^2$ and $1\text{ dm}^2 = 100\text{ cm}^2$, we obtain $%s \cdot 10000 + %s \cdot 100 = %s\text{ cm}^2$.', a, b, ans)
-                    else format('Так как $1\text{ m}^2 = 10000\text{ cm}^2$ и $1\text{ dm}^2 = 100\text{ cm}^2$, получаем $%s \cdot 10000 + %s \cdot 100 = %s\text{ cm}^2$.', a, b, ans)
+                    when 'de' then format('Es gilt $1\,\text{m}^2 = 10000\,\text{cm}^2$ und $1\,\text{dm}^2 = 100\,\text{cm}^2$. Also ergibt sich $%s \cdot 10000 + %s \cdot 100 = %s\,\text{cm}^2$.', a, b, ans)
+                    when 'en' then format('Since $1\,\text{m}^2 = 10000\,\text{cm}^2$ and $1\,\text{dm}^2 = 100\,\text{cm}^2$, we obtain $%s \cdot 10000 + %s \cdot 100 = %s\,\text{cm}^2$.', a, b, ans)
+                    else format('Так как $1\,\text{m}^2 = 10000\,\text{cm}^2$ и $1\,\text{dm}^2 = 100\,\text{cm}^2$, получаем $%s \cdot 10000 + %s \cdot 100 = %s\,\text{cm}^2$.', a, b, ans)
                 end;
         end case;
     elsif topic_kind = 'terme' then
@@ -1224,11 +1224,14 @@ begin
                 end;
             when 10 then
                 p_txt := case lang
-                    when 'de' then format('Ein Rechteck hat die Seitenlängen $(%sx + %s)\text{ cm}$ und $(%sx + %s)\text{ cm}$. Gib einen vereinfachten Term für den Umfang (in $\text{cm}$) an.', a, b, c, d)
-                    when 'en' then format('A rectangle has side lengths $(%sx + %s)\text{ cm}$ and $(%sx + %s)\text{ cm}$. Find a simplified expression for its perimeter (in $\text{cm}$).', a, b, c, d)
-                    else format('Стороны прямоугольника равны $(%sx + %s)\text{ cm}$ и $(%sx + %s)\text{ cm}$. Запиши упрощённое выражение для его периметра (в $\text{cm}$).', a, b, c, d)
+                    when 'de' then format('Ein Rechteck hat die Seitenlängen $(%sx + %s)\,\text{cm}$ und $(%sx + %s)\,\text{cm}$. Gib einen vereinfachten Term für den Umfang (in $\text{cm}$) an.', a, b, c, d)
+                    when 'en' then format('A rectangle has side lengths $(%sx + %s)\,\text{cm}$ and $(%sx + %s)\,\text{cm}$. Find a simplified expression for its perimeter (in $\text{cm}$).', a, b, c, d)
+                    else format('Стороны прямоугольника равны $(%sx + %s)\,\text{cm}$ и $(%sx + %s)\,\text{cm}$. Запиши упрощённое выражение для его периметра (в $\text{cm}$).', a, b, c, d)
                 end;
-                f_txt := format('$U = 2 \cdot \big((%sx + %s) + (%sx + %s)\big)$', a, b, c, d);
+                f_txt := case lang
+                    when 'de' then format('$U = 2 \cdot \big((%sx + %s) + (%sx + %s)\big)$', a, b, c, d)
+                    else format('$P = 2 \cdot \big((%sx + %s) + (%sx + %s)\big)$', a, b, c, d)
+                end;
                 c_txt := format('$%sx + %s$', 2 * (a + c), 2 * (b + d));
                 o1 := format('$%sx + %s$', a + c, b + d);
                 o2 := format('$%sx + %s$', 2 * (a + c), b + d);
@@ -1413,9 +1416,9 @@ begin
                 end;
                 f_txt := format('$%s(x + %s) = %sx + %s$', a, b, a, a * b + c);
                 c_txt := case lang
-                    when 'de' then '$\text{keine Lösung}$'
-                    when 'en' then '$\text{no solution}$'
-                    else '$\text{нет решений}$'
+                    when 'de' then '$\mathbb{L} = \emptyset\;(\text{keine Lösung})$'
+                    when 'en' then '$\emptyset\;(\text{no solution})$'
+                    else '$\emptyset\;(\text{нет решений})$'
                 end;
                 o1 := case lang
                     when 'de' then '$\text{unendlich viele Lösungen}$'

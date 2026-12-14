@@ -206,10 +206,13 @@ export function generateLessonBonusQuestion(lesson: Lesson, lang: AppLanguage): 
           'Найди площадь прямоугольника и введи число:',
           lang
         ),
-        formula: `$a = ${len}\\text{ cm},\\quad b = ${w}\\text{ cm},\\quad A = \\text{?}$`,
+        formula:
+          lang === 'ru'
+            ? `$a = ${len}\\,\\text{см},\\quad b = ${w}\\,\\text{см},\\quad S = \\text{?}$`
+            : `$a = ${len}\\,\\text{cm},\\quad b = ${w}\\,\\text{cm},\\quad A = \\text{?}$`,
         options: [],
         correctAnswer: String(area),
-        acceptedAnswers: [String(area), `${area} cm²`, `${area}cm²`],
+        acceptedAnswers: [String(area), `${area} cm²`, `${area}cm²`, `${area} см²`, `${area}см²`],
         hint: tr(
           'Der Flächeninhalt eines Rechtecks ist Länge mal Breite ($A = a \\cdot b$).',
           'Rectangle area is length times width ($A = a \\cdot b$).',
@@ -217,9 +220,9 @@ export function generateLessonBonusQuestion(lesson: Lesson, lang: AppLanguage): 
           lang
         ),
         explanation: tr(
-          `$A = ${len} \\cdot ${w} = ${area}\\text{ cm}^2$.`,
-          `$A = ${len} \\cdot ${w} = ${area}\\text{ cm}^2$.`,
-          `$S = ${len} \\cdot ${w} = ${area}\\text{ cm}^2$.`,
+          `$A = ${len} \\cdot ${w} = ${area}\\,\\text{cm}^2$.`,
+          `$A = ${len} \\cdot ${w} = ${area}\\,\\text{cm}^2$.`,
+          `$S = ${len} \\cdot ${w} = ${area}\\,\\text{см}^2$.`,
           lang
         ),
       };
@@ -324,9 +327,9 @@ export function generateLessonBonusQuestion(lesson: Lesson, lang: AppLanguage): 
         isBonusStep: true,
         inputType: 'text',
         prompt: tr(
-          'Welchen kleinsten y-Wert nimmt die nach oben geöffnete Parabel an?',
-          'What is the minimum y-value of this upward-opening parabola?',
-          'Чему равно наименьшее значение y этой параболы?',
+          'Welchen kleinsten $y$-Wert nimmt die nach oben geöffnete Parabel an?',
+          'What is the minimum $y$-value of this upward-opening parabola?',
+          'Чему равно наименьшее значение $y$ этой параболы?',
           lang
         ),
         formula: `$f(x) = (x - ${a})^2 + ${yMin}$`,
@@ -447,6 +450,7 @@ export function generateLessonBonusQuestion(lesson: Lesson, lang: AppLanguage): 
     default: {
       const n = (((h % 4) + 2) * 10); // 20, 30, 40, 50
       const pDec = ((h >> 2) % 3) + 2; // 0.2, 0.3, 0.4
+      const pStr = lang === 'en' ? `0.${pDec}` : `0{,}${pDec}`;
       const mu = (n * pDec) / 10;
       return {
         isBonusStep: true,
@@ -457,7 +461,7 @@ export function generateLessonBonusQuestion(lesson: Lesson, lang: AppLanguage): 
           'Вычисли математическое ожидание $\\mu = n \\cdot p$ биномиального распределения:',
           lang
         ),
-        formula: `$n = ${n},\\quad p = 0.${pDec},\\quad \\mu = \\text{?}$`,
+        formula: `$n = ${n},\\quad p = ${pStr},\\quad \\mu = \\text{?}$`,
         options: [],
         correctAnswer: String(mu),
         acceptedAnswers: [String(mu)],
@@ -468,9 +472,9 @@ export function generateLessonBonusQuestion(lesson: Lesson, lang: AppLanguage): 
           lang
         ),
         explanation: tr(
-          `$\\mu = ${n} \\cdot 0.${pDec} = ${mu}$.`,
-          `$\\mu = ${n} \\cdot 0.${pDec} = ${mu}$.`,
-          `$\\mu = ${n} \\cdot 0.${pDec} = ${mu}$.`,
+          `$\\mu = ${n} \\cdot ${pStr} = ${mu}$.`,
+          `$\\mu = ${n} \\cdot ${pStr} = ${mu}$.`,
+          `$\\mu = ${n} \\cdot ${pStr} = ${mu}$.`,
           lang
         ),
       };

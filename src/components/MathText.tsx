@@ -148,7 +148,7 @@ export function toLatex(input: string | number | null | undefined): string {
   s = s.replace(/€/g, '\\,\\text{EURSYMBOL}');
   s = s.replace(/\bcm³/g, '\\,\\text{cm}^{3}');
   s = s.replace(/\bcm²/g, '\\,\\text{cm}^{2}');
-  s = s.replace(/(?<!\\text\{)\bcm\b/g, '\\,\\text{cm}');
+  s = s.replace(/(?<!\\text\{\s*)\bcm\b/g, '\\,\\text{cm}');
 
   // Binomial & German trig fraction labels
   s = s.replace(/\(\s*([A-Za-z0-9]+)\s+über\s+([A-Za-z0-9]+)\s*\)/gi, '\\binom{$1}{$2}');

@@ -715,14 +715,14 @@ begin
           o2 := format('$%s$', ans + 1);
           o3 := format('$%s$', b * (d + 2));
           if lang = 'de' then
-            p_txt := format('Beim Vierstreckensatz mit Zentrum $Z$ gilt $\overline{ZA} = %s\,\text{cm}$, $\overline{ZA''} = %s\,\text{cm}$ und $\overline{ZB} = %s\,\text{cm}$. Berechne $\overline{ZB''}$ in $\text{cm}$.', c, g, b);
-            e_txt := format('Der Streckungsfaktor beträgt $k = \frac{%s}{%s} = %s$. Damit ist $\overline{ZB''} = %s \cdot %s = %s\,\text{cm}$.', g, c, d + 1, d + 1, b, ans);
+            p_txt := format('Beim Vierstreckensatz mit Zentrum $Z$ und $AB \parallel A''B''$ gilt $\overline{ZA} = %s\,\text{cm}$, $\overline{ZA''} = %s\,\text{cm}$ und $\overline{ZB} = %s\,\text{cm}$. Berechne $\overline{ZB''}$ in $\text{cm}$.', c, g, b);
+            e_txt := format('Da $AB \parallel A''B''$ gilt, beträgt der Streckungsfaktor $k = \frac{%s}{%s} = %s$. Damit ist $\overline{ZB''} = %s \cdot %s = %s\,\text{cm}$.', g, c, d + 1, d + 1, b, ans);
           elsif lang = 'en' then
-            p_txt := format('In an intercept theorem configuration centered at $Z$, we have $ZA = %s\,\text{cm}$, $ZA'' = %s\,\text{cm}$, and $ZB = %s\,\text{cm}$. Find $ZB''$ in $\text{cm}$.', c, g, b);
-            e_txt := format('The scale factor is $k = \frac{%s}{%s} = %s$. Thus $ZB'' = %s \cdot %s = %s\,\text{cm}$.', g, c, d + 1, d + 1, b, ans);
+            p_txt := format('In an intercept theorem configuration centered at $Z$ with $AB \parallel A''B''$, we have $ZA = %s\,\text{cm}$, $ZA'' = %s\,\text{cm}$, and $ZB = %s\,\text{cm}$. Find $ZB''$ in $\text{cm}$.', c, g, b);
+            e_txt := format('Since $AB \parallel A''B''$, the scale factor is $k = \frac{%s}{%s} = %s$. Thus $ZB'' = %s \cdot %s = %s\,\text{cm}$.', g, c, d + 1, d + 1, b, ans);
           else
-            p_txt := format('По теореме о пропорциональных отрезках с центром $Z$ дано: $ZA = %s\,\text{см}$, $ZA'' = %s\,\text{см}$ и $ZB = %s\,\text{см}$. Найдите $ZB''$ в $\text{см}$.', c, g, b);
-            e_txt := format('Коэффициент подобия равен $k = \frac{%s}{%s} = %s$. Тогда $ZB'' = %s \cdot %s = %s\,\text{см}$.', g, c, d + 1, d + 1, b, ans);
+            p_txt := format('По теореме о пропорциональных отрезках с центром $Z$ и $AB \parallel A''B''$ дано: $ZA = %s\,\text{см}$, $ZA'' = %s\,\text{см}$ и $ZB = %s\,\text{см}$. Найдите $ZB''$ в $\text{см}$.', c, g, b);
+            e_txt := format('Так как $AB \parallel A''B''$, коэффициент подобия равен $k = \frac{%s}{%s} = %s$. Тогда $ZB'' = %s \cdot %s = %s\,\text{см}$.', g, c, d + 1, d + 1, b, ans);
           end if;
 
         when 8 then
@@ -781,11 +781,11 @@ begin
 
         when 9 then
           ans := a * a * d;
-          f_txt := format('$V = \frac{1}{3}\pi r^2 h, \quad r = %s, \quad h = %s$', a, 3 * d);
-          c_txt := format('$%s\pi$', ans);
-          o1 := format('$%s\pi$', a * d);
-          o2 := format('$%s\pi$', 2 * ans);
-          o3 := format('$%s\pi$', 3 * ans);
+          f_txt := format('$V = \frac{1}{3}\pi r^2 h, \quad r = %s\,\text{%s}, \quad h = %s\,\text{%s}$', a, case when lang = 'ru' then 'см' else 'cm' end, 3 * d, case when lang = 'ru' then 'см' else 'cm' end);
+          c_txt := format('$%s\pi\,\text{%s}^3$', ans, case when lang = 'ru' then 'см' else 'cm' end);
+          o1 := format('$%s\pi\,\text{%s}^3$', a * d, case when lang = 'ru' then 'см' else 'cm' end);
+          o2 := format('$%s\pi\,\text{%s}^3$', 2 * ans, case when lang = 'ru' then 'см' else 'cm' end);
+          o3 := format('$%s\pi\,\text{%s}^3$', 3 * ans, case when lang = 'ru' then 'см' else 'cm' end);
           if lang = 'de' then
             p_txt := format('Berechne das Volumen $V$ eines Kreiskegels mit Radius $r = %s\,\text{cm}$ und Höhe $h = %s\,\text{cm}$ als Vielfaches von $\pi$.', a, 3 * d);
             e_txt := format('Mit der Kegelformel $V = \frac{1}{3}\pi r^2 h$ ergibt sich $V = \frac{1}{3}\pi \cdot %s^2 \cdot %s = \frac{1}{3}\pi \cdot %s \cdot %s = %s\pi\,\text{cm}^3$.', a, 3 * d, a * a, 3 * d, ans);
@@ -799,11 +799,11 @@ begin
 
         when 10 then
           ans := 36 * d * d * d;
-          f_txt := format('$V = \frac{4}{3}\pi r^3, \quad r = %s$', 3 * d);
-          c_txt := format('$%s\pi$', ans);
-          o1 := format('$%s\pi$', 9 * d * d * d);
-          o2 := format('$%s\pi$', 27 * d * d * d);
-          o3 := format('$%s\pi$', 108 * d * d * d);
+          f_txt := format('$V = \frac{4}{3}\pi r^3, \quad r = %s\,\text{%s}$', 3 * d, case when lang = 'ru' then 'см' else 'cm' end);
+          c_txt := format('$%s\pi\,\text{%s}^3$', ans, case when lang = 'ru' then 'см' else 'cm' end);
+          o1 := format('$%s\pi\,\text{%s}^3$', 9 * d * d * d, case when lang = 'ru' then 'см' else 'cm' end);
+          o2 := format('$%s\pi\,\text{%s}^3$', 27 * d * d * d, case when lang = 'ru' then 'см' else 'cm' end);
+          o3 := format('$%s\pi\,\text{%s}^3$', 108 * d * d * d, case when lang = 'ru' then 'см' else 'cm' end);
           if lang = 'de' then
             p_txt := format('Berechne das Volumen $V$ einer Kugel mit Radius $r = %s\,\text{cm}$ als Vielfaches von $\pi$.', 3 * d);
             e_txt := format('Die Kugelformel liefert $V = \frac{4}{3}\pi r^3 = \frac{4}{3}\pi \cdot %s^3 = \frac{4}{3}\pi \cdot %s = %s\pi\,\text{cm}^3$.', 3 * d, 27 * d * d * d, ans);
@@ -889,56 +889,56 @@ begin
           end if;
 
         when 1 then
-          f_txt := format('$p = +%s\%%$', a);
-          c_txt := format('$q = 1.0%s$', a);
-          o1 := format('$q = 0.0%s$', a);
-          o2 := format('$q = 1.%s$', a);
-          o3 := format('$q = 0.9%s$', 10 - a);
+          f_txt := format('$p = +%s\,\%%$', a);
+          c_txt := format('$q = 1%s0%s$', case when lang = 'en' then '.' else '{,}' end, a);
+          o1 := format('$q = 0%s0%s$', case when lang = 'en' then '.' else '{,}' end, a);
+          o2 := format('$q = 1%s%s$', case when lang = 'en' then '.' else '{,}' end, a);
+          o3 := format('$q = 0%s9%s$', case when lang = 'en' then '.' else '{,}' end, 10 - a);
           if lang = 'de' then
-            p_txt := format('Eine Größe wächst pro Jahr um $%s\%%$. Wie lautet der Wachstumsfaktor $q$?', a);
-            e_txt := format('Für den Wachstumsfaktor gilt $q = 1 + \frac{p}{100} = 1 + \frac{%s}{100} = 1.0%s$.', a, a);
+            p_txt := format('Eine Größe wächst pro Jahr um $%s\,\%%$. Wie lautet der Wachstumsfaktor $q$?', a);
+            e_txt := format('Für den Wachstumsfaktor gilt $q = 1 + \frac{p}{100} = 1 + \frac{%s}{100} = 1{,}0%s$.', a, a);
           elsif lang = 'en' then
-            p_txt := format('A quantity grows by $%s\%%$ per year. What is the growth factor $q$?', a);
+            p_txt := format('A quantity grows by $%s\,\%%$ per year. What is the growth factor $q$?', a);
             e_txt := format('The growth factor is $q = 1 + \frac{p}{100} = 1 + \frac{%s}{100} = 1.0%s$.', a, a);
           else
-            p_txt := format('Величина увеличивается на $%s\%%$ в год. Чему равен коэффициент роста $q$?', a);
-            e_txt := format('Коэффициент роста равен $q = 1 + \frac{p}{100} = 1 + \frac{%s}{100} = 1.0%s$.', a, a);
+            p_txt := format('Величина увеличивается на $%s\,\%%$ в год. Чему равен коэффициент роста $q$?', a);
+            e_txt := format('Коэффициент роста равен $q = 1 + \frac{p}{100} = 1 + \frac{%s}{100} = 1{,}0%s$.', a, a);
           end if;
 
         when 2 then
-          f_txt := format('$p = -%s\%%$', a);
-          c_txt := format('$q = 0.9%s$', 10 - a);
-          o1 := format('$q = 1.0%s$', a);
-          o2 := format('$q = 0.0%s$', a);
-          o3 := format('$q = -0.0%s$', a);
+          f_txt := format('$p = -%s\,\%%$', a);
+          c_txt := format('$q = 0%s9%s$', case when lang = 'en' then '.' else '{,}' end, 10 - a);
+          o1 := format('$q = 1%s0%s$', case when lang = 'en' then '.' else '{,}' end, a);
+          o2 := format('$q = 0%s0%s$', case when lang = 'en' then '.' else '{,}' end, a);
+          o3 := format('$q = -0%s0%s$', case when lang = 'en' then '.' else '{,}' end, a);
           if lang = 'de' then
-            p_txt := format('Ein Wert nimmt pro Schritt um $%s\%%$ ab. Wie lautet der Abnahmefaktor $q$?', a);
-            e_txt := format('Für den Abnahmefaktor gilt $q = 1 - \frac{p}{100} = 1 - \frac{%s}{100} = 0.9%s$.', a, 10 - a);
+            p_txt := format('Ein Wert nimmt pro Schritt um $%s\,\%%$ ab. Wie lautet der Abnahmefaktor $q$?', a);
+            e_txt := format('Für den Abnahmefaktor gilt $q = 1 - \frac{p}{100} = 1 - \frac{%s}{100} = 0{,}9%s$.', a, 10 - a);
           elsif lang = 'en' then
-            p_txt := format('A value decreases by $%s\%%$ per step. What is the decay factor $q$?', a);
+            p_txt := format('A value decreases by $%s\,\%%$ per step. What is the decay factor $q$?', a);
             e_txt := format('The decay factor is $q = 1 - \frac{p}{100} = 1 - \frac{%s}{100} = 0.9%s$.', a, 10 - a);
           else
-            p_txt := format('Величина уменьшается на $%s\%%$ на каждом шаге. Чему равен коэффициент убывания $q$?', a);
-            e_txt := format('Коэффициент убывания равен $q = 1 - \frac{p}{100} = 1 - \frac{%s}{100} = 0.9%s$.', a, 10 - a);
+            p_txt := format('Величина уменьшается на $%s\,\%%$ на каждом шаге. Чему равен коэффициент убывания $q$?', a);
+            e_txt := format('Коэффициент убывания равен $q = 1 - \frac{p}{100} = 1 - \frac{%s}{100} = 0{,}9%s$.', a, 10 - a);
           end if;
 
         when 3 then
           ans := a * power(2, d + 2)::int;
           g := c * (d + 2);
-          f_txt := format('$N_0 = %s,\; T_{1/2} = %s\text{ h},\; t = %s\text{ h}$', ans, c, g);
+          f_txt := format('$N_0 = %s,\; T_{1/2} = %s\,\text{h},\; t = %s\,\text{h}$', ans, c, g);
           c_txt := format('$%s$', a);
           o1 := format('$%s$', 2 * a);
           o2 := format('$%s$', 3 * a);
           o3 := format('$%s$', 4 * a);
           if lang = 'de' then
-            p_txt := format('Eine Substanz hat die Anfangsmasse $%s\text{ mg}$ und die Halbwertszeit $%s\text{ h}$. Wie viele $\text{mg}$ sind nach $%s\text{ h}$ noch vorhanden?', ans, c, g);
-            e_txt := format('Anzahl der Halbwertszeiten: $n = \frac{%s}{%s} = %s$. Somit verbleiben $\frac{%s}{2^{%s}} = %s\text{ mg}$.', g, c, d + 2, ans, d + 2, a);
+            p_txt := format('Eine Substanz hat die Anfangsmasse $%s\,\text{mg}$ und die Halbwertszeit $%s\,\text{h}$. Wie viele $\text{mg}$ sind nach $%s\,\text{h}$ noch vorhanden?', ans, c, g);
+            e_txt := format('Anzahl der Halbwertszeiten: $n = \frac{%s}{%s} = %s$. Somit verbleiben $\frac{%s}{2^{%s}} = %s\,\text{mg}$.', g, c, d + 2, ans, d + 2, a);
           elsif lang = 'en' then
-            p_txt := format('A substance has an initial mass of $%s\text{ mg}$ and a half-life of $%s\text{ h}$. How many $\text{mg}$ remain after $%s\text{ h}$?', ans, c, g);
-            e_txt := format('Number of half-lives: $n = \frac{%s}{%s} = %s$. Thus $\frac{%s}{2^{%s}} = %s\text{ mg}$ remain.', g, c, d + 2, ans, d + 2, a);
+            p_txt := format('A substance has an initial mass of $%s\,\text{mg}$ and a half-life of $%s\,\text{h}$. How many $\text{mg}$ remain after $%s\,\text{h}$?', ans, c, g);
+            e_txt := format('Number of half-lives: $n = \frac{%s}{%s} = %s$. Thus $\frac{%s}{2^{%s}} = %s\,\text{mg}$ remain.', g, c, d + 2, ans, d + 2, a);
           else
-            p_txt := format('Начальная масса вещества равна $%s\text{ мг}$, а период полураспада составляет $%s\text{ ч}$. Сколько $\text{мг}$ останется через $%s\text{ ч}$?', ans, c, g);
-            e_txt := format('Число периодов полураспада: $n = \frac{%s}{%s} = %s$. Тогда останется $\frac{%s}{2^{%s}} = %s\text{ мг}$.', g, c, d + 2, ans, d + 2, a);
+            p_txt := format('Начальная масса вещества равна $%s\,\text{мг}$, а период полураспада составляет $%s\,\text{ч}$. Сколько $\text{мг}$ останется через $%s\,\text{ч}$?', ans, c, g);
+            e_txt := format('Число периодов полураспада: $n = \frac{%s}{%s} = %s$. Тогда останется $\frac{%s}{2^{%s}} = %s\,\text{мг}$.', g, c, d + 2, ans, d + 2, a);
           end if;
 
         when 4 then
@@ -1161,19 +1161,19 @@ begin
         else
           ans := a + c;
           f_txt := format('$f(x) = %s \cdot %s^x + %s$', a, b, c);
-          c_txt := format('$(0, %s)$', ans);
-          o1 := format('$(0, %s)$', c);
-          o2 := '$(0, 1)$';
-          o3 := format('$(0, %s)$', a * b + c);
+          c_txt := format('$(0;\, %s)$', ans);
+          o1 := format('$(0;\, %s)$', c);
+          o2 := '$(0;\, 1)$';
+          o3 := format('$(0;\, %s)$', a * b + c);
           if lang = 'de' then
-            p_txt := 'Bestimme den $y$-Achsenabschnitt (Schnittpunkt mit der $y$-Achse) der Exponentialfunktion.';
-            e_txt := format('Für den $y$-Achsenabschnitt setzt man $x = 0$: $f(0) = %s \cdot %s^0 + %s = %s \cdot 1 + %s = %s$. (Die waagerechte Asymptote ist $y = %s$.)', a, b, c, a, c, ans, c);
+            p_txt := 'Bestimme den Schnittpunkt des Graphen der Exponentialfunktion mit der $y$-Achse.';
+            e_txt := format('Für den Schnittpunkt mit der $y$-Achse setzt man $x = 0$: $f(0) = %s \cdot %s^0 + %s = %s \cdot 1 + %s = %s$, also $S_y(0;\, %s)$. (Die waagerechte Asymptote ist $y = %s$.)', a, b, c, a, c, ans, ans, c);
           elsif lang = 'en' then
-            p_txt := 'Find the $y$-intercept of the exponential function.';
-            e_txt := format('Set $x = 0$: $f(0) = %s \cdot %s^0 + %s = %s \cdot 1 + %s = %s$, so the $y$-intercept is $(0, %s)$. (The horizontal asymptote is $y = %s$.)', a, b, c, a, c, ans, ans, c);
+            p_txt := 'Find the point where the graph of the exponential function intersects the $y$-axis.';
+            e_txt := format('Set $x = 0$: $f(0) = %s \cdot %s^0 + %s = %s \cdot 1 + %s = %s$, so the intersection point is $(0;\, %s)$. (The horizontal asymptote is $y = %s$.)', a, b, c, a, c, ans, ans, c);
           else
             p_txt := 'Найдите точку пересечения графика показательной функции с осью $y$.';
-            e_txt := format('Подставим $x = 0$: $f(0) = %s \cdot %s^0 + %s = %s \cdot 1 + %s = %s$, значит точка пересечения равна $(0, %s)$. (Горизонтальная асимптота: $y = %s$.)', a, b, c, a, c, ans, ans, c);
+            e_txt := format('Подставим $x = 0$: $f(0) = %s \cdot %s^0 + %s = %s \cdot 1 + %s = %s$, значит точка пересечения равна $(0;\, %s)$. (Горизонтальная асимптота: $y = %s$.)', a, b, c, a, c, ans, ans, c);
           end if;
       end case;
 
@@ -1290,13 +1290,13 @@ begin
           o3 := format('$x = %s$', 2 * a);
           if lang = 'de' then
             p_txt := 'Bestimme die Wendestelle $x_W$ (Krümmungswechsel) der Funktion $f$.';
-            e_txt := format('$f''(x) = 3x^2 - %sx + %s$ und $f''''(x) = 6x - %s$. Aus $f''''(x) = 0$ folgt $x = %s$ (für $x > %s$ ist $f''''(x) > 0$, also linksgekrümmt).', 6 * a, b, 6 * a, a, a);
+            e_txt := format('$f''(x) = 3x^2 - %sx + %s$, $f''''(x) = 6x - %s$ und $f''''''(x) = 6 \neq 0$. Aus $f''''(x) = 0$ folgt $x_W = %s$ mit Vorzeichenwechsel von $f''''$ von $-$ nach $+$.', 6 * a, b, 6 * a, a);
           elsif lang = 'en' then
             p_txt := 'Find the $x$-coordinate of the inflection point of $f$.';
-            e_txt := format('$f''(x) = 3x^2 - %sx + %s$ and $f''''(x) = 6x - %s$. Setting $f''''(x) = 0$ yields $x = %s$ (and $f''''(x) > 0$ for $x > %s$, concave up).', 6 * a, b, 6 * a, a, a);
+            e_txt := format('$f''(x) = 3x^2 - %sx + %s$, $f''''(x) = 6x - %s$, and $f''''''(x) = 6 \neq 0$. Setting $f''''(x) = 0$ yields $x_W = %s$, where $f''''$ changes sign from $-$ to $+$.', 6 * a, b, 6 * a, a);
           else
             p_txt := 'Найдите абсциссу точки перегиба функции $f$.';
-            e_txt := format('$f''(x) = 3x^2 - %sx + %s$ и $f''''(x) = 6x - %s$. Из условия $f''''(x) = 0$ получаем $x = %s$ (при $x > %s$ имеем $f''''(x) > 0$, выпуклость вниз).', 6 * a, b, 6 * a, a, a);
+            e_txt := format('$f''(x) = 3x^2 - %sx + %s$, $f''''(x) = 6x - %s$ и $f''''''(x) = 6 \neq 0$. Из $f''''(x) = 0$ получаем $x_W = %s$ со сменой знака $f''''$ с $-$ на $+$.', 6 * a, b, 6 * a, a);
           end if;
 
         when 7 then
@@ -1307,13 +1307,13 @@ begin
           o3 := format('$F(x) = %sx^3 + %sx^2 + %s$', a, b, c);
           if lang = 'de' then
             p_txt := 'Welche Funktion $F(x)$ ist eine Stammfunktion von $f(x)$?';
-            e_txt := format('Beim Integrieren erhöht sich der Exponent um $1$ und man teilt durch den neuen Exponenten: $F(x) = %sx^3 + %sx^2 + %sx$ (Probe: $F''(x) = f(x)$).', a, b, c);
+            e_txt := format('Beim Integrieren erhöht sich der Exponent um $1$ und man teilt durch den neuen Exponenten: $F(x) = %sx^3 + %sx^2 + %sx$ (allgemein $+ C$ mit $C \in \mathbb{R}$; Probe: $F''(x) = f(x)$).', a, b, c);
           elsif lang = 'en' then
             p_txt := 'Which function $F(x)$ is an antiderivative of $f(x)$?';
-            e_txt := format('Integrating term by term increases each exponent by $1$ and divides by the new exponent: $F(x) = %sx^3 + %sx^2 + %sx$ (check: $F''(x) = f(x)$).', a, b, c);
+            e_txt := format('Integrating term by term increases each exponent by $1$ and divides by the new exponent: $F(x) = %sx^3 + %sx^2 + %sx$ (up to an arbitrary constant $+ C$; check: $F''(x) = f(x)$).', a, b, c);
           else
             p_txt := 'Какая функция $F(x)$ является первообразной для $f(x)$?';
-            e_txt := format('Интегрируя почленно, увеличиваем степень на $1$ и делим на новый показатель: $F(x) = %sx^3 + %sx^2 + %sx$ (проверка: $F''(x) = f(x)$).', a, b, c);
+            e_txt := format('Интегрируя почленно, увеличиваем степень на $1$ и делим на новый показатель: $F(x) = %sx^3 + %sx^2 + %sx$ (с точностью до константы $+ C$; проверка: $F''(x) = f(x)$).', a, b, c);
           end if;
 
         when 8 then
@@ -1393,14 +1393,14 @@ begin
           o2 := format('$y = %s$', c);
           o3 := '$x = 0$';
           if lang = 'de' then
-            p_txt := 'Gib die Gleichung der senkrechten Asymptote (Polstelle) von $f$ an.';
-            e_txt := format('Der Nenner wird null für $x - %s = 0$, also bei $x = %s$. Dort liegt eine senkrechte Asymptote.', a, a);
+            p_txt := 'Gib die Gleichung der senkrechten Asymptote von $f$ an.';
+            e_txt := format('Der Nenner wird bei $x = %s$ null, während der Zähler $%s \neq 0$ ist. Daher liegt bei $x = %s$ eine Polstelle mit der senkrechten Asymptote $x = %s$.', a, b, a, a);
           elsif lang = 'en' then
             p_txt := 'State the equation of the vertical asymptote of $f$.';
-            e_txt := format('The denominator equals zero when $x - %s = 0$, so the vertical asymptote is $x = %s$.', a, a);
+            e_txt := format('The denominator equals zero at $x = %s$ while the numerator $%s \neq 0$, so the vertical asymptote is $x = %s$.', a, b, a);
           else
             p_txt := 'Укажите уравнение вертикальной асимптоты функции $f$.';
-            e_txt := format('Знаменатель обращается в нуль при $x - %s = 0$, поэтому вертикальная асимптота задаётся уравнением $x = %s$.', a, a);
+            e_txt := format('Знаменатель обращается в нуль при $x = %s$, а числитель $%s \neq 0$, поэтому вертикальная асимптота задаётся уравнением $x = %s$.', a, b, a);
           end if;
       end case;
 
@@ -1536,38 +1536,38 @@ begin
 
         when 3 then
           ans := a * c;
-          f_txt := format('$n = %s,\; p = 0.0%s$', 100 * a, c);
+          f_txt := format('$n = %s,\; p = 0%s0%s$', 100 * a, case when lang = 'en' then '.' else '{,}' end, c);
           c_txt := format('$%s$', ans);
           o1 := format('$%s$', 10 * a * c);
           o2 := format('$%s$', a * (100 - c));
           o3 := format('$%s$', 10 * c);
           if lang = 'de' then
-            p_txt := format('Eine Zufallsgröße ist binomialverteilt mit $n = %s$ und $p = 0.0%s$. Berechne den Erwartungswert $\mu$.', 100 * a, c);
-            e_txt := format('Der Erwartungswert einer Binomialverteilung lautet $\mu = n \cdot p = %s \cdot 0.0%s = %s$.', 100 * a, c, ans);
+            p_txt := format('Eine Zufallsgröße ist binomialverteilt mit $n = %s$ und $p = 0{,}0%s$. Berechne den Erwartungswert $\mu$.', 100 * a, c);
+            e_txt := format('Der Erwartungswert einer Binomialverteilung lautet $\mu = n \cdot p = %s \cdot 0{,}0%s = %s$.', 100 * a, c, ans);
           elsif lang = 'en' then
             p_txt := format('A random variable is binomially distributed with $n = %s$ and $p = 0.0%s$. Find the expected value $\mu$.', 100 * a, c);
             e_txt := format('The expected value of a binomial distribution is $\mu = n \cdot p = %s \cdot 0.0%s = %s$.', 100 * a, c, ans);
           else
-            p_txt := format('Случайная величина имеет биномиальное распределение с $n = %s$ и $p = 0.0%s$. Найдите математическое ожидание $\mu$.', 100 * a, c);
-            e_txt := format('Математическое ожидание биномиального распределения равно $\mu = n \cdot p = %s \cdot 0.0%s = %s$.', 100 * a, c, ans);
+            p_txt := format('Случайная величина имеет биномиальное распределение с $n = %s$ и $p = 0{,}0%s$. Найдите математическое ожидание $\mu$.', 100 * a, c);
+            e_txt := format('Математическое ожидание биномиального распределения равно $\mu = n \cdot p = %s \cdot 0{,}0%s = %s$.', 100 * a, c, ans);
           end if;
 
         when 4 then
           ans := d * c * (10 - c);
-          f_txt := format('$n = %s,\; p = 0.%s$', 100 * d, c);
+          f_txt := format('$n = %s,\; p = 0%s%s$', 100 * d, case when lang = 'en' then '.' else '{,}' end, c);
           c_txt := format('$%s$', ans);
           o1 := format('$%s$', 10 * d * c);
           o2 := format('$%s$', d * c);
           o3 := format('$%s$', d * c * (11 - c));
           if lang = 'de' then
-            p_txt := format('Für eine Binomialverteilung gilt $n = %s$ und $p = 0.%s$. Berechne die Varianz $\sigma^2$.', 100 * d, c);
-            e_txt := format('Die Varianz beträgt $\sigma^2 = n \cdot p \cdot (1 - p) = %s \cdot 0.%s \cdot 0.%s = %s$.', 100 * d, c, 10 - c, ans);
+            p_txt := format('Für eine Binomialverteilung gilt $n = %s$ und $p = 0{,}%s$. Berechne die Varianz $\sigma^2$.', 100 * d, c);
+            e_txt := format('Die Varianz beträgt $\sigma^2 = n \cdot p \cdot (1 - p) = %s \cdot 0{,}%s \cdot 0{,}%s = %s$.', 100 * d, c, 10 - c, ans);
           elsif lang = 'en' then
             p_txt := format('For a binomial distribution with $n = %s$ and $p = 0.%s$, compute the variance $\sigma^2$.', 100 * d, c);
             e_txt := format('The variance is $\sigma^2 = n \cdot p \cdot (1 - p) = %s \cdot 0.%s \cdot 0.%s = %s$.', 100 * d, c, 10 - c, ans);
           else
-            p_txt := format('Для биномиального распределения даны $n = %s$ и $p = 0.%s$. Вычислите дисперсию $\sigma^2$.', 100 * d, c);
-            e_txt := format('Дисперсия равна $\sigma^2 = n \cdot p \cdot (1 - p) = %s \cdot 0.%s \cdot 0.%s = %s$.', 100 * d, c, 10 - c, ans);
+            p_txt := format('Для биномиального распределения даны $n = %s$ и $p = 0{,}%s$. Вычислите дисперсию $\sigma^2$.', 100 * d, c);
+            e_txt := format('Дисперсия равна $\sigma^2 = n \cdot p \cdot (1 - p) = %s \cdot 0{,}%s \cdot 0{,}%s = %s$.', 100 * d, c, 10 - c, ans);
           end if;
 
         when 5 then
@@ -1686,13 +1686,13 @@ begin
           o3 := format('$\begin{pmatrix} %s \\ %s \\ %s \end{pmatrix}$', d, y, x);
           if lang = 'de' then
             p_txt := 'Bestimme den Verbindungsvektor $\overrightarrow{AB}$.';
-            e_txt := format('Mit Spitze minus Schaft ($\overrightarrow{AB} = B - A$) erhält man $\begin{pmatrix} %s - %s \\ %s - %s \\ %s - %s \end{pmatrix} = \begin{pmatrix} %s \\ %s \\ %s \end{pmatrix}$.', a + d, a, b - y, b, c + x, c, d, -y, x);
+            e_txt := format('Mit Spitze minus Schaft ($\overrightarrow{AB} = \overrightarrow{OB} - \overrightarrow{OA}$) erhält man $\begin{pmatrix} %s - %s \\ %s - %s \\ %s - %s \end{pmatrix} = \begin{pmatrix} %s \\ %s \\ %s \end{pmatrix}$.', a + d, a, b - y, b, c + x, c, d, -y, x);
           elsif lang = 'en' then
             p_txt := 'Find the connecting vector $\overrightarrow{AB}$.';
-            e_txt := format('Subtract coordinates ($\overrightarrow{AB} = B - A$): $\begin{pmatrix} %s - %s \\ %s - %s \\ %s - %s \end{pmatrix} = \begin{pmatrix} %s \\ %s \\ %s \end{pmatrix}$.', a + d, a, b - y, b, c + x, c, d, -y, x);
+            e_txt := format('Subtract the position vectors ($\overrightarrow{AB} = \overrightarrow{OB} - \overrightarrow{OA}$): $\begin{pmatrix} %s - %s \\ %s - %s \\ %s - %s \end{pmatrix} = \begin{pmatrix} %s \\ %s \\ %s \end{pmatrix}$.', a + d, a, b - y, b, c + x, c, d, -y, x);
           else
             p_txt := 'Найдите координаты вектора $\overrightarrow{AB}$.';
-            e_txt := format('Вычитаем координаты начала из координат конца ($\overrightarrow{AB} = B - A$): $\begin{pmatrix} %s - %s \\ %s - %s \\ %s - %s \end{pmatrix} = \begin{pmatrix} %s \\ %s \\ %s \end{pmatrix}$.', a + d, a, b - y, b, c + x, c, d, -y, x);
+            e_txt := format('Вычитаем радиус-вектор начала из радиус-вектора конца ($\overrightarrow{AB} = \overrightarrow{OB} - \overrightarrow{OA}$): $\begin{pmatrix} %s - %s \\ %s - %s \\ %s - %s \end{pmatrix} = \begin{pmatrix} %s \\ %s \\ %s \end{pmatrix}$.', a + d, a, b - y, b, c + x, c, d, -y, x);
           end if;
       end case;
     end if;
