@@ -158,16 +158,36 @@ export async function flushOfflineQueue(userId: string): Promise<{
   for (const op of queue) {
     try {
       if (op.type === 'complete_lesson') {
-        const { error: rpcError } = await supabase.rpc('complete_lesson_secure', {
+        // Respect complete_lesson_secure()'s 8-second anti-bot cooldown between distinct lessons
+        if (syncedLessons > 0) {
+          await new Promise((resolve) => setTimeout(resolve, 8500));
+        }
+
+        let { error: rpcError } = await supabase.rpc('complete_lesson_secure', {
           p_lesson_id: op.lessonId,
           p_score: op.score,
         });
+
+        // If user completed a lesson right before reconnecting, wait once for cooldown and retry
+        if (rpcError && rpcError.message.includes('RATE_LIMITED')) {
+          await new Promise((resolve) => setTimeout(resolve, 8500));
+          const retryRes = await supabase.rpc('complete_lesson_secure', {
+            p_lesson_id: op.lessonId,
+            p_score: op.score,
+          });
+          rpcError = retryRes.error;
+        }
+
         if (rpcError) {
           if (rpcError.message.includes('ACCOUNT_REVOKED')) {
             await forceLocalSignOut();
             throw new AccountRevokedError();
           }
-          if (isNetworkOfflineError(rpcError)) {
+          if (
+            rpcError.message.includes('RATE_LIMITED') ||
+            isNetworkOfflineError(rpcError)
+          ) {
+            // Keep op in queue for the next sync pass instead of dropping it
             break;
           }
           // Non-network permanent failure (e.g. deleted lesson) — drop op so queue isn't wedged
@@ -335,7 +355,6 @@ export async function signUpWithOnboarding(params: {
   const { email, password, fullName, onboarding } = params;
   const cleanName = fullName.trim() || email.split('@')[0] || 'Lernender';
   const initials = computeInitials(cleanName);
-  const username = computeUsername(cleanName, email);
   const lessonsGoal = Math.max(1, Math.min(10, Math.round(onboarding.dailyMinutes / 7)));
   const redirectUrl = typeof window !== 'undefined' ? window.location.origin : undefined;
 
@@ -383,13 +402,13 @@ export async function signUpWithOnboarding(params: {
     onboarding.gradeLevel
   );
 
-  // Profile & leaderboard rows are created atomically by the on_auth_user_created DB trigger.
-  // Update only allowed onboarding/preference fields (no client-side INSERT/UPSERT).
+  // Profile & leaderboard rows are created atomically by the on_auth_user_created DB trigger
+  // (which already assigns a collision-free unique username).
+  // Update only allowed onboarding/preference fields without overwriting username.
   const { error: profileError } = await supabase
     .from('profiles')
     .update({
       full_name: cleanName,
-      username,
       avatar_initials: initials,
       school_type: onboarding.schoolType,
       branch: onboarding.branch,
