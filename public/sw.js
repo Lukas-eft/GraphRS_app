@@ -85,7 +85,7 @@ self.addEventListener('fetch', (event) => {
   // Cache-first for Vite static bundles, fonts, and icons on same origin
   if (url.origin === self.location.origin) {
     event.respondWith(
-      caches.match(req, { ignoreSearch: true }).then((cached) => {
+      caches.match(req).then((cached) => {
         if (cached) {
           // Refresh non-hashed files silently in background
           if (!url.pathname.startsWith('/assets/')) {

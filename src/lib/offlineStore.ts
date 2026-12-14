@@ -173,7 +173,6 @@ export function isNetworkOfflineError(err: unknown): boolean {
     return true;
   }
   if (!err) return false;
-  if (err instanceof TypeError) return true;
   const msg =
     typeof err === 'string'
       ? err
@@ -192,9 +191,8 @@ export function isNetworkOfflineError(err: unknown): boolean {
     lower.includes('load failed') ||
     lower.includes('err_internet_disconnected') ||
     lower.includes('err_network') ||
-    lower.includes('fetch') ||
-    lower.includes('timeout') ||
-    lower.includes('offline')
+    lower.includes('the internet connection appears to be offline') ||
+    lower.includes('network connection was lost')
   );
 }
 

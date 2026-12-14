@@ -40,6 +40,7 @@ export const AdminCourseMembers: React.FC<AdminCourseMembersProps> = ({
 
   // Add-user form state
   const [usernameInput, setUsernameInput] = useState('');
+  const [selectedUserId, setSelectedUserId] = useState<string | undefined>(undefined);
   const [newCanLeave, setNewCanLeave] = useState(true);
   const [adding, setAdding] = useState(false);
 
@@ -134,8 +135,14 @@ export const AdminCourseMembers: React.FC<AdminCourseMembersProps> = ({
     setAdding(true);
     setShowSuggestions(false);
     try {
-      const res = await addUserToCourseAsAdmin(selectedCourseId, cleaned, newCanLeave);
+      const res = await addUserToCourseAsAdmin(
+        selectedCourseId,
+        cleaned,
+        newCanLeave,
+        selectedUserId
+      );
       setUsernameInput('');
+      setSelectedUserId(undefined);
       onShowToast(
         `@${res.username} wurde hinzugefügt (${res.can_leave ? 'darf verlassen' : 'Verlassen gesperrt'}).`
       );
@@ -330,6 +337,7 @@ export const AdminCourseMembers: React.FC<AdminCourseMembersProps> = ({
                 onFocus={() => setShowSuggestions(true)}
                 onChange={(e) => {
                   setUsernameInput(e.target.value);
+                  setSelectedUserId(undefined);
                   setShowSuggestions(true);
                 }}
                 placeholder="username"
@@ -347,6 +355,7 @@ export const AdminCourseMembers: React.FC<AdminCourseMembersProps> = ({
                     type="button"
                     onClick={() => {
                       setUsernameInput(u.username);
+                      setSelectedUserId(u.user_id);
                       setShowSuggestions(false);
                     }}
                     className="w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-left hover:bg-[#18181b] transition-colors cursor-pointer"

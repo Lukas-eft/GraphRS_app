@@ -148,20 +148,36 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     [email, password, mode, onSuccess, t.authConfirmNotYet]
   );
 
-  // Automatic polling + focus/visibility check while waiting for email confirmation
+  // Gentle focus/visibility + capped backoff check while waiting for email confirmation (avoids 429 rate limits)
   useEffect(() => {
     if (!open || !awaitingConfirmation) return;
 
-    const intervalId = window.setInterval(() => {
+    let autoChecks = 0;
+    const MAX_AUTO_CHECKS = 4;
+    let lastCheckAt = 0;
+
+    const triggerCheck = () => {
+      const now = Date.now();
+      if (now - lastCheckAt < 5000) return;
+      lastCheckAt = now;
       void checkConfirmedNow(false);
-    }, 3500);
+    };
+
+    const intervalId = window.setInterval(() => {
+      if (autoChecks >= MAX_AUTO_CHECKS) {
+        window.clearInterval(intervalId);
+        return;
+      }
+      autoChecks += 1;
+      triggerCheck();
+    }, 15000);
 
     const onFocus = () => {
-      void checkConfirmedNow(false);
+      triggerCheck();
     };
     const onVisibility = () => {
       if (document.visibilityState === 'visible') {
-        void checkConfirmedNow(false);
+        triggerCheck();
       }
     };
 

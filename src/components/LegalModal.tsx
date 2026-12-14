@@ -69,6 +69,22 @@ const THIRD_PARTY_PROVIDERS: ProviderLinkItem[] = [
     ),
   },
   {
+    id: 'openrouter',
+    name: 'OpenRouter',
+    roleDe: 'KI-Inferenz Notfall-Fallback (Pi)',
+    roleEn: 'AI Inference Emergency Fallback (Pi)',
+    termsUrl: 'https://openrouter.ai/terms',
+    privacyUrl: 'https://openrouter.ai/privacy',
+    logo: (
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <circle cx="5" cy="12" r="2.2" />
+        <circle cx="19" cy="6" r="2.2" />
+        <circle cx="19" cy="18" r="2.2" />
+        <path d="M7.2 11.2 16.8 6.8M7.2 12.8l9.6 4.4" />
+      </svg>
+    ),
+  },
+  {
     id: 'supabase',
     name: 'Supabase',
     roleDe: 'Auth, PostgreSQL & Storage',
@@ -171,6 +187,13 @@ export const LegalModal: React.FC<LegalModalProps> = ({
             <span>{isDe ? 'Zurück' : 'Back'}</span>
           </button>
         </div>
+
+        {/* Russian language fallback notice */}
+        {lang === 'ru' && (
+          <div className="rounded-xl border border-[#27272a] bg-[#141416] px-3.5 py-2.5 text-[11.5px] leading-relaxed text-[#a1a1aa]">
+            Юридические документы (Условия использования, Политика конфиденциальности и Импрессум) доступны на английском и немецком языках.
+          </div>
+        )}
 
         {/* 3-Tab Segmented Control */}
         <div className="theme-segmented-track relative grid grid-cols-3 rounded-xl border border-[#27272a] bg-[#141416] p-1">
@@ -393,8 +416,8 @@ export const LegalModal: React.FC<LegalModalProps> = ({
                   </h2>
                   <p>
                     {isDe
-                      ? 'Wir nutzen spezialisierte Infrastruktur- und KI-Anbieter (siehe Anbieter-Übersicht mit direkten Links am Ende dieser Seite). Soweit Daten dabei in die USA oder andere Drittländer übermittelt werden, erfolgt dies auf Basis des EU-US Data Privacy Framework (DPF) oder EU-Standardvertragsklauseln (SCCs). Chat-Inhalte werden ausschließlich dann an KI-APIs übermittelt, wenn du aktiv eine Nachricht an „Pi“ sendest.'
-                      : 'We use specialized infrastructure and AI providers (see the provider directory with direct links at the bottom of this page). Any transfers outside the EEA are safeguarded under the EU-US Data Privacy Framework (DPF) or EU Standard Contractual Clauses (SCCs). Chat prompts are only sent to AI APIs when you actively message "Pi".'}
+                      ? 'Wir nutzen spezialisierte Infrastruktur- und KI-Anbieter (Google Gemini, Groq, Mistral AI, OpenRouter als Notfall-Fallback, Supabase und Vercel — siehe Anbieter-Übersicht mit direkten Links am Ende dieser Seite) sowie Google Fonts zur Darstellung der Typografie. Soweit Daten dabei in die USA oder andere Drittländer übermittelt werden, erfolgt dies auf Basis des EU-US Data Privacy Framework (DPF) oder EU-Standardvertragsklauseln (SCCs). Chat-Inhalte werden ausschließlich dann an KI-APIs übermittelt, wenn du aktiv eine Nachricht an „Pi“ sendest.'
+                      : 'We use specialized infrastructure and AI providers (Google Gemini, Groq, Mistral AI, OpenRouter as emergency fallback, Supabase, and Vercel — see the provider directory with direct links at the bottom of this page) as well as Google Fonts for typography rendering. Any transfers outside the EEA are safeguarded under the EU-US Data Privacy Framework (DPF) or EU Standard Contractual Clauses (SCCs). Chat prompts are only sent to AI APIs when you actively message "Pi".'}
                   </p>
                 </section>
 
@@ -466,6 +489,11 @@ export const LegalModal: React.FC<LegalModalProps> = ({
                   </p>
                   <div className="rounded-xl border border-[#27272a] bg-[#141416] p-3.5 space-y-1.5 text-[#d4d4d8]">
                     <p className="font-semibold text-[#fafafa]">Graph.rs(a) · Version 1.2.1</p>
+                    <p>
+                      {isDe ? 'Verantwortlicher Ansprechpartner: ' : 'Responsible Contact: '}
+                      <span className="text-[#fafafa]">Ilay Schönknecht</span>
+                      {isDe ? ' (Schulisches Bildungsprojekt, Bayern, Deutschland)' : ' (Student Educational Project, Bavaria, Germany)'}
+                    </p>
                     <p>
                       {isDe ? 'Support & Datenschutz: ' : 'Support & Privacy: '}
                       <a

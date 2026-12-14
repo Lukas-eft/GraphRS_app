@@ -602,20 +602,36 @@ export async function signOutUser(): Promise<void> {
 }
 
 export async function deleteOwnAccountInDb(userId: string): Promise<void> {
-  // Best-effort cleanup of user-owned storage files (avatars & Pi chat images)
-  const cleanBucketFolder = async (bucket: string) => {
+  // Best-effort paginated cleanup of all user-owned storage files (avatars, Pi chat images, teacher media)
+  const cleanBucketFolder = async (bucket: string, folder: string) => {
     try {
-      const { data: files } = await supabase.storage.from(bucket).list(userId, { limit: 100 });
-      if (files && files.length > 0) {
-        const paths = files.map((f) => `${userId}/${f.name}`);
-        await supabase.storage.from(bucket).remove(paths);
+      let offset = 0;
+      const PAGE_SIZE = 100;
+      for (let page = 0; page < 50; page++) {
+        const { data: files, error } = await supabase.storage
+          .from(bucket)
+          .list(folder, { limit: PAGE_SIZE, offset });
+        if (error || !files || files.length === 0) break;
+        const paths = files
+          .filter((f) => Boolean(f.name) && f.name !== '.emptyFolderPlaceholder')
+          .map((f) => `${folder}/${f.name}`);
+        if (paths.length > 0) {
+          await supabase.storage.from(bucket).remove(paths);
+        }
+        if (files.length < PAGE_SIZE) break;
+        offset += PAGE_SIZE;
       }
     } catch {
       // non-fatal
     }
   };
 
-  await Promise.allSettled([cleanBucketFolder('avatars'), cleanBucketFolder('pi-chat-images')]);
+  await Promise.allSettled([
+    cleanBucketFolder('avatars', userId),
+    cleanBucketFolder('pi-chat-images', userId),
+    cleanBucketFolder('tutorial-videos', `teacher/${userId}`),
+    cleanBucketFolder('tutorial-thumbnails', `teacher/${userId}`),
+  ]);
 
   const { error } = await supabase.rpc('delete_own_account_secure');
   if (error) {
@@ -1455,17 +1471,52 @@ export async function fetchAdminCatalog(): Promise<AdminCatalogData> {
   };
 }
 
+const MAX_TUTORIAL_VIDEO_BYTES = 200 * 1024 * 1024;
+const ALLOWED_VIDEO_MIMES = new Set([
+  'video/mp4',
+  'video/webm',
+  'video/quicktime',
+  'video/x-m4v',
+  'video/ogg',
+]);
+const ALLOWED_VIDEO_EXTS = new Set(['mp4', 'webm', 'mov', 'm4v', 'ogv']);
+
+function validateTutorialVideoFile(file: File): string {
+  const ext = (file.name.split('.').pop() || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const mimeOk = file.type ? ALLOWED_VIDEO_MIMES.has(file.type.toLowerCase()) : false;
+  const extOk = ALLOWED_VIDEO_EXTS.has(ext);
+  if (!mimeOk && !extOk) {
+    throw new Error(
+      pickLang(
+        'Bitte wähle eine gültige Videodatei (MP4, WebM oder MOV).',
+        'Please select a valid video file (MP4, WebM, or MOV).',
+        'Пожалуйста, выберите корректный видеофайл (MP4, WebM или MOV).'
+      )
+    );
+  }
+  if (file.size > MAX_TUTORIAL_VIDEO_BYTES) {
+    throw new Error(
+      pickLang(
+        'Das Video darf maximal 200 MB groß sein.',
+        'The video must be at most 200 MB.',
+        'Размер видео не должен превышать 200 МБ.'
+      )
+    );
+  }
+  return ext || 'mp4';
+}
+
 export async function uploadTutorialVideo(
   file: File
 ): Promise<{ publicUrl: string; storagePath: string }> {
-  const ext = (file.name.split('.').pop() || 'mp4').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const ext = validateTutorialVideoFile(file);
   const baseName = file.name
     .replace(/\.[^.]+$/, '')
     .toLowerCase()
     .replace(/[^a-z0-9_-]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 48) || 'video';
-  const storagePath = `${Date.now()}-${baseName}.${ext || 'mp4'}`;
+  const storagePath = `${Date.now()}-${baseName}.${ext}`;
 
   const { error: uploadErr } = await supabase.storage
     .from('tutorial-videos')
@@ -1891,13 +1942,20 @@ export async function searchAdminUsersByUsername(query: string): Promise<AdminUs
 export async function addUserToCourseAsAdmin(
   courseId: string,
   username: string,
-  canLeave: boolean
+  canLeave: boolean,
+  targetUserId?: string
 ): Promise<{ user_id: string; username: string; full_name: string; can_leave: boolean }> {
-  const { data, error } = await supabase.rpc('admin_add_user_to_course_by_username', {
-    p_course_id: courseId,
-    p_username: username.trim(),
-    p_can_leave: canLeave,
-  });
+  const { data, error } = targetUserId
+    ? await supabase.rpc('admin_add_user_to_course_by_id', {
+        p_course_id: courseId,
+        p_user_id: targetUserId,
+        p_can_leave: canLeave,
+      })
+    : await supabase.rpc('admin_add_user_to_course_by_username', {
+        p_course_id: courseId,
+        p_username: username.trim(),
+        p_can_leave: canLeave,
+      });
 
   if (error || !data) {
     const msg = error?.message || '';
@@ -2083,8 +2141,16 @@ export async function setTeacherUserFlagsAsAdmin(
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 export function generateTeacherCourseCode(): string {
-  const pick = () => CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)];
-  return `${pick()}${pick()}${pick()}-${pick()}${pick()}${pick()}`;
+  const values = new Uint32Array(6);
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    crypto.getRandomValues(values);
+  } else {
+    for (let i = 0; i < 6; i++) {
+      values[i] = Math.floor(Math.random() * CODE_ALPHABET.length);
+    }
+  }
+  const chars = Array.from(values, (v) => CODE_ALPHABET[v % CODE_ALPHABET.length]);
+  return `${chars[0]}${chars[1]}${chars[2]}-${chars[3]}${chars[4]}${chars[5]}`;
 }
 
 export async function fetchTeacherStudioData(userId: string): Promise<{
@@ -2297,7 +2363,7 @@ export async function uploadTeacherTutorialVideo(
   userId: string,
   file: File
 ): Promise<{ publicUrl: string; storagePath: string }> {
-  const ext = (file.name.split('.').pop() || 'mp4').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const ext = validateTutorialVideoFile(file);
   const baseName =
     file.name
       .replace(/\.[^.]+$/, '')
@@ -2305,7 +2371,7 @@ export async function uploadTeacherTutorialVideo(
       .replace(/[^a-z0-9_-]+/g, '-')
       .replace(/^-+|-+$/g, '')
       .slice(0, 48) || 'video';
-  const storagePath = `teacher/${userId}/${Date.now()}-${baseName}.${ext || 'mp4'}`;
+  const storagePath = `teacher/${userId}/${Date.now()}-${baseName}.${ext}`;
 
   const { error: uploadErr } = await supabase.storage
     .from('tutorial-videos')
@@ -2726,6 +2792,57 @@ export interface PiGalleryImage {
   created_at: string;
 }
 
+function extractPiChatImagePath(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.includes('..') || trimmed.includes('\\')) return null;
+  const marker = '/pi-chat-images/';
+  const idx = trimmed.indexOf(marker);
+  if (idx >= 0) {
+    return decodeURIComponent(trimmed.slice(idx + marker.length).split('?')[0]).replace(/^\/+/, '');
+  }
+  if (/^https?:\/\//i.test(trimmed) || trimmed.startsWith('data:')) {
+    return null;
+  }
+  return trimmed.replace(/^\/+/, '');
+}
+
+async function resolveSignedPiChatImages<T extends { image_url?: string | null }>(
+  items: T[]
+): Promise<T[]> {
+  const pathByIndex = new Map<number, string>();
+  const uniquePaths = new Set<string>();
+  items.forEach((item, idx) => {
+    const storagePath = extractPiChatImagePath(item.image_url);
+    if (storagePath) {
+      pathByIndex.set(idx, storagePath);
+      uniquePaths.add(storagePath);
+    }
+  });
+  if (uniquePaths.size === 0) return items;
+
+  const pathList = Array.from(uniquePaths);
+  const { data, error } = await supabase.storage
+    .from('pi-chat-images')
+    .createSignedUrls(pathList, 3600);
+
+  if (error || !data) return items;
+
+  const signedMap = new Map<string, string>();
+  data.forEach((entry, i) => {
+    if (entry.signedUrl) {
+      signedMap.set(entry.path || pathList[i], entry.signedUrl);
+    }
+  });
+
+  return items.map((item, idx) => {
+    const p = pathByIndex.get(idx);
+    if (!p) return item;
+    const signed = signedMap.get(p);
+    return signed ? { ...item, image_url: signed } : item;
+  });
+}
+
 export async function fetchPiChatImages(userId: string): Promise<PiGalleryImage[]> {
   const { data, error } = await supabase
     .from('pi_chat_messages')
@@ -2738,34 +2855,29 @@ export async function fetchPiChatImages(userId: string): Promise<PiGalleryImage[
   if (error || !data) {
     return [];
   }
-  return (data as PiGalleryImage[]).filter((row) => Boolean(row.image_url));
+  const rows = (data as PiGalleryImage[]).filter((row) => Boolean(row.image_url));
+  return resolveSignedPiChatImages(rows);
 }
 
 export async function deletePiChatImage(
-  userId: string,
+  _userId: string,
   messageId: string,
   imageUrl: string
 ): Promise<void> {
-  // 1. Remove file from Supabase Storage bucket (best effort)
+  // 1. Remove file from private Supabase Storage bucket (best effort)
   try {
-    const marker = '/storage/v1/object/public/pi-chat-images/';
-    const idx = imageUrl.indexOf(marker);
-    if (idx >= 0) {
-      const storagePath = decodeURIComponent(imageUrl.slice(idx + marker.length).split('?')[0]);
-      if (storagePath) {
-        await supabase.storage.from('pi-chat-images').remove([storagePath]);
-      }
+    const storagePath = extractPiChatImagePath(imageUrl);
+    if (storagePath) {
+      await supabase.storage.from('pi-chat-images').remove([storagePath]);
     }
   } catch {
     // non-fatal storage cleanup
   }
 
-  // 2. Clear image_url on pi_chat_messages so it is removed from gallery & Pi context
-  const { error } = await supabase
-    .from('pi_chat_messages')
-    .update({ image_url: null })
-    .eq('user_id', userId)
-    .eq('id', messageId);
+  // 2. Clear image_url on pi_chat_messages via secure RPC so it is removed from gallery & Pi context
+  const { error } = await supabase.rpc('clear_pi_chat_message_image', {
+    p_message_id: messageId,
+  });
 
   if (error) {
     throw new Error(error.message);
@@ -2796,8 +2908,11 @@ export async function uploadPiChatImageToStorage(
       });
 
     if (uploadErr) return null;
-    const { data: pub } = supabase.storage.from('pi-chat-images').getPublicUrl(path);
-    return pub.publicUrl || null;
+    // Generate a 1-hour signed URL for immediate in-memory UI display (bucket is private)
+    const { data: signed } = await supabase.storage
+      .from('pi-chat-images')
+      .createSignedUrl(path, 3600);
+    return signed?.signedUrl || path;
   } catch {
     return null;
   }
@@ -2812,12 +2927,14 @@ export async function attachPiMessagesToSession(
   const uuidRegex =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const validIds = messageIds.filter((id) => uuidRegex.test(id));
+  // Store only the clean, token-free storage path in PostgreSQL
+  const cleanImagePath = extractPiChatImagePath(userImageUrl) || null;
   try {
     await supabase.rpc('attach_pi_messages_to_session', {
       p_session_id: sessionId,
       p_message_ids: validIds,
       p_title: title ? title.replace(/\s+/g, ' ').trim().slice(0, 64) : null,
-      p_user_image_url: userImageUrl || null,
+      p_user_image_url: cleanImagePath,
     });
   } catch {
     // non-fatal best-effort session attachment
@@ -2844,7 +2961,8 @@ export async function fetchPiChatHistory(
   if (error || !data) {
     return [];
   }
-  return (data as PiChatMessage[]).reverse();
+  const ordered = (data as PiChatMessage[]).reverse();
+  return resolveSignedPiChatImages(ordered);
 }
 
 export async function clearPiChatHistory(userId: string): Promise<void> {

@@ -12,13 +12,11 @@ function collectDistFiles(dir: string, rootDir: string, out: string[] = []): str
     } else {
       const rel = '/' + path.relative(rootDir, full).replace(/\\/g, '/');
       if (rel === '/sw.js' || rel.endsWith('.map')) continue;
-      // Precache HTML, JS bundles, CSS, KaTeX fonts, manifest, icons (skip huge >1MB raw jpgs if unnecessary, keep small ones)
+      // Keep install-time precache lean: only modern .woff2 fonts and core shell assets
+      // (skip legacy .ttf/.woff, large .pngs, and the ~1MB mascot-data chunk which is runtime-cached on demand)
+      if (entry.name.startsWith('mascot-data')) continue;
       const ext = path.extname(entry.name).toLowerCase();
-      if (
-        ['.html', '.js', '.css', '.woff', '.woff2', '.ttf', '.svg', '.webmanifest', '.png'].includes(
-          ext
-        )
-      ) {
+      if (['.html', '.js', '.css', '.woff2', '.svg', '.webmanifest'].includes(ext)) {
         out.push(rel);
       }
     }
