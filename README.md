@@ -28,6 +28,9 @@
 
 **Graph.rs(a)** is a Progressive Web App built for structured mathematics learning aligned with the Bavarian **LehrplanPLUS** curriculum (Gymnasium, Realschule, and Mittelschule, grades 5–13). It combines a modular learning path with clean mathematical typesetting (**KaTeX**), an integrated drawing and calculation scratchpad, chaptered video tutorials, a context-aware math assistant (**Pi**), and a dedicated **Teacher Studio** for custom classroom courses.
 
+> *"Your project combines mathematics learning, software development, and practical hardware applications in an exciting way."*  
+> — **Major Tech Company**
+
 ---
 
 ## Screenshots
@@ -152,9 +155,26 @@ GraphRS_app/
 
 ---
 
-## Thank You for Your Offer of Support
+## Supported By
 
-- **[Eckstein Education](https://eckstein-shop.de)**
+<div align="center">
+<table>
+  <tr>
+    <td align="center">
+      <a href="https://eckstein-shop.de" target="_blank" rel="noopener noreferrer">
+        <img src="docs/supporters/eckstein-komponente.png" alt="Eckstein Komponente" height="52" />
+      </a>
+    </td>
+    <td align="center">
+      <a href="https://www.roboter-bausatz.de" target="_blank" rel="noopener noreferrer">
+        <img src="docs/supporters/roboter-bausatz.png" alt="Roboter-Bausatz.de (anzado GmbH)" height="52" />
+      </a>
+    </td>
+  </tr>
+</table>
+</div>
+
+- **[Eckstein Komponente / Eckstein Education](https://eckstein-shop.de)**
 - **[Roboter-Bausatz.de (anzado GmbH)](https://www.roboter-bausatz.de)**
 
 ---
