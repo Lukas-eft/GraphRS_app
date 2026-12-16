@@ -629,10 +629,10 @@ export const LigaView: React.FC<LigaViewProps> = ({
                     <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
                       {lang === 'en' ? 'Total XP' : lang === 'ru' ? 'Всего XP' : 'Gesamt-XP'}
                     </span>
-                    <span className="font-mono text-[10.5px] font-bold text-[#a1a1aa]">XP</span>
+                    <span className="text-[10.5px] font-bold text-[#a1a1aa]">XP</span>
                   </div>
                   <div>
-                    <p className="font-mono text-[20px] font-bold tracking-tight text-[#fafafa]">
+                    <p className="text-[20px] font-bold tracking-tight text-[#fafafa] tabular-nums">
                       {publicProfile?.total_xp ?? selectedEntry.weekly_xp}
                     </p>
                     <p className="text-[11px] text-[#71717a] mt-0.5">
@@ -944,7 +944,7 @@ export const LigaView: React.FC<LigaViewProps> = ({
               <p className="text-[12px] font-semibold text-[#fafafa] mt-2 truncate max-w-full">
                 {isMe(top2) ? t.ligaYou : top2.display_name}
               </p>
-              <p className="font-mono text-[10.5px] text-[#a1a1aa] mb-2">{top2.weekly_xp} XP</p>
+              <p className="text-[10.5px] font-medium text-[#a1a1aa] mb-2 tabular-nums">{top2.weekly_xp} XP</p>
             </button>
           ) : (
             <>
@@ -952,7 +952,7 @@ export const LigaView: React.FC<LigaViewProps> = ({
                 –
               </div>
               <p className="text-[11px] font-medium text-[#71717a] mt-2">{t.ligaOpenSpot}</p>
-              <p className="font-mono text-[10px] text-[#52525b] mb-2">0 XP</p>
+              <p className="text-[10px] font-medium text-[#52525b] mb-2 tabular-nums">0 XP</p>
             </>
           )}
           <div className="liga-podium-2 w-full h-[60px] rounded-t-2xl rounded-b-lg border border-[#27272a] bg-gradient-to-b from-[#1f1f24] to-[#121214] flex flex-col items-center justify-center">
@@ -997,7 +997,7 @@ export const LigaView: React.FC<LigaViewProps> = ({
               <p className="text-[13px] font-bold text-[#fafafa] mt-2 truncate max-w-full">
                 {isMe(top1) ? t.ligaYou : top1.display_name}
               </p>
-              <span className="keep-dark-btn mt-0.5 mb-2 rounded-full bg-[#fafafa] text-[#18181b] px-2 py-0.5 font-mono text-[10px] font-bold">
+              <span className="keep-dark-btn mt-0.5 mb-2 rounded-full bg-[#fafafa] text-[#18181b] px-2 py-0.5 text-[10px] font-bold tabular-nums">
                 {top1.weekly_xp} XP
               </span>
             </button>
@@ -1007,7 +1007,7 @@ export const LigaView: React.FC<LigaViewProps> = ({
                 –
               </div>
               <p className="text-[12px] font-medium text-[#71717a] mt-2">{t.ligaStillOpen}</p>
-              <p className="font-mono text-[10px] text-[#52525b] mb-2">0 XP</p>
+              <p className="text-[10px] font-medium text-[#52525b] mb-2 tabular-nums">0 XP</p>
             </>
           )}
           <div className="liga-podium-1 w-full h-[84px] rounded-t-2xl rounded-b-lg border border-[#3f3f46] bg-gradient-to-b from-[#2a2a30] to-[#141416] flex flex-col items-center justify-center">
@@ -1037,7 +1037,7 @@ export const LigaView: React.FC<LigaViewProps> = ({
               <p className="text-[12px] font-semibold text-[#fafafa] mt-2 truncate max-w-full">
                 {isMe(top3) ? t.ligaYou : top3.display_name}
               </p>
-              <p className="font-mono text-[10.5px] text-[#e4e4e7] mb-2">{top3.weekly_xp} XP</p>
+              <p className="text-[10.5px] font-medium text-[#e4e4e7] mb-2 tabular-nums">{top3.weekly_xp} XP</p>
             </button>
           ) : (
             <>
@@ -1045,7 +1045,7 @@ export const LigaView: React.FC<LigaViewProps> = ({
                 –
               </div>
               <p className="text-[11px] font-medium text-[#71717a] mt-2">{t.ligaOpenSpot}</p>
-              <p className="font-mono text-[10px] text-[#52525b] mb-2">0 XP</p>
+              <p className="text-[10px] font-medium text-[#52525b] mb-2 tabular-nums">0 XP</p>
             </>
           )}
           <div className="liga-podium-3 w-full h-[46px] rounded-t-2xl rounded-b-lg border border-[#3f3f46] bg-gradient-to-b from-[#232329] to-[#121214] flex flex-col items-center justify-center">
@@ -1151,13 +1151,13 @@ export const LigaView: React.FC<LigaViewProps> = ({
 
                 <div className="text-right shrink-0">
                   <span
-                    className={`font-mono text-[13px] ${
+                    className={`text-[13px] tabular-nums ${
                       me || rank <= 3 ? 'font-bold text-[#fafafa]' : 'font-medium text-[#a1a1aa]'
                     }`}
                   >
                     {entry.weekly_xp}
                   </span>
-                  <span className="font-mono text-[10px] text-[#71717a] ml-0.5">XP</span>
+                  <span className="text-[10px] font-medium text-[#71717a] ml-0.5">XP</span>
                 </div>
               </button>
             </React.Fragment>
