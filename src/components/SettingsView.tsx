@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { computeInitials } from '../lib/api';
 import {
   getLocalizedBranchShortLabel,
@@ -1203,14 +1204,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {deleteModalOpen && onDeleteAccount && (() => {
         const expectedWord = lang === 'de' ? 'LÖSCHEN' : 'DELETE';
         const canConfirm = deleteConfirmText.trim().toUpperCase() === expectedWord;
-        return (
+        return createPortal(
           <div
             onClick={(e) => {
               if (e.target === e.currentTarget && !deletingAccount) {
                 setDeleteModalOpen(false);
               }
             }}
-            className="fixed inset-0 z-[80] bg-[#09090b]/85 backdrop-blur-sm flex items-center justify-center p-5"
+            className="fixed inset-0 z-[120] bg-[#09090b]/85 backdrop-blur-sm flex items-center justify-center p-5"
           >
             <div className="animate-modal-enter w-full max-w-[340px] rounded-[24px] border border-[#27272a] bg-[#141416] p-5 shadow-2xl space-y-4">
               <div className="space-y-1.5">
@@ -1302,7 +1303,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </button>
               </div>
             </div>
-          </div>
+          </div>,
+          document.body
         );
       })()}
 
