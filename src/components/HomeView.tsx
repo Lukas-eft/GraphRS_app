@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../lib/i18n';
 import type { Course, ExerciseMistake, Lesson, UserLessonProgress } from '../types/database';
 import { PiMascot } from './mascot/PiMascot';
@@ -138,7 +138,34 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const activeSectionRef = useRef<HTMLDivElement>(null);
   const activeNodeRef = useRef<HTMLButtonElement>(null);
+  const [jumpDirection, setJumpDirection] = useState<'up' | 'down' | null>(null);
   const { lang, t } = useI18n();
+
+  const updateJumpButton = (container: HTMLDivElement) => {
+    const target = activeNodeRef.current;
+    if (!target) {
+      setJumpDirection(null);
+      return;
+    }
+    const desiredTop = computeActiveLessonScrollTop(container, activeSectionRef.current, target);
+    const delta = desiredTop - container.scrollTop;
+    if (delta > 280) {
+      setJumpDirection((prev) => (prev === 'down' ? prev : 'down'));
+    } else if (delta < -280) {
+      setJumpDirection((prev) => (prev === 'up' ? prev : 'up'));
+    } else {
+      setJumpDirection((prev) => (prev === null ? prev : null));
+    }
+  };
+
+  const handleJumpToActiveLesson = () => {
+    const container = scrollContainerRef.current;
+    const target = activeNodeRef.current;
+    if (!container || !target) return;
+    const desiredTop = computeActiveLessonScrollTop(container, activeSectionRef.current, target);
+    savedScrollByCourse.set(courseScrollKey, desiredTop);
+    container.scrollTo({ top: desiredTop, behavior: 'smooth' });
+  };
   const orderedLessons = useMemo(() => {
     return [...lessons].sort((a, b) => {
       const secDiff = (a.section_index ?? 1) - (b.section_index ?? 1);
@@ -220,7 +247,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   }, [scrollTrigger, dailyLessonsGoal, completedTodayCount]);
 
   return (
-    <div className="flex-1 flex flex-col overflow-hidden">
+    <div className="relative flex-1 flex flex-col overflow-hidden">
       {/* Fixed Top Section (does NOT scroll) */}
       <div className="shrink-0 px-5 pt-1 pb-3 bg-[#09090b] relative z-10">
         <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
@@ -236,6 +263,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
         ref={scrollContainerRef}
         onScroll={(e) => {
           savedScrollByCourse.set(courseScrollKey, e.currentTarget.scrollTop);
+          updateJumpButton(e.currentTarget);
         }}
         className="animate-view-enter flex-1 overflow-y-auto no-scrollbar overscroll-y-contain w-full"
       >
@@ -692,6 +720,37 @@ export const HomeView: React.FC<HomeViewProps> = ({
         })}
         </div>
       </div>
+
+      {/* Mobile-only floating button to jump back to the current lesson */}
+      {jumpDirection && (
+        <button
+          type="button"
+          onClick={handleJumpToActiveLesson}
+          aria-label={
+            lang === 'en'
+              ? 'Jump to current lesson'
+              : lang === 'ru'
+              ? 'К текущему уроку'
+              : 'Zur aktuellen Lektion'
+          }
+          className="sm:hidden fixed bottom-[92px] right-4 z-30 h-10 w-10 rounded-full border border-[#3f3f46] bg-[#18181b]/95 backdrop-blur-md text-[#fafafa] shadow-lg flex items-center justify-center active:scale-95 transition-all cursor-pointer"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className={jumpDirection === 'up' ? 'rotate-180' : ''}
+          >
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </button>
+      )}
     </div>
   );
 };
