@@ -28,7 +28,7 @@ function MiniThumbnailSVG({ type }: { type: string }) {
             y="38"
             textAnchor="middle"
             fill="currentColor"
-            fontFamily="JetBrains Mono, monospace"
+            fontFamily="Inter, system-ui, sans-serif"
             fontSize="13"
             fontWeight="600"
             className="text-[#fafafa]"
@@ -54,7 +54,7 @@ function MiniThumbnailSVG({ type }: { type: string }) {
             y="25"
             textAnchor="middle"
             fill="#a1a1aa"
-            fontFamily="JetBrains Mono, monospace"
+            fontFamily="Inter, system-ui, sans-serif"
             fontSize="10"
           >
             2x + 4 = 10
@@ -64,7 +64,7 @@ function MiniThumbnailSVG({ type }: { type: string }) {
             y="42"
             textAnchor="middle"
             fill="currentColor"
-            fontFamily="JetBrains Mono, monospace"
+            fontFamily="Inter, system-ui, sans-serif"
             fontSize="12.5"
             fontWeight="600"
             className="text-[#fafafa]"
@@ -111,7 +111,7 @@ function MiniThumbnailSVG({ type }: { type: string }) {
             y="29"
             textAnchor="middle"
             fill="currentColor"
-            fontFamily="JetBrains Mono, monospace"
+            fontFamily="Inter, system-ui, sans-serif"
             fontSize="10"
             className="text-[#fafafa]"
           >
@@ -122,7 +122,7 @@ function MiniThumbnailSVG({ type }: { type: string }) {
             y="49"
             textAnchor="middle"
             fill="#a1a1aa"
-            fontFamily="JetBrains Mono, monospace"
+            fontFamily="Inter, system-ui, sans-serif"
             fontSize="9"
           >
             b²
@@ -154,7 +154,7 @@ function MiniThumbnailSVG({ type }: { type: string }) {
             y="54"
             textAnchor="middle"
             fill="#71717a"
-            fontFamily="JetBrains Mono, monospace"
+            fontFamily="Inter, system-ui, sans-serif"
             fontSize="8.5"
           >
             Δx
@@ -164,7 +164,7 @@ function MiniThumbnailSVG({ type }: { type: string }) {
             y="37"
             textAnchor="middle"
             fill="#a1a1aa"
-            fontFamily="JetBrains Mono, monospace"
+            fontFamily="Inter, system-ui, sans-serif"
             fontSize="8.5"
           >
             Δy
@@ -386,7 +386,7 @@ export const TutorialsView: React.FC<TutorialsViewProps> = ({
                 <circle cx="214" cy="64" r="4" fill="#fafafa" className="svg-accent-fill" />
                 <line x1="214" y1="64" x2="214" y2="138" stroke="#71717a" strokeWidth="1" strokeDasharray="3 3" />
                 <line x1="72" y1="64" x2="214" y2="64" stroke="#71717a" strokeWidth="1" strokeDasharray="3 3" />
-                <text x="220" y="124" fill="#a1a1aa" fontFamily="JetBrains Mono, monospace" fontSize="11">
+                <text x="220" y="124" fill="#a1a1aa" fontFamily="Inter, system-ui, sans-serif" fontSize="11">
                   {featured.formula}
                 </text>
               </svg>

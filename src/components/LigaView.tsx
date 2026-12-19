@@ -538,8 +538,7 @@ export const LigaView: React.FC<LigaViewProps> = ({
               </div>
               {publicProfile?.username && (
                 <p className="text-[12px] text-[#a1a1aa] mt-0.5 truncate">
-                  <span style={{ fontFamily: "'Roboto', sans-serif" }}>@</span>
-                  {publicProfile.username}
+                  @{publicProfile.username}
                 </p>
               )}
               {publicProfile?.created_at && (

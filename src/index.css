@@ -6,7 +6,7 @@
 :root {
   --radius: 0.625rem;
   --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
-  --font-mono: 'JetBrains Mono', monospace;
+  --font-mono: 'Inter', system-ui, -apple-system, sans-serif;
 
   /* Light Mode */
   --background: #fafafa;
