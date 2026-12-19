@@ -80,6 +80,95 @@ function MiniSparkline({ mins, idx }: { mins: number; idx: number }) {
   );
 }
 
+function XpTrendGraph({ dailyXp }: { dailyXp: number[] }) {
+  const width = 148;
+  const height = 46;
+  const padX = 4;
+  const padTop = 6;
+  const padBottom = 6;
+
+  // Build cumulative XP progression over the last 7 days
+  const cumulative: number[] = [];
+  let running = 0;
+  for (const val of dailyXp) {
+    running += Math.max(0, val);
+    cumulative.push(running);
+  }
+
+  const maxVal = cumulative[cumulative.length - 1] ?? 0;
+  const count = Math.max(2, cumulative.length);
+  const stepX = (width - padX * 2) / (count - 1);
+
+  if (maxVal <= 0) {
+    const flatY = height - padBottom - 4;
+    return (
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        className="w-[148px] h-[46px] shrink-0 overflow-visible"
+        aria-hidden="true"
+      >
+        <line
+          x1={padX}
+          y1={flatY}
+          x2={width - padX}
+          y2={flatY}
+          stroke="#3f3f46"
+          strokeWidth="1.6"
+          strokeDasharray="3 3"
+          strokeLinecap="round"
+        />
+        <circle cx={width - padX} cy={flatY} r="2.5" fill="#71717a" />
+      </svg>
+    );
+  }
+
+  const usableH = height - padTop - padBottom;
+  const coords = cumulative.map((val, idx) => {
+    const x = padX + idx * stepX;
+    const y = height - padBottom - (val / maxVal) * usableH;
+    return { x, y };
+  });
+
+  // Smooth quadratic path
+  let linePath = `M ${coords[0].x.toFixed(1)},${coords[0].y.toFixed(1)}`;
+  for (let i = 1; i < coords.length; i++) {
+    const prev = coords[i - 1];
+    const curr = coords[i];
+    const midX = ((prev.x + curr.x) / 2).toFixed(1);
+    linePath += ` Q ${prev.x.toFixed(1)},${prev.y.toFixed(1)} ${midX},${((prev.y + curr.y) / 2).toFixed(1)}`;
+  }
+  const last = coords[coords.length - 1];
+  linePath += ` L ${last.x.toFixed(1)},${last.y.toFixed(1)}`;
+
+  const areaPath = `${linePath} L ${last.x.toFixed(1)},${height} L ${coords[0].x.toFixed(1)},${height} Z`;
+
+  return (
+    <svg
+      viewBox={`0 0 ${width} ${height}`}
+      className="w-[148px] h-[46px] shrink-0 overflow-visible"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id="xpTrendGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#fafafa" stopOpacity="0.22" />
+          <stop offset="100%" stopColor="#fafafa" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path d={areaPath} fill="url(#xpTrendGrad)" />
+      <path
+        d={linePath}
+        fill="none"
+        stroke="#fafafa"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="sparkline-stroke"
+      />
+      <circle cx={last.x} cy={last.y} r="2.8" fill="#fafafa" className="sparkline-dot" />
+    </svg>
+  );
+}
+
 export const ProfilView: React.FC<ProfilViewProps> = ({
   profile,
   dailyActivity,
@@ -352,8 +441,8 @@ export const ProfilView: React.FC<ProfilViewProps> = ({
           </div>
         </div>
 
-        <div className="col-span-2 rounded-2xl border border-[#27272a] bg-[#141416] p-3.5 flex items-center justify-between gap-3">
-          <div>
+        <div className="col-span-2 rounded-2xl border border-[#27272a] bg-[#141416] p-3.5 flex items-center justify-between gap-4">
+          <div className="min-w-0">
             <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
               {lang === 'en' ? 'Total XP' : lang === 'ru' ? 'Всего XP' : 'Gesamt-XP'}
             </span>
@@ -370,22 +459,7 @@ export const ProfilView: React.FC<ProfilViewProps> = ({
               XP {t.profThisWeek}
             </p>
           </div>
-          <div className="w-10 h-10 rounded-xl border border-[#27272a] bg-[#18181b] flex items-center justify-center shrink-0">
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="17"
-              height="17"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.9"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="text-[#fafafa]"
-            >
-              <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" />
-            </svg>
-          </div>
+          <XpTrendGraph dailyXp={weekBars.map((d) => d.xp)} />
         </div>
       </div>
 

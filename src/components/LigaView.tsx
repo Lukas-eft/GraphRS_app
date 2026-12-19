@@ -6,7 +6,6 @@ import type { LeaderboardEntry, PublicUserProfile } from '../types/database';
 interface LigaViewProps {
   entries: LeaderboardEntry[];
   currentUserId: string;
-  totalXp?: number;
   onRefresh: () => Promise<void>;
   onShowToast?: (msg: string) => void;
 }
@@ -236,7 +235,6 @@ function getWeekCountdownLabel(daySingle: string, dayPlural: string, hrsShort: s
 export const LigaView: React.FC<LigaViewProps> = ({
   entries,
   currentUserId,
-  totalXp = 0,
   onRefresh,
   onShowToast,
 }) => {
@@ -876,7 +874,7 @@ export const LigaView: React.FC<LigaViewProps> = ({
             : t.ligaMaxTier}
         </p>
 
-        <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+        <div className="mt-3 flex items-center gap-2">
           <div className="inline-flex items-center gap-1.5 rounded-full border border-[#27272a] bg-[#141416] px-3 py-1 font-mono text-[11px] font-medium text-[#e4e4e7]">
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -893,28 +891,6 @@ export const LigaView: React.FC<LigaViewProps> = ({
               <polyline points="12 6 12 12 16 14" />
             </svg>
             <span>{countdownLabel}</span>
-          </div>
-
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-[#27272a] bg-[#141416] px-3 py-1 font-mono text-[11px] font-medium text-[#e4e4e7] tabular-nums">
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="12"
-              height="12"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="#a1a1aa"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" />
-            </svg>
-            <span>
-              {totalXp.toLocaleString(lang === 'en' ? 'en-US' : lang === 'ru' ? 'ru-RU' : 'de-DE')} XP{' '}
-              <span className="font-sans text-[#a1a1aa]">
-                {lang === 'en' ? 'total' : lang === 'ru' ? 'всего' : 'gesamt'}
-              </span>
-            </span>
           </div>
 
           <button

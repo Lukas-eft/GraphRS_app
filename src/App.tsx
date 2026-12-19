@@ -2383,7 +2383,6 @@ export function App() {
               <LigaView
                 entries={workspace.leaderboard}
                 currentUserId={userId}
-                totalXp={workspace.profile.total_xp ?? 0}
                 onRefresh={handleRefreshLeaderboard}
                 onShowToast={showToast}
               />
