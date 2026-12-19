@@ -351,6 +351,42 @@ export const ProfilView: React.FC<ProfilViewProps> = ({
             <p className="text-[11px] text-[#71717a] mt-0.5">{t.profThisWeek}</p>
           </div>
         </div>
+
+        <div className="col-span-2 rounded-2xl border border-[#27272a] bg-[#141416] p-3.5 flex items-center justify-between gap-3">
+          <div>
+            <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
+              {lang === 'en' ? 'Total XP' : lang === 'ru' ? 'Всего XP' : 'Gesamt-XP'}
+            </span>
+            <p className="text-[20px] font-bold tracking-tight text-[#fafafa] tabular-nums mt-1">
+              {(profile.total_xp || 0).toLocaleString(
+                lang === 'en' ? 'en-US' : lang === 'ru' ? 'ru-RU' : 'de-DE'
+              )}{' '}
+              XP
+            </p>
+            <p className="text-[11px] text-[#71717a] mt-0.5 tabular-nums">
+              {(profile.weekly_xp || 0).toLocaleString(
+                lang === 'en' ? 'en-US' : lang === 'ru' ? 'ru-RU' : 'de-DE'
+              )}{' '}
+              XP {t.profThisWeek}
+            </p>
+          </div>
+          <div className="w-10 h-10 rounded-xl border border-[#27272a] bg-[#18181b] flex items-center justify-center shrink-0">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="17"
+              height="17"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.9"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="text-[#fafafa]"
+            >
+              <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" />
+            </svg>
+          </div>
+        </div>
       </div>
 
       {/* Weekly Activity Card */}
