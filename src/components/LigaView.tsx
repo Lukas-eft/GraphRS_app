@@ -19,21 +19,21 @@ const LEAGUE_TIERS = {
     { tier: 2, short: 'Silber', title: 'Silber-Liga' },
     { tier: 3, short: 'Gold', title: 'Gold-Liga' },
     { tier: 4, short: 'Rubin', title: 'Rubin-Liga' },
-    { tier: 5, short: 'Pi-Liga', title: 'Pi-Liga' },
+    { tier: 5, short: 'Diamant', title: 'Diamant-Liga' },
   ],
   en: [
     { tier: 1, short: 'Bronze', title: 'Bronze League' },
     { tier: 2, short: 'Silver', title: 'Silver League' },
     { tier: 3, short: 'Gold', title: 'Gold League' },
     { tier: 4, short: 'Ruby', title: 'Ruby League' },
-    { tier: 5, short: 'Pi League', title: 'Pi League' },
+    { tier: 5, short: 'Diamond', title: 'Diamond League' },
   ],
   ru: [
     { tier: 1, short: 'Бронза', title: 'Бронзовая лига' },
     { tier: 2, short: 'Серебро', title: 'Серебряная лига' },
     { tier: 3, short: 'Золото', title: 'Золотая лига' },
     { tier: 4, short: 'Рубин', title: 'Рубиновая лига' },
-    { tier: 5, short: 'Пи-лига', title: 'Пи-лига' },
+    { tier: 5, short: 'Алмаз', title: 'Алмазная лига' },
   ],
 } as const;
 
@@ -312,7 +312,7 @@ export const LigaView: React.FC<LigaViewProps> = ({
       1,
       Math.min(5, publicProfile?.league_tier ?? selectedEntry.league_tier ?? activeTier)
     );
-    const tierRoman = LEAGUE_ROMANS[tierNum - 1];
+    const tierLabel = tierCatalog[tierNum - 1]?.title ?? `${t.ligaTitle} ${LEAGUE_ROMANS[tierNum - 1]}`;
     const displayName = publicProfile?.full_name || selectedEntry.display_name;
     const avatarUrl = publicProfile?.avatar_url || selectedEntry.avatar_url;
     const avatarInitials = publicProfile?.avatar_initials || selectedEntry.avatar_initials;
@@ -540,7 +540,7 @@ export const LigaView: React.FC<LigaViewProps> = ({
                   </div>
                   <div>
                     <p className="text-[20px] font-bold tracking-tight text-[#fafafa] truncate">
-                      {t.ligaTitle} {tierRoman}
+                      {tierLabel}
                     </p>
                     <p className="text-[11px] text-[#71717a] mt-0.5">
                       {publicProfile?.completed_lessons_count ?? 0}{' '}
