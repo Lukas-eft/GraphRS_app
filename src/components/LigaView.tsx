@@ -810,7 +810,14 @@ export const LigaView: React.FC<LigaViewProps> = ({
                     : 'border-[#27272a] bg-[#121215] text-[#71717a] hover:text-[#d4d4d8] hover:border-[#3f3f46] font-medium'
                 }`}
               >
-                <span className="truncate">{item.short}</span>
+                {item.tier === 5 && lang === 'de' ? (
+                  <>
+                    <span className="sm:hidden">Dia</span>
+                    <span className="hidden sm:inline">{item.short}</span>
+                  </>
+                ) : (
+                  <span className="truncate">{item.short}</span>
+                )}
               </button>
             );
           })}
