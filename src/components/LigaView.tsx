@@ -286,6 +286,13 @@ export const LigaView: React.FC<LigaViewProps> = ({
   const top2 = realUsers[1];
   const top3 = realUsers[2];
   const restUsers = realUsers.slice(3);
+  const myIndexInDisplayed = realUsers.findIndex((e) => e.user_id === currentUserId);
+  const myRankInDisplayed = myIndexInDisplayed >= 0 ? myIndexInDisplayed + 1 : null;
+  const nextTierMeta = displayedTier < 5 ? tierCatalog[displayedTier] : null;
+  const xpToTop3 =
+    myRankInDisplayed && myRankInDisplayed > 3 && top3
+      ? Math.max(1, top3.weekly_xp - (realUsers[myIndexInDisplayed]?.weekly_xp ?? 0) + 1)
+      : 0;
 
   const isMe = (entry?: LeaderboardEntry) => entry?.user_id === currentUserId;
 
@@ -807,6 +814,44 @@ export const LigaView: React.FC<LigaViewProps> = ({
           })}
         </div>
 
+        {/* Empty League State (0 users in selected tier) */}
+        {realUsers.length === 0 ? (
+          <div className="rounded-2xl border border-[#27272a] bg-[#141416] px-6 py-10 flex flex-col items-center text-center space-y-3">
+            <div className="w-12 h-12 rounded-2xl border border-[#27272a] bg-[#18181b] flex items-center justify-center text-[#a1a1aa]">
+              <TrophyIcon size={22} />
+            </div>
+            <div className="space-y-1 max-w-[300px]">
+              <p className="text-[15px] font-semibold text-[#fafafa]">
+                {lang === 'en'
+                  ? `No learners in ${displayedTierMeta.title} yet`
+                  : lang === 'ru'
+                  ? `В «${displayedTierMeta.title}» пока никого нет`
+                  : `Noch niemand in der ${displayedTierMeta.title}`}
+              </p>
+              <p className="text-[12.5px] text-[#a1a1aa] leading-relaxed">
+                {lang === 'en'
+                  ? 'Finish in the Top 3 at the end of the week to promote into the next league.'
+                  : lang === 'ru'
+                  ? 'Попади в Топ-3 в конце недели, чтобы перейти в следующую лигу.'
+                  : 'Schaffe es am Ende der Woche in die Top 3 deiner Liga, um aufzusteigen.'}
+              </p>
+            </div>
+            {displayedTier !== activeTier && (
+              <button
+                type="button"
+                onClick={() => setViewedTierOverride(activeTier)}
+                className="mt-1 rounded-full border border-[#3f3f46] bg-[#1e1e22] hover:bg-[#27272a] px-4 py-1.5 text-[12px] font-semibold text-[#fafafa] transition-colors cursor-pointer"
+              >
+                {lang === 'en'
+                  ? 'Back to your league'
+                  : lang === 'ru'
+                  ? 'К моей лиге'
+                  : 'Zurück zu deiner Liga'}
+              </button>
+            )}
+          </div>
+        ) : (
+          <>
         {/* Top 3 Elevated Cards (2. | 1. 🏆 | 3.) */}
         <div className="grid grid-cols-3 gap-2.5 items-end pt-1">
           {/* #2 */}
@@ -1051,6 +1096,136 @@ export const LigaView: React.FC<LigaViewProps> = ({
               );
             })}
           </div>
+        )}
+
+        {/* Compact Status & League Info Cards when league has few users (< 7) */}
+        {realUsers.length < 7 && (
+          <div className="space-y-3 pt-1">
+            {myEntry && displayedTier === activeTier && myRankInDisplayed !== null && myRankInDisplayed <= 3 && (
+              <button
+                type="button"
+                onClick={() => void handleOpenProfile(myEntry)}
+                className="w-full text-left rounded-2xl border border-[#27272a] bg-[#18181b] hover:bg-[#1f1f24] px-4 py-3.5 flex items-center justify-between gap-3 transition-colors cursor-pointer"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="text-[13px] font-semibold text-[#fafafa] w-6 shrink-0 tabular-nums">
+                    {myRankInDisplayed}.
+                  </span>
+                  <div className="w-9 h-9 rounded-full border border-[#3f3f46] bg-[#27272a] flex items-center justify-center text-[11px] font-bold text-[#fafafa] shrink-0 overflow-hidden">
+                    {myEntry.avatar_url ? (
+                      <img
+                        src={myEntry.avatar_url}
+                        alt={myEntry.display_name}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      myEntry.avatar_initials
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="text-[14px] font-semibold text-[#fafafa] truncate">
+                        {formatUserLabel(myEntry)}
+                      </span>
+                      {roleLabel && (
+                        <span className="shrink-0 rounded-full bg-[#27272a] border border-[#3f3f46] px-2.5 py-0.5 text-[11px] font-medium text-[#d4d4d8]">
+                          {roleLabel}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11.5px] text-[#a1a1aa] truncate mt-0.5">
+                      {nextTierMeta
+                        ? lang === 'en'
+                          ? `On promotion track · ${nextTierMeta.title}`
+                          : lang === 'ru'
+                          ? `На пути к повышению · ${nextTierMeta.title}`
+                          : `Aufstiegskurs · ${nextTierMeta.title}`
+                        : lang === 'en'
+                        ? 'Top league reached'
+                        : lang === 'ru'
+                        ? 'Высшая лига достигнута'
+                        : 'Höchste Liga erreicht'}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-col items-end shrink-0">
+                  <span className="text-[13px] font-medium text-[#a1a1aa] tabular-nums">
+                    {formatXp(myEntry.weekly_xp)}
+                  </span>
+                  {myEntry.streak_days > 0 && (
+                    <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#fafafa] tabular-nums mt-0.5">
+                      <RedFlameIcon size={13} />
+                      <span>{myEntry.streak_days}</span>
+                    </span>
+                  )}
+                </div>
+              </button>
+            )}
+
+            <div className="rounded-2xl border border-[#27272a] bg-[#141416] divide-y divide-[#27272a]/70">
+              <div className="px-4 py-3 flex items-center justify-between gap-3">
+                <span className="text-[12.5px] text-[#a1a1aa]">
+                  {lang === 'en'
+                    ? 'Weekly promotion'
+                    : lang === 'ru'
+                    ? 'Повышение за неделю'
+                    : 'Wöchentlicher Aufstieg'}
+                </span>
+                <span className="text-[12.5px] font-semibold text-[#fafafa] text-right">
+                  {nextTierMeta
+                    ? lang === 'en'
+                      ? `Top 3 → ${nextTierMeta.short}`
+                      : lang === 'ru'
+                      ? `Топ 3 → ${nextTierMeta.short}`
+                      : `Top 3 → ${nextTierMeta.short}`
+                    : lang === 'en'
+                    ? 'Max tier'
+                    : lang === 'ru'
+                    ? 'Макс. лига'
+                    : 'Höchste Stufe'}
+                </span>
+              </div>
+
+              <div className="px-4 py-3 flex items-center justify-between gap-3">
+                <span className="text-[12.5px] text-[#a1a1aa]">
+                  {lang === 'en'
+                    ? 'Active learners'
+                    : lang === 'ru'
+                    ? 'Участников в лиге'
+                    : 'Teilnehmer in dieser Liga'}
+                </span>
+                <span className="text-[12.5px] font-semibold text-[#fafafa] tabular-nums">
+                  {realUsers.length}
+                </span>
+              </div>
+
+              <div className="px-4 py-3 flex items-center justify-between gap-3">
+                <span className="text-[12.5px] text-[#a1a1aa]">
+                  {lang === 'en'
+                    ? 'Evaluation'
+                    : lang === 'ru'
+                    ? 'Итоги недели'
+                    : 'Wochen-Auswertung'}
+                </span>
+                <span className="text-[12.5px] font-medium text-[#d4d4d8]">
+                  {xpToTop3 > 0
+                    ? lang === 'en'
+                      ? `${formatXp(xpToTop3)} to Top 3`
+                      : lang === 'ru'
+                      ? `Ещё ${formatXp(xpToTop3)} до Топ 3`
+                      : `Noch ${formatXp(xpToTop3)} bis Top 3`
+                    : lang === 'en'
+                    ? 'Every Friday · Weekly XP'
+                    : lang === 'ru'
+                    ? 'Каждую пятницу · XP за неделю'
+                    : 'Jeden Freitag · Wochen-XP'}
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
+          </>
         )}
       </div>
     </div>
