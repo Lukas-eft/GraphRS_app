@@ -880,7 +880,7 @@ export const LigaView: React.FC<LigaViewProps> = ({
                   <p className="text-[11.5px] text-[#a1a1aa] tabular-nums mt-0.5">
                     {formatXp(top2.weekly_xp)}
                   </p>
-                  {isMe(top2) && top2.streak_days > 0 && (
+                  {top2.streak_days > 0 && (
                     <span className="mt-1 inline-flex items-center justify-center gap-1 text-[11px] font-semibold text-[#fafafa] tabular-nums">
                       <RedFlameIcon size={12} />
                       <span>{top2.streak_days}</span>
@@ -932,7 +932,7 @@ export const LigaView: React.FC<LigaViewProps> = ({
                   <p className="text-[11.5px] text-[#a1a1aa] tabular-nums mt-0.5">
                     {formatXp(top1.weekly_xp)}
                   </p>
-                  {isMe(top1) && top1.streak_days > 0 && (
+                  {top1.streak_days > 0 && (
                     <span className="mt-1 inline-flex items-center justify-center gap-1 text-[11px] font-semibold text-[#fafafa] tabular-nums">
                       <RedFlameIcon size={12} />
                       <span>{top1.streak_days}</span>
@@ -981,7 +981,7 @@ export const LigaView: React.FC<LigaViewProps> = ({
                   <p className="text-[11.5px] text-[#a1a1aa] tabular-nums mt-0.5">
                     {formatXp(top3.weekly_xp)}
                   </p>
-                  {isMe(top3) && top3.streak_days > 0 && (
+                  {top3.streak_days > 0 && (
                     <span className="mt-1 inline-flex items-center justify-center gap-1 text-[11px] font-semibold text-[#fafafa] tabular-nums">
                       <RedFlameIcon size={12} />
                       <span>{top3.streak_days}</span>
@@ -1087,9 +1087,17 @@ export const LigaView: React.FC<LigaViewProps> = ({
                     </span>
                   </div>
 
-                  <span className="text-[13px] font-medium text-[#a1a1aa] tabular-nums shrink-0">
-                    {formatXp(entry.weekly_xp)}
-                  </span>
+                  <div className="flex flex-col items-end shrink-0">
+                    <span className="text-[13px] font-medium text-[#a1a1aa] tabular-nums">
+                      {formatXp(entry.weekly_xp)}
+                    </span>
+                    {entry.streak_days > 0 && (
+                      <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#fafafa] tabular-nums mt-0.5">
+                        <RedFlameIcon size={12} />
+                        <span>{entry.streak_days}</span>
+                      </span>
+                    )}
+                  </div>
                 </button>
               );
             })}
