@@ -44,6 +44,7 @@ begin
     coalesce(p.is_teacher, false) as is_teacher,
     coalesce(p.is_admin, false) as is_admin,
     coalesce(p.is_developer, false) as is_developer,
+    coalesce(p.is_demo, false) as is_demo,
     p.created_at
   into v_profile
   from public.profiles p
@@ -110,6 +111,7 @@ begin
     'is_teacher', v_profile.is_teacher,
     'is_admin', v_profile.is_admin,
     'is_developer', v_profile.is_developer,
+    'is_demo', v_profile.is_demo,
     'created_at', v_profile.created_at,
     'completed_lessons_count', v_completed_lessons,
     'active_days_7', v_active_days_7,

@@ -315,6 +315,7 @@ export interface PublicUserProfile {
   is_teacher: boolean;
   is_admin: boolean;
   is_developer: boolean;
+  is_demo?: boolean;
   created_at: string;
   completed_lessons_count: number;
   active_days_7: number;

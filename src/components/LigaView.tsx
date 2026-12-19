@@ -422,6 +422,10 @@ export const LigaView: React.FC<LigaViewProps> = ({
                   <span className="keep-dark-badge shrink-0 rounded-full border border-[#3f3f46] bg-[#fafafa] px-2 py-0.5 text-[10px] font-semibold text-[#18181b]">
                     {t.profTeacherBadge}
                   </span>
+                ) : publicProfile?.is_demo ? (
+                  <span className="shrink-0 rounded-full border border-[#3f3f46] bg-[#27272a] px-2 py-0.5 text-[10px] font-semibold text-[#d4d4d8]">
+                    Demo
+                  </span>
                 ) : null}
               </div>
               {publicProfile?.username && (
