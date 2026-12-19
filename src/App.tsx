@@ -2383,15 +2383,6 @@ export function App() {
               <LigaView
                 entries={workspace.leaderboard}
                 currentUserId={userId}
-                currentUserRole={
-                  workspace.profile.is_admin
-                    ? 'admin'
-                    : workspace.profile.is_developer
-                    ? 'developer'
-                    : workspace.profile.is_teacher
-                    ? 'teacher'
-                    : null
-                }
                 onRefresh={handleRefreshLeaderboard}
                 onShowToast={showToast}
               />
