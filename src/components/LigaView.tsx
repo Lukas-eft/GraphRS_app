@@ -792,23 +792,21 @@ export const LigaView: React.FC<LigaViewProps> = ({
         </div>
 
         {/* 5-Tier Horizontal Pill Strip */}
-        <div className="flex items-center justify-between gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+        <div className="grid grid-cols-5 gap-1.5 sm:gap-2 py-0.5">
           {tierCatalog.map((item) => {
             const isSelected = item.tier === displayedTier;
-            const isMyTier = item.tier === activeTier;
             return (
               <button
                 key={item.tier}
                 type="button"
                 onClick={() => setViewedTierOverride(item.tier)}
-                className={`shrink-0 inline-flex items-center justify-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] transition-colors cursor-pointer ${
+                className={`w-full inline-flex items-center justify-center rounded-full border px-2 py-1.5 text-[11.5px] sm:text-[12.5px] truncate transition-colors cursor-pointer ${
                   isSelected
                     ? 'border-[#52525b] bg-[#202024] text-[#fafafa] font-semibold'
                     : 'border-[#27272a] bg-[#121215] text-[#71717a] hover:text-[#d4d4d8] hover:border-[#3f3f46] font-medium'
                 }`}
               >
-                {isMyTier && <TrophyIcon size={13} className="shrink-0" />}
-                <span>{item.short}</span>
+                <span className="truncate">{item.short}</span>
               </button>
             );
           })}
