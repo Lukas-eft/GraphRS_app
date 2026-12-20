@@ -270,14 +270,16 @@ export function App() {
   };
 
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [lastToastMsg, setLastToastMsg] = useState<string>('');
   const toastTimerRef = useRef<number | null>(null);
 
   const showToast = useCallback((msg: string) => {
+    setLastToastMsg(msg);
     setToastMsg(msg);
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
     toastTimerRef.current = window.setTimeout(() => {
       setToastMsg(null);
-    }, 2400);
+    }, 2600);
   }, []);
 
   const handleRevokedSession = useCallback(
@@ -2951,14 +2953,69 @@ export function App() {
         {/* Mandatory First-Visit School Project Disclaimer */}
         <DisclaimerModal open={!disclaimerAccepted} onAccept={handleAcceptDisclaimer} />
 
-        {/* Toast Notification */}
-        <div
-          className={`toast-pill pointer-events-none transition-all duration-200 absolute top-4 left-5 right-5 z-[60] rounded-xl border border-[#3f3f46] bg-[#18181b]/95 backdrop-blur-md px-3.5 py-2.5 text-center text-xs font-medium text-[#fafafa] shadow-xl ${
-            toastMsg ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-2'
-          }`}
-        >
-          {toastMsg || ''}
-        </div>
+        {/* Toast Notification — Floating Monochrome Pill */}
+        {(() => {
+          const displayToast = toastMsg ?? lastToastMsg;
+          const isErrorToast =
+            /fehler|fehlgeschlagen|failed|error|gesperrt|nicht möglich|ungültig|denied|invalid|ошиб|не удалось/i.test(
+              displayToast
+            );
+          return (
+            <div
+              role="status"
+              aria-live="polite"
+              className={`pointer-events-none absolute top-3.5 left-4 right-4 z-[60] flex justify-center transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                toastMsg
+                  ? 'opacity-100 translate-y-0 scale-100'
+                  : 'opacity-0 -translate-y-3 scale-95'
+              }`}
+            >
+              <div className="toast-pill inline-flex max-w-full items-center gap-2.5 rounded-full border border-[#27272a] bg-[#141416]/95 backdrop-blur-xl pl-2 pr-3.5 py-1.5 shadow-[0_14px_34px_rgba(0,0,0,0.55)]">
+                <span
+                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${
+                    isErrorToast
+                      ? 'bg-red-500/15 text-red-400 border border-red-500/30'
+                      : 'keep-dark-btn bg-[#fafafa] text-[#09090b]'
+                  }`}
+                >
+                  {isErrorToast ? (
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      width="11"
+                      height="11"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.6"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M12 9v4" />
+                      <path d="M12 17h.01" />
+                    </svg>
+                  ) : (
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      width="11"
+                      height="11"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="3"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                  )}
+                </span>
+                <span className="text-[12.5px] font-medium leading-snug text-[#fafafa] truncate">
+                  {displayToast}
+                </span>
+              </div>
+            </div>
+          );
+        })()}
       </div>
     </div>
   );
