@@ -579,10 +579,12 @@ export const TutorialsView: React.FC<TutorialsViewProps> = ({
                     <img
                       src={t.thumbnail_url}
                       alt={t.title}
-                      className="w-full h-full object-cover"
+                      className="absolute inset-0 w-full h-full object-cover"
                     />
                   ) : (
-                    <MiniThumbnailSVG type={t.thumb_type} />
+                    <div className="absolute inset-0 w-full h-full">
+                      <MiniThumbnailSVG type={t.thumb_type} />
+                    </div>
                   )}
 
                   <div className="absolute inset-0 bg-black/15 group-hover:bg-black/5 transition-colors" />
