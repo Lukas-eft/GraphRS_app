@@ -329,10 +329,13 @@ as $$
 declare
   v_uid uuid := auth.uid();
   v_allowed boolean := false;
+  v_today date := (now() at time zone 'Europe/Berlin')::date;
+  v_target_streak integer;
   v_xp integer;
   v_streak integer;
+  v_freezes integer := 0;
 begin
-  if v_uid is null then
+  if v_uid is null or not public.is_active_account() then
     raise exception 'NOT_AUTHENTICATED';
   end if;
 
@@ -345,12 +348,47 @@ begin
     raise exception 'DEV_ADMIN_REQUIRED';
   end if;
 
+  -- Keep daily_activity aligned with the requested streak so sync_user_streak() preserves it
+  if p_streak_days is not null then
+    v_target_streak := least(3650, greatest(0, p_streak_days));
+
+    if v_target_streak = 0 then
+      delete from public.daily_activity
+       where user_id = v_uid
+         and activity_date >= (v_today - 1);
+    else
+      -- Break any older contiguous run right before the target streak window
+      delete from public.daily_activity
+       where user_id = v_uid
+         and activity_date = (v_today - v_target_streak);
+
+      insert into public.daily_activity (user_id, activity_date, minutes_learned, lessons_completed, xp_earned)
+      select
+        v_uid,
+        (v_today - gs)::date,
+        5,
+        1,
+        0
+      from generate_series(0, v_target_streak - 1) as gs
+      on conflict (user_id, activity_date) do update set
+        minutes_learned = greatest(public.daily_activity.minutes_learned, 5),
+        lessons_completed = greatest(public.daily_activity.lessons_completed, 1);
+    end if;
+
+    select coalesce(s.streak_freezes, 0)
+      into v_freezes
+      from public.compute_user_streak_state(v_uid, now()) s;
+  end if;
+
+  perform set_config('app.allow_stats_update', 'on', true);
+
   update public.profiles
      set total_xp = case when p_total_xp is not null then greatest(0, p_total_xp) else total_xp end,
          weekly_xp = case when p_total_xp is not null then greatest(0, p_total_xp) else weekly_xp end,
-         streak_days = case when p_streak_days is not null then greatest(0, p_streak_days) else streak_days end,
+         streak_days = case when p_streak_days is not null then v_target_streak else streak_days end,
+         streak_freezes = case when p_streak_days is not null then v_freezes else streak_freezes end,
          best_streak_days = case
-           when p_streak_days is not null then greatest(coalesce(best_streak_days, 0), greatest(0, p_streak_days))
+           when p_streak_days is not null then greatest(coalesce(best_streak_days, 0), v_target_streak)
            else best_streak_days
          end,
          updated_at = now()
@@ -360,7 +398,8 @@ begin
   if to_regclass('public.leaderboard_entries') is not null then
     update public.leaderboard_entries
        set weekly_xp = case when p_total_xp is not null then greatest(0, p_total_xp) else weekly_xp end,
-           streak_days = case when p_streak_days is not null then greatest(0, p_streak_days) else streak_days end
+           streak_days = case when p_streak_days is not null then v_target_streak else streak_days end,
+           updated_at = now()
      where user_id = v_uid;
   end if;
 
