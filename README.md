@@ -181,6 +181,7 @@ GraphRS_app/
 
 ## Special Thanks
 
+- **Prof. Dr. Stephanie Kron** — LMU (Lehrstuhl für Didaktik der Mathematik)
 - **Sebastian Helmel**
 - **Lyska Radovskii**
 - *…and many more*
