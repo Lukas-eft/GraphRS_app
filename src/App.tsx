@@ -7,6 +7,8 @@ import { AuthModal, type AuthModalMode } from './components/AuthModal';
 import { DisclaimerModal } from './components/DisclaimerModal';
 import { DoubleXpMarquee } from './components/DoubleXpMarquee';
 import { BottomNav, type MainNavTab } from './components/BottomNav';
+import { DesktopRightRail } from './components/DesktopRightRail';
+import { DesktopSidebar } from './components/DesktopSidebar';
 import { HomeTourOverlay } from './components/HomeTourOverlay';
 import { HomeView } from './components/HomeView';
 import { LegalModal, type LegalTab } from './components/LegalModal';
@@ -244,7 +246,29 @@ export function App() {
     };
   }, []);
 
-  const isDesktopSimulator = !isRealTouchDevice && viewportWidth >= 1024;
+  const [devDeviceSimulator, setDevDeviceSimulator] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('graphrs_dev_device_simulator') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const isDesktopViewport = !isRealTouchDevice && viewportWidth >= 1024;
+  const isDesktopSimulator = isDesktopViewport && devDeviceSimulator;
+  const isDesktopFullscreen = isDesktopViewport && !devDeviceSimulator;
+
+  const handleToggleDevDeviceSimulator = () => {
+    playTapSound();
+    setDevDeviceSimulator((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('graphrs_dev_device_simulator', next ? '1' : '0');
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
 
   const handleSetDeviceMode = (next: 'phone' | 'ipad') => {
     playTapSound();
@@ -2200,6 +2224,24 @@ export function App() {
             </svg>
             <span>{t.deviceRotate}</span>
           </button>
+
+          <button
+            type="button"
+            onClick={handleToggleDevDeviceSimulator}
+            title={lang === 'en' ? 'Exit simulator to fullscreen desktop' : 'Vorschau beenden (Desktop Vollbild)'}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] font-medium shadow-lg transition-all active:scale-95 cursor-pointer ${
+              isLight
+                ? 'border-[#d4d4d8] bg-[#ffffff]/90 hover:bg-[#f4f4f5] text-[#18181b]'
+                : 'border-[#27272a] bg-[#141416]/90 hover:bg-[#18181b] text-[#e4e4e7]'
+            }`}
+          >
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <rect width="20" height="14" x="2" y="3" rx="2" />
+              <line x1="8" x2="16" y1="21" y2="21" />
+              <line x1="12" x2="12" y1="17" y2="21" />
+            </svg>
+            <span>Desktop</span>
+          </button>
         </div>
       )}
 
@@ -2223,8 +2265,51 @@ export function App() {
               Graph.rs<sup className="text-[#dc2626] font-extrabold ml-0.5 text-[14px]">(a)</sup>
             </div>
           </div>
-        ) : (
+        ) : (() => {
+          const showDesktopChrome =
+            isDesktopFullscreen &&
+            Boolean(workspace) &&
+            effectiveView !== 'welcome' &&
+            effectiveView !== 'onboarding';
+          const showDesktopRightRail =
+            showDesktopChrome &&
+            (effectiveView === 'home' || effectiveView === 'liga' || effectiveView === 'profil');
+          const desktopStreakStatus = workspace
+            ? computeStreakFromActivity(workspace.dailyActivity)
+            : { streakDays: 0, learnedToday: false };
+          return (
           <>
+          <div className={showDesktopChrome ? 'flex-1 flex flex-row min-h-0 overflow-hidden' : 'flex-1 flex flex-col min-h-0 overflow-hidden'}>
+            {showDesktopChrome && workspace && (
+              <DesktopSidebar
+                activeView={effectiveView}
+                profile={workspace.profile}
+                theme={theme}
+                pendingTeacherRequestsCount={pendingTeacherRequestsCount}
+                onSelectTab={(tab) => {
+                  if (tab !== view) playTabSwitchSound();
+                  setSwipeAnimDir(null);
+                  if (tab === 'home') {
+                    setHomeScrollTrigger((c) => c + 1);
+                  }
+                  setView(tab);
+                }}
+                onOpenSettings={() => {
+                  setView('settings');
+                }}
+                onOpenTeacherStudio={
+                  workspace.profile.is_teacher ? () => setView('teacher') : undefined
+                }
+                onOpenAdmin={workspace.profile.is_admin ? () => setView('admin') : undefined}
+                onOpenPlatform={workspace.profile.is_admin ? () => setView('platform') : undefined}
+                onOpenDeveloper={
+                  workspace.profile.is_admin && workspace.profile.is_developer
+                    ? () => setView('developer')
+                    : undefined
+                }
+              />
+            )}
+            <div className="flex-1 min-w-0 flex flex-col min-h-0 overflow-hidden relative">
             {/* Floating Live Event Pill Ticker (above the course dropdown on Learn/Home) */}
             {!hideNav && workspace && effectiveView === 'home' && <DoubleXpMarquee hasTopBar />}
 
@@ -2504,6 +2589,10 @@ export function App() {
                     ).length
                   }
                   totalLessonsCount={activeCourseLessons.length}
+                  deviceSimulatorEnabled={devDeviceSimulator}
+                  onToggleDeviceSimulator={
+                    isDesktopViewport ? handleToggleDevDeviceSimulator : undefined
+                  }
                   onBack={() => setView('settings')}
                   onReplayTour={handleDevReplayTour}
                   onResetOnboarding={handleDevResetOnboarding}
@@ -2532,9 +2621,32 @@ export function App() {
               )}
               </div>
             </div>
+            </div>
 
-            {/* Floating Bottom Navigation */}
-            {!hideNav && (
+            {showDesktopRightRail && workspace && userId && (
+              <DesktopRightRail
+                profile={workspace.profile}
+                leaderboard={workspace.leaderboard}
+                currentUserId={userId}
+                streakDays={desktopStreakStatus.streakDays}
+                streakActive={desktopStreakStatus.learnedToday && desktopStreakStatus.streakDays > 0}
+                completedTodayCount={completedTodayCount}
+                dailyLessonsGoal={workspace.profile.daily_lessons_goal}
+                theme={theme}
+                onSelectTab={(tab) => {
+                  if (tab !== view) playTabSwitchSound();
+                  setSwipeAnimDir(null);
+                  if (tab === 'home') {
+                    setHomeScrollTrigger((c) => c + 1);
+                  }
+                  setView(tab);
+                }}
+              />
+            )}
+          </div>
+
+            {/* Floating Bottom Navigation (mobile, tablet, and simulator mode only) */}
+            {!hideNav && !showDesktopChrome && (
               <BottomNav
                 activeView={view}
                 theme={theme}
@@ -2878,7 +2990,8 @@ export function App() {
               onShowToast={showToast}
             />
           </>
-        )}
+          );
+        })()}
 
         {/* First-time Coach-Mark Tour on Home Screen */}
         <HomeTourOverlay

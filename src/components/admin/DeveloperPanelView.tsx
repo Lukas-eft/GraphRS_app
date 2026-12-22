@@ -7,6 +7,8 @@ interface DeveloperPanelViewProps {
   activeCourse: Course | null;
   completedLessonsCount: number;
   totalLessonsCount: number;
+  deviceSimulatorEnabled?: boolean;
+  onToggleDeviceSimulator?: () => void;
   onBack: () => void;
   onReplayTour: () => void;
   onResetOnboarding: () => Promise<void>;
@@ -23,6 +25,8 @@ export const DeveloperPanelView: React.FC<DeveloperPanelViewProps> = ({
   activeCourse,
   completedLessonsCount,
   totalLessonsCount,
+  deviceSimulatorEnabled = false,
+  onToggleDeviceSimulator,
   onBack,
   onReplayTour,
   onResetOnboarding,
@@ -115,7 +119,49 @@ export const DeveloperPanelView: React.FC<DeveloperPanelViewProps> = ({
       </div>
 
       {/* Scrollable Content */}
-      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-5 py-4 pb-12 space-y-5 max-w-[560px] mx-auto w-full">
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-5 py-4 pb-12 space-y-5 max-w-[640px] mx-auto w-full">
+        {/* 0. Desktop Device Frame Simulator Toggle */}
+        {onToggleDeviceSimulator && (
+          <div className="space-y-2">
+            <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa] px-1">
+              {lang === 'en' ? 'Layout & Device Preview' : 'Layout & Geräte-Vorschau'}
+            </p>
+            <div className="rounded-2xl border border-[#27272a] bg-[#141416] p-4 flex items-center justify-between gap-4">
+              <div className="min-w-0">
+                <p className="text-[13.5px] font-semibold text-[#fafafa]">
+                  {lang === 'en'
+                    ? 'Handy / iPad Simulator Frame'
+                    : 'Handy- / iPad-Vorschaumodus'}
+                </p>
+                <p className="text-[11.5px] text-[#a1a1aa] mt-0.5 leading-snug">
+                  {lang === 'en'
+                    ? 'Show the virtual phone & iPad frame on desktop to test mobile UI layouts.'
+                    : 'Zeigt am PC wieder den virtuellen Handy- & iPad-Rahmen zum Testen der mobilen UI.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={deviceSimulatorEnabled}
+                onClick={onToggleDeviceSimulator}
+                className={`relative shrink-0 w-12 h-7 rounded-full border transition-colors cursor-pointer ${
+                  deviceSimulatorEnabled
+                    ? 'bg-[#fafafa] border-[#fafafa]'
+                    : 'bg-[#27272a] border-[#3f3f46]'
+                }`}
+              >
+                <span
+                  className={`block w-5 h-5 rounded-full transition-transform duration-200 ${
+                    deviceSimulatorEnabled
+                      ? 'translate-x-[22px] bg-[#09090b]'
+                      : 'translate-x-[3px] bg-[#a1a1aa]'
+                  }`}
+                />
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* 1. UI Flows & Onboarding */}
         <div className="space-y-2">
           <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa] px-1">
