@@ -28,7 +28,7 @@ interface LessonModalProps {
   previewMode?: boolean;
   exitRequestSignal?: number;
   onClose: () => void;
-  onCompleteLesson: (lesson: Lesson, score: number) => Promise<boolean | void>;
+  onCompleteLesson: (lesson: Lesson, score: number, durationSeconds?: number) => Promise<boolean | void>;
   onRecordMistake?: (payload: LessonMistakePayload) => void;
   onOpenRelatedTutorial: (tutorialId: string | null) => void;
   onAskPiExplain?: (prompt: string) => void;
@@ -180,6 +180,22 @@ export const LessonModal: React.FC<LessonModalProps> = ({
   const [finished, setFinished] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const activeSecondsRef = useRef(0);
+
+  // Track exact active exercise time ONLY while solving tasks in a visible tab
+  useEffect(() => {
+    activeSecondsRef.current = 0;
+  }, [lesson?.id]);
+
+  useEffect(() => {
+    if (!lesson || finished || previewMode) return;
+    const timer = window.setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        activeSecondsRef.current = Math.min(3600, activeSecondsRef.current + 1);
+      }
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [finished, previewMode, lesson?.id]);
   const [showExitConfirm, setShowExitConfirm] = useState(false);
   const lastExitSignalRef = useRef(exitRequestSignal);
   const typedInputRef = useRef<HTMLInputElement>(null);
@@ -373,7 +389,11 @@ export const LessonModal: React.FC<LessonModalProps> = ({
         return;
       }
       try {
-        const triggeredSectionCelebration = await onCompleteLesson(lesson, finalScore);
+        const triggeredSectionCelebration = await onCompleteLesson(
+          lesson,
+          finalScore,
+          activeSecondsRef.current
+        );
         if (triggeredSectionCelebration) {
           return;
         }

@@ -16,7 +16,7 @@ import {
 } from '../../lib/api';
 import { CATEGORY_LABELS, useI18n } from '../../lib/i18n';
 import type { Course, Lesson, LessonQuestion, Tutorial } from '../../types/database';
-import { MathFormula } from '../MathText';
+import { MathFormula, SmartMath } from '../MathText';
 
 interface TeacherStudioViewProps {
   userId: string;
@@ -1751,7 +1751,11 @@ export const TeacherStudioView: React.FC<TeacherStudioViewProps> = ({
                         {uiText.kpiAvgMin7d}
                       </p>
                       <p className="text-[24px] font-bold text-[#fafafa] mt-1">
-                        {analytics.avg_minutes_7d} min
+                        {analytics.avg_minutes_7d > 0
+                          ? `${analytics.avg_minutes_7d} min`
+                          : (analytics.avg_seconds_7d ?? 0) > 0
+                          ? '< 1 min'
+                          : '0 min'}
                       </p>
                     </div>
                     <div className="rounded-2xl border border-[#27272a] bg-[#141416] p-4">
@@ -1783,13 +1787,13 @@ export const TeacherStudioView: React.FC<TeacherStudioViewProps> = ({
                                 {m.lesson_title}
                               </p>
                               <p className="text-[13px] font-medium text-[#fafafa] mt-0.5 break-words">
-                                {m.question_prompt}
+                                <SmartMath text={m.question_prompt} />
                               </p>
                               {m.common_wrong_answer && (
                                 <p className="text-[11.5px] text-[#a1a1aa] mt-1">
                                   {uiText.commonWrong}:{' '}
-                                  <span className="text-[#fafafa] font-mono">
-                                    {m.common_wrong_answer}
+                                  <span className="text-[#fafafa]">
+                                    <SmartMath text={m.common_wrong_answer} />
                                   </span>
                                 </p>
                               )}

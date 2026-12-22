@@ -1260,6 +1260,7 @@ export async function completeLessonInDb(params: {
   userId: string;
   lesson: Lesson;
   score: number;
+  durationSeconds?: number;
   profile: Profile;
 }): Promise<{
   profile: Profile;
@@ -1267,13 +1268,15 @@ export async function completeLessonInDb(params: {
   todayActivity: DailyActivity;
   leaderboard: LeaderboardEntry[];
 }> {
-  const { userId, lesson, score } = params;
+  const { userId, lesson, score, durationSeconds } = params;
   const today = getTodayIso();
+  const clampedSeconds = Math.max(0, Math.min(3600, Math.round(durationSeconds ?? 0)));
 
   // Prefer server-side SECURITY DEFINER RPC when installed
   const { error: rpcError } = await supabase.rpc('complete_lesson_secure', {
     p_lesson_id: lesson.id,
     p_score: score,
+    p_duration_seconds: clampedSeconds,
   });
 
   if (rpcError) {
@@ -2383,6 +2386,7 @@ export interface TeacherCourseAnalytics {
   enrolled_count: number;
   active_students_7d: number;
   avg_minutes_7d: number;
+  avg_seconds_7d?: number;
   avg_completion_pct: number;
   total_mistakes: number;
   top_mistakes: Array<{

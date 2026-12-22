@@ -1161,7 +1161,11 @@ export function App() {
     setActiveLessonModal(skipLesson);
   };
 
-  const handleCompleteLesson = async (lesson: Lesson, score: number): Promise<boolean> => {
+  const handleCompleteLesson = async (
+    lesson: Lesson,
+    score: number,
+    durationSeconds?: number
+  ): Promise<boolean> => {
     if (!userId || !workspace) return false;
 
     // Chapter Skip / Placement Test passed: unlock all prior sections securely via RPC
@@ -1326,6 +1330,7 @@ export function App() {
         userId,
         lesson,
         score,
+        durationSeconds,
         profile: workspace.profile,
       });
 
