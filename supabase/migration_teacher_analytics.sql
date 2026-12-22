@@ -243,7 +243,7 @@ begin
     select
       em.user_id,
       count(*) as mistakes_7d
-    from public.exercise_mistakes em
+    from public.user_exercise_mistakes em
     where em.lesson_id in (select id from course_lesson_ids)
       and em.created_at >= (now() - interval '7 days')
     group by em.user_id
