@@ -123,17 +123,11 @@ export const DesktopRightRail: React.FC<DesktopRightRailProps> = ({
       </div>
 
       {/* Card 2: League Card */}
-      <div className="rounded-2xl border border-[#27272a] bg-[#141416] p-4 space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="text-[14px] font-bold text-[#fafafa]">{leagueName}</h3>
-          <button
-            type="button"
-            onClick={() => onSelectTab('liga')}
-            className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#a1a1aa] hover:text-[#fafafa] transition-colors cursor-pointer"
-          >
-            {lang === 'en' ? 'View' : lang === 'ru' ? 'Открыть' : 'Liga anzeigen'}
-          </button>
-        </div>
+      <div
+        onClick={() => onSelectTab('liga')}
+        className="rounded-2xl border border-[#27272a] bg-[#141416] hover:border-[#3f3f46] p-4 space-y-2.5 transition-colors cursor-pointer"
+      >
+        <h3 className="text-[14px] font-bold text-[#fafafa]">{leagueName}</h3>
 
         <div className="min-w-0">
           <p className="text-[13px] font-semibold text-[#fafafa]">
@@ -151,19 +145,13 @@ export const DesktopRightRail: React.FC<DesktopRightRailProps> = ({
       </div>
 
       {/* Card 3: Daily Goal Card */}
-      <div className="rounded-2xl border border-[#27272a] bg-[#141416] p-4 space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="text-[14px] font-bold text-[#fafafa]">
-            {lang === 'en' ? 'Daily Goal' : lang === 'ru' ? 'Цель дня' : 'Tagesziel'}
-          </h3>
-          <button
-            type="button"
-            onClick={() => onSelectTab('profil')}
-            className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#a1a1aa] hover:text-[#fafafa] transition-colors cursor-pointer"
-          >
-            {lang === 'en' ? 'Profile' : lang === 'ru' ? 'Профиль' : 'Profil'}
-          </button>
-        </div>
+      <div
+        onClick={() => onSelectTab('profil')}
+        className="rounded-2xl border border-[#27272a] bg-[#141416] hover:border-[#3f3f46] p-4 space-y-3 transition-colors cursor-pointer"
+      >
+        <h3 className="text-[14px] font-bold text-[#fafafa]">
+          {lang === 'en' ? 'Daily Goal' : lang === 'ru' ? 'Цель дня' : 'Tagesziel'}
+        </h3>
 
         <div className="space-y-1.5">
           <div className="flex items-center justify-between text-[12px]">

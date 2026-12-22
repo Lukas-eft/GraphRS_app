@@ -2359,6 +2359,7 @@ export function App() {
                   dailyLessonsGoal={workspace.profile.daily_lessons_goal}
                   completedTodayCount={completedTodayCount}
                   desktopMode={showDesktopChrome}
+                  centerSlot={showDesktopChrome ? <DoubleXpMarquee inline /> : undefined}
                   onSelectCourse={handleSelectCourse}
                   onRequestLeaveCourse={(course) => {
                     playTapSound();
@@ -2390,10 +2391,6 @@ export function App() {
                 />
               );
             })()}
-
-            {showDesktopChrome && !hideNav && workspace && effectiveView === 'home' && (
-              <DoubleXpMarquee />
-            )}
 
             {/* Views (stable outer drag container + separate inner transition wrapper so iOS WebKit never freezes/blackscreens) */}
             <div

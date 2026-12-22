@@ -16,6 +16,7 @@ interface TopAppBarProps {
   onStreakClick: () => void;
   onDailyGoalClick?: () => void;
   desktopMode?: boolean;
+  centerSlot?: React.ReactNode;
 }
 
 export const TopAppBar: React.FC<TopAppBarProps> = ({
@@ -32,6 +33,7 @@ export const TopAppBar: React.FC<TopAppBarProps> = ({
   onStreakClick,
   onDailyGoalClick,
   desktopMode = false,
+  centerSlot,
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -57,11 +59,18 @@ export const TopAppBar: React.FC<TopAppBarProps> = ({
   return (
     <div
       className={`relative z-20 flex items-center justify-between gap-2 px-5 shrink-0 max-[360px]:px-2.5 max-[360px]:gap-1.5 ${
-        desktopMode ? 'pt-5 pb-3 min-h-[76px]' : 'pt-4 pb-3 min-h-[54px]'
+        desktopMode ? 'pt-5 pb-3 min-h-[70px] gap-3' : 'pt-4 pb-3 min-h-[54px]'
       }`}
     >
       {/* Course Dropdown Pill — uses full available width before truncating */}
-      <div ref={wrapperRef} className="relative flex-1 min-w-0">
+      <div
+        ref={wrapperRef}
+        className={
+          desktopMode && centerSlot
+            ? 'relative shrink-0 max-w-[290px] min-w-0'
+            : 'relative flex-1 min-w-0'
+        }
+      >
         <button
           type="button"
           data-tour="course-switcher"
@@ -232,6 +241,13 @@ export const TopAppBar: React.FC<TopAppBarProps> = ({
           </div>
         )}
       </div>
+
+      {/* Optional Center Slot (e.g. inline 2x XP Pill on Desktop, aligned on the same row) */}
+      {desktopMode && centerSlot && (
+        <div className="flex-1 min-w-0 flex items-center justify-center px-1">
+          {centerSlot}
+        </div>
+      )}
 
       {/* Right Cluster: Compact Daily Goal Ring + Streak Flame */}
       <div data-tour="streak-goal" className="shrink-0 flex items-center gap-1 max-[360px]:gap-0.5">

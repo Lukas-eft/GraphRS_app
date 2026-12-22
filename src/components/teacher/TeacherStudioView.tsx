@@ -701,7 +701,8 @@ export const TeacherStudioView: React.FC<TeacherStudioViewProps> = ({
   return (
     <div className="animate-view-enter flex-1 flex flex-col min-h-0 overflow-hidden bg-[#09090b]">
       {/* Top Studio Header */}
-      <div className="shrink-0 px-5 pt-4 pb-3.5 border-b border-[#27272a] bg-[#09090b] space-y-3">
+      <div className="shrink-0 px-5 lg:px-8 pt-4 lg:pt-5 pb-3.5 lg:pb-4 border-b border-[#27272a] bg-[#09090b]">
+        <div className="max-w-[1160px] mx-auto w-full space-y-3">
         <div className="flex items-center justify-between gap-2">
           <button
             type="button"
@@ -821,11 +822,12 @@ export const TeacherStudioView: React.FC<TeacherStudioViewProps> = ({
             </div>
           )}
         </div>
+        </div>
       </div>
 
       {/* Main Scrollable Body */}
-      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-5 py-5">
-        <div className="max-w-[820px] mx-auto w-full space-y-5 pb-12">
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-5 lg:px-8 py-5 lg:py-6">
+        <div className="max-w-[1160px] mx-auto w-full space-y-5 pb-12">
           {loading ? (
             <div className="py-16 flex flex-col items-center justify-center gap-3">
               <div className="w-6 h-6 rounded-full border-2 border-[#27272a] border-t-[#fafafa] animate-spin" />
@@ -984,7 +986,7 @@ export const TeacherStudioView: React.FC<TeacherStudioViewProps> = ({
                   <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
                     {t.tsMyCourses} ({courses.length})
                   </p>
-                  <div className={`grid gap-3.5 ${compact ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-2'}`}>
+                  <div className={`grid gap-4 ${compact ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3'}`}>
                     {courses.map((course) => {
                       const cLessonsCount = lessons.filter((l) => l.course_id === course.id).length;
                       const cVideosCount = tutorials.filter((tut) => tut.course_id === course.id).length;

@@ -1652,18 +1652,24 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
       </div>
       )}
 
-      {/* Fullscreen Google Gemini-style Sidebar (reaches down to BottomNav, swipe-left to close) */}
+      {/* Sidebar Drawer (fullscreen on mobile/iPad, compact 320px side drawer on PC) */}
       <div
         onTouchStart={handleSidebarTouchStart}
         onTouchMove={handleSidebarTouchMove}
         onTouchEnd={handleSidebarTouchEnd}
         onTouchCancel={handleSidebarTouchCancel}
-        className={`absolute inset-0 z-40 transition-opacity duration-250 ${
+        onClick={() => {
+          setOpenSessionMenuId(null);
+          setRenamingSessionId(null);
+          setSidebarOpen(false);
+        }}
+        className={`absolute inset-0 z-40 transition-opacity duration-250 lg:bg-black/50 lg:backdrop-blur-[2px] ${
           sidebarOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
         }`}
       >
         <aside
-          onClick={() => {
+          onClick={(e) => {
+            e.stopPropagation();
             if (openSessionMenuId) setOpenSessionMenuId(null);
           }}
           style={
@@ -1676,9 +1682,9 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
                 }
               : undefined
           }
-          className={`absolute inset-0 w-full bg-[#09090b] flex flex-col transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          className={`absolute inset-y-0 left-0 w-full lg:w-[320px] lg:border-r lg:border-[#27272a] lg:shadow-2xl bg-[#09090b] flex flex-col transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
             sidebarOpen ? 'translate-x-0' : '-translate-x-full'
-          } ${inModal ? 'pb-4' : 'pb-[100px]'}`}
+          } ${inModal ? 'pb-4' : 'pb-[100px] lg:pb-4'}`}
         >
           {/* Gemini Mobile Top Bar: Brand left, Search + Close circle buttons right */}
           <div className="shrink-0 flex items-center justify-between px-4 pt-3.5 pb-2.5">
