@@ -311,8 +311,9 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
       }}
       className="safe-area-modal animate-modal-enter absolute inset-0 z-[80] bg-[#09090b] flex flex-col"
     >
-      {/* Top-Bar: Nur < Zurück */}
-      <div className="flex items-center justify-between px-5 pt-5 pb-3 border-b border-[#27272a]">
+      {/* Top-Bar: < Zurück (+ Video-Titel dezent auf Desktop) */}
+      <div className="shrink-0 border-b border-[#27272a] px-5 lg:px-8 pt-5 pb-3">
+        <div className="max-w-[1240px] mx-auto w-full flex items-center justify-between gap-4">
         <button
           type="button"
           onClick={handleClose}
@@ -333,8 +334,15 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
           </svg>
           {t.vidBack}
         </button>
+        <span className="hidden lg:inline-block text-[12px] font-medium text-[#71717a] truncate max-w-[60%]">
+          {tutorial.category} · {tutorial.title}
+        </span>
+        </div>
       </div>
 
+      {/* Main Content: 1-column on mobile/iPad, 2-column YouTube/Theater layout on PC */}
+      <div className="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-7 lg:max-w-[1240px] lg:mx-auto lg:w-full lg:px-8 lg:py-6 overflow-hidden">
+      <div className="shrink-0 lg:min-w-0 lg:flex lg:flex-col lg:overflow-y-auto lg:no-scrollbar">
       {/* Video Viewport (True 16:9 aspect-video + unclipped bottom-edge scrubber bubble) */}
       <div
         ref={viewportRef}
@@ -417,7 +425,7 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
         className={`${
           isFullscreen && !document.fullscreenElement
             ? 'fixed inset-0 z-[100] h-[100dvh]'
-            : 'relative z-30 shrink-0 w-full aspect-video max-h-[52dvh]'
+            : 'relative z-30 shrink-0 w-full aspect-video max-h-[52dvh] lg:max-h-[64dvh] lg:rounded-2xl lg:border lg:border-[#27272a] lg:overflow-hidden'
         } ${
           hasRealVideo ? 'bg-black' : 'bg-[#111113] math-grid'
         } border-b border-[#27272a] flex flex-col items-center justify-center p-6 pb-12 text-center select-none cursor-pointer`}
@@ -864,9 +872,20 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
         </div>
       </div>
 
-      {/* Body & Chapters */}
-      <div className="flex-1 overflow-y-auto no-scrollbar p-5 space-y-5">
-        <div>
+      {/* Desktop Title & Description directly under the Video Player */}
+      <div className="hidden lg:block pt-5 pb-2 space-y-2">
+        <h3 className="text-[22px] font-bold tracking-tight text-[#fafafa] leading-snug">
+          {tutorial.title}
+        </h3>
+        <p className="text-[13.5px] text-[#a1a1aa] leading-relaxed max-w-3xl">
+          {tutorial.description}
+        </p>
+      </div>
+      </div>
+
+      {/* Body & Chapters (Right Column on Desktop, Scrollable Body on Mobile) */}
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar p-5 lg:p-0 space-y-5">
+        <div className="lg:hidden">
           <h3 className="text-[20px] font-bold tracking-tight text-[#fafafa]">{tutorial.title}</h3>
           <p className="text-[13px] text-[#a1a1aa] mt-1.5 leading-relaxed">{tutorial.description}</p>
         </div>
@@ -1037,6 +1056,7 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
             <path d="m12 5 7 7-7 7" />
           </svg>
         </button>
+      </div>
       </div>
     </div>
   );

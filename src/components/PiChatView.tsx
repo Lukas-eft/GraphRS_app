@@ -2622,8 +2622,9 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
           <div
             ref={scrollRef}
             onScroll={handleChatScroll}
-            className="relative z-10 flex-1 min-h-0 overflow-y-auto no-scrollbar overscroll-y-contain px-5 pt-4 pb-4 space-y-5"
+            className="relative z-10 flex-1 min-h-0 overflow-y-auto no-scrollbar overscroll-y-contain px-5 pt-4 pb-4"
           >
+            <div className="max-w-[720px] mx-auto w-full min-h-full flex flex-col space-y-5">
             {loadingHistory ? (
               <div className="h-full flex flex-col items-center justify-center py-10">
                 <PiThinkingLoader theme={theme} variant="full" />
@@ -2890,6 +2891,7 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
             )}
               </>
             )}
+            </div>
           </div>
         );
       })()}
