@@ -923,6 +923,71 @@ input[type='range'].ob-range-slider::-moz-range-thumb {
   max-width: 100%;
 }
 
+/* Custom minimalist range slider for interactive math exercises */
+input[type='range'].graph-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border-radius: 9999px;
+  background: #27272a;
+  outline: none;
+  cursor: pointer;
+}
+
+input[type='range'].graph-slider::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 9999px;
+  background: #27272a;
+}
+
+input[type='range'].graph-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  margin-top: -7px;
+  border-radius: 9999px;
+  background: #fafafa;
+  border: 2px solid #09090b;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+input[type='range'].graph-slider:not(:disabled):active::-webkit-slider-thumb {
+  transform: scale(1.12);
+  box-shadow: 0 0 0 4px rgba(250, 250, 250, 0.15);
+}
+
+input[type='range'].graph-slider::-moz-range-track {
+  height: 6px;
+  border-radius: 9999px;
+  background: #27272a;
+  border: none;
+}
+
+input[type='range'].graph-slider::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  background: #fafafa;
+  border: 2px solid #09090b;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
+  transition: transform 0.12s ease;
+}
+
+[data-theme='light'] input[type='range'].graph-slider,
+[data-theme='light'] input[type='range'].graph-slider::-webkit-slider-runnable-track,
+[data-theme='light'] input[type='range'].graph-slider::-moz-range-track {
+  background: #d4d4d8;
+}
+
+[data-theme='light'] input[type='range'].graph-slider::-webkit-slider-thumb,
+[data-theme='light'] input[type='range'].graph-slider::-moz-range-thumb {
+  background: #18181b;
+  border-color: #fafafa;
+}
+
 @media (max-width: 340px) {
   .app-shell {
     font-size: 14px;

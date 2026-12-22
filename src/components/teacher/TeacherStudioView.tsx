@@ -297,7 +297,7 @@ export const TeacherStudioView: React.FC<TeacherStudioViewProps> = ({
   }, [activeCourse, courseTab, t.toastSaveFailed]);
 
   const handleCopyAiSkillPrompt = async () => {
-    const prompt = `Nutze diesen Skill, um mir einen vollständigen Graph.rs(a) Kurs als .json-Datei zu erstellen:\n${AI_SKILL_URL}\n\nThema / Klasse: [hier eintragen, z.B. Klasse 9 · Lineare Funktionen]\nAnzahl Lektionen: [z.B. 4]`;
+    const prompt = `Nutze diesen Skill, um mir einen vollständigen Graph.rs(a) Kurs als herunterladbare .json-Datei (z. B. kurs.json) zu erstellen — gib das JSON NICHT als langen Text im Chat aus, sondern direkt als Datei zum Herunterladen, und achte bei Multiple-Choice-Aufgaben zwingend auf genau 4 unterschiedliche Antwortmöglichkeiten:\n${AI_SKILL_URL}\n\nThema / Klasse: [hier eintragen, z.B. Klasse 9 · Lineare Funktionen]\nAnzahl Lektionen: [z.B. 4]`;
     try {
       await navigator.clipboard.writeText(prompt);
       onShowToast(uiText.aiCopiedToast);

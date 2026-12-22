@@ -186,7 +186,7 @@ const SlopeTriangleWidget: React.FC<InteractiveExerciseProps> = ({
             disabled={disabled}
             value={dx}
             onChange={(e) => setDx(Number(e.target.value))}
-            className="w-full accent-[#fafafa] cursor-pointer disabled:opacity-50"
+            className="graph-slider disabled:opacity-50"
           />
         </div>
         <div className="space-y-1">
@@ -204,7 +204,7 @@ const SlopeTriangleWidget: React.FC<InteractiveExerciseProps> = ({
             disabled={disabled}
             value={dy}
             onChange={(e) => setDy(Number(e.target.value))}
-            className="w-full accent-[#fafafa] cursor-pointer disabled:opacity-50"
+            className="graph-slider disabled:opacity-50"
           />
         </div>
         <div className="flex items-center justify-between pt-1 border-t border-[#27272a] text-[11.5px]">
@@ -335,7 +335,7 @@ const AngleSliderWidget: React.FC<InteractiveExerciseProps> = ({
           disabled={disabled}
           value={angle}
           onChange={(e) => setAngle(Number(e.target.value))}
-          className="w-full accent-[#fafafa] cursor-pointer disabled:opacity-50"
+          className="graph-slider disabled:opacity-50"
         />
         <div className="flex justify-between text-[10px] font-mono text-[#71717a]">
           <span>5°</span>
@@ -445,7 +445,7 @@ const NumberLineWidget: React.FC<InteractiveExerciseProps> = ({
           disabled={disabled}
           value={val}
           onChange={(e) => setVal(Number(e.target.value))}
-          className="w-full accent-[#fafafa] cursor-pointer disabled:opacity-50"
+          className="graph-slider disabled:opacity-50"
         />
       </div>
     </div>

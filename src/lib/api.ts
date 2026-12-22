@@ -2528,9 +2528,26 @@ export async function importTeacherCourseFromJson(
           ? Array.from(new Set(q.options.map((o) => String(o).trim()).filter(Boolean)))
           : [];
         const correct = String(q.correctAnswer ?? opts[0] ?? '').trim();
-        const inputType = q.inputType === 'text' ? 'text' : 'choice';
+        const allowedInteractive = new Set([
+          'text',
+          'slope_triangle',
+          'angle_slider',
+          'number_line',
+          'match_pairs',
+        ]);
+        const rawType = typeof q.inputType === 'string' ? q.inputType.trim() : 'choice';
+        let inputType: LessonQuestion['inputType'] = allowedInteractive.has(rawType)
+          ? (rawType as LessonQuestion['inputType'])
+          : 'choice';
+        // Guard: a multiple-choice question with fewer than 2 options falls back to free-text input
+        if (inputType === 'choice' && opts.length < 2) {
+          inputType = 'text';
+        }
+        const rawAny = q as Record<string, unknown>;
         return {
           prompt: q.prompt!.trim(),
+          ...(typeof rawAny.prompt_en === 'string' ? { prompt_en: rawAny.prompt_en.trim() } : {}),
+          ...(typeof rawAny.prompt_ru === 'string' ? { prompt_ru: rawAny.prompt_ru.trim() } : {}),
           formula: typeof q.formula === 'string' ? q.formula.trim() : '',
           options: opts.length > 0 ? opts : correct ? [correct] : [''],
           correctAnswer: correct || opts[0] || '',
@@ -2538,8 +2555,21 @@ export async function importTeacherCourseFromJson(
             typeof q.explanation === 'string' && q.explanation.trim()
               ? q.explanation.trim()
               : correct,
+          ...(typeof rawAny.explanation_en === 'string'
+            ? { explanation_en: rawAny.explanation_en.trim() }
+            : {}),
+          ...(typeof rawAny.explanation_ru === 'string'
+            ? { explanation_ru: rawAny.explanation_ru.trim() }
+            : {}),
           inputType,
-          ...(Array.isArray(q.acceptedAnswers) ? { acceptedAnswers: q.acceptedAnswers } : {}),
+          ...(rawAny.interactiveConfig && typeof rawAny.interactiveConfig === 'object'
+            ? { interactiveConfig: rawAny.interactiveConfig as LessonQuestion['interactiveConfig'] }
+            : {}),
+          ...(Array.isArray(q.acceptedAnswers)
+            ? { acceptedAnswers: q.acceptedAnswers }
+            : inputType === 'text' && correct
+            ? { acceptedAnswers: [correct] }
+            : {}),
           ...(typeof q.hint === 'string' ? { hint: q.hint.trim() } : {}),
           ...(typeof q.answerUnit === 'string' ? { answerUnit: q.answerUnit.trim() } : {}),
         };

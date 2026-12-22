@@ -1,9 +1,11 @@
 -- ============================================================================
 -- Graph.rs(a) — Teacher Course Analytics RPC Migration
--- Idempotent migration defining public.get_teacher_course_analytics(uuid)
+-- Idempotent migration defining public.get_teacher_course_analytics(text)
 -- ============================================================================
 
-create or replace function public.get_teacher_course_analytics(p_course_id uuid)
+drop function if exists public.get_teacher_course_analytics(uuid);
+
+create or replace function public.get_teacher_course_analytics(p_course_id text)
 returns jsonb
 language plpgsql
 security definer
@@ -13,7 +15,7 @@ declare
   v_uid uuid := auth.uid();
   v_is_owner boolean := false;
   v_is_admin boolean := false;
-  v_course_id_text text := p_course_id::text;
+  v_course_id_text text := trim(coalesce(p_course_id, ''));
   v_enrolled_count integer := 0;
   v_active_students_7d integer := 0;
   v_avg_minutes_7d integer := 0;
@@ -235,4 +237,4 @@ begin
 end;
 $$;
 
-grant execute on function public.get_teacher_course_analytics(uuid) to authenticated;
+grant execute on function public.get_teacher_course_analytics(text) to authenticated;
