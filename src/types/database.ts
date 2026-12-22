@@ -81,6 +81,22 @@ export interface AdminUserSuggestion {
   avatar_url?: string | null;
 }
 
+export interface InteractiveExerciseConfig {
+  slope?: number;
+  intercept?: number;
+  targetDx?: number;
+  targetDy?: number;
+  min?: number;
+  max?: number;
+  step?: number;
+  targetValue?: number;
+  unit?: string;
+  targetAngle?: number;
+  givenAngle?: number;
+  angleMode?: 'supplementary' | 'complementary' | 'triangle' | 'direct';
+  pairs?: Array<{ left: string; right: string }>;
+}
+
 export interface LessonQuestion {
   prompt: string;
   formula: string;
@@ -91,12 +107,16 @@ export interface LessonQuestion {
   options: string[];
   correctAnswer: string;
   explanation: string;
-  inputType?: 'choice' | 'text';
+  inputType?: 'choice' | 'text' | 'slope_triangle' | 'angle_slider' | 'number_line' | 'match_pairs';
+  interactiveConfig?: InteractiveExerciseConfig;
+  requireSimplifiedFraction?: boolean;
   acceptedAnswers?: string[];
   hint?: string;
   isBonusStep?: boolean;
   answerUnit?: string;
 }
+
+export type ExerciseQuestion = LessonQuestion;
 
 export interface LessonTranslation {
   section_title?: string;
@@ -345,6 +365,28 @@ export interface AdminUserReport {
   details: string | null;
   status: 'open' | 'resolved' | 'dismissed';
   created_at: string;
+}
+
+export interface TeacherCourseAnalytics {
+  course_id: string;
+  enrolled_count: number;
+  active_students_7d: number;
+  avg_minutes_7d: number;
+  avg_completion_pct: number;
+  total_mistakes: number;
+  top_mistakes: Array<{
+    lesson_title: string;
+    question_prompt: string;
+    mistake_count: number;
+    common_wrong_answer: string;
+  }>;
+  hardest_lessons: Array<{
+    lesson_id: string;
+    lesson_title: string;
+    completions: number;
+    avg_score: number;
+    mistake_count: number;
+  }>;
 }
 
 export type AppView =

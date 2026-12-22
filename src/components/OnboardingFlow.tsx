@@ -91,7 +91,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
   onComplete,
 }) => {
   const { lang, t } = useI18n();
-  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+  const [step, setStep] = useState<1 | 2 | 3>(1);
   const wheelRef = useRef<HTMLDivElement>(null);
   const isProgrammaticScrollRef = useRef(false);
   const scrollTimerRef = useRef<number | null>(null);
@@ -108,7 +108,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
   const activeMinute = OB_MINUTES[minuteIdx] || OB_MINUTES[2];
 
   useEffect(() => {
-    if (step === 3 && wheelRef.current) {
+    if (step === 2 && wheelRef.current) {
       isProgrammaticScrollRef.current = true;
       wheelRef.current.scrollTop = gradeIdx * WHEEL_H;
       if (programTimerRef.current) window.clearTimeout(programTimerRef.current);
@@ -116,7 +116,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
         isProgrammaticScrollRef.current = false;
       }, 120);
     }
-    // Only snap wheel on entering step 3 or changing schoolType (not on every scroll tick)
+    // Only snap wheel on entering step 2 or changing schoolType (not on every scroll tick)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, draft.schoolType]);
 
@@ -151,7 +151,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
 
   const handleBack = () => {
     if (step === 1) onBackToWelcome();
-    else setStep((prev) => (prev - 1) as 1 | 2 | 3 | 4);
+    else setStep((prev) => (prev - 1) as 1 | 2 | 3);
   };
 
   const handleWheelScroll = () => {
@@ -194,15 +194,15 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
               <path d="m15 18-6-6 6-6" />
             </svg>
           </button>
-          {(step === 3 || step === 4) && (
+          {(step === 2 || step === 3) && (
             <span className="rounded-lg border border-[#27272a] bg-[#18181b] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#e4e4e7]">
-              {step === 3 ? t.obBadgeCurriculum : t.obBadgeGoal}
+              {step === 2 ? t.obBadgeCurriculum : t.obBadgeGoal}
             </span>
           )}
         </div>
 
-        <div className="grid grid-cols-4 gap-1.5">
-          {[1, 2, 3, 4].map((n) => (
+        <div className="grid grid-cols-3 gap-1.5">
+          {[1, 2, 3].map((n) => (
             <div key={n} className="h-1 rounded-full bg-[#27272a] overflow-hidden">
               <div
                 className="h-full bg-[#fafafa] rounded-full transition-all duration-300"
@@ -301,95 +301,8 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
         </div>
       )}
 
-      {/* STEP 2: 2x Faster Comparison Graph */}
+      {/* STEP 2: Schulform, Zweig & Klassenstufe */}
       {step === 2 && (
-        <div className="flex-1 flex flex-col justify-between pt-6">
-          <div className="my-auto space-y-6">
-            <div className="relative w-full h-[180px] flex items-center justify-center">
-              <svg viewBox="0 0 350 180" className="w-full h-full overflow-visible">
-                <defs>
-                  <linearGradient id="obGraphGlow" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#fafafa" stopOpacity="0.14" />
-                    <stop offset="100%" stopColor="#fafafa" stopOpacity="0" />
-                  </linearGradient>
-                </defs>
-                <line x1="0" y1="145" x2="350" y2="145" stroke="#27272a" strokeWidth="1" />
-                <path
-                  d="M 10 145 C 110 145, 145 54, 240 48 L 350 40 L 350 145 Z"
-                  fill="url(#obGraphGlow)"
-                />
-                <path
-                  d="M 10 145 C 130 145, 180 112, 245 108 L 350 106"
-                  fill="none"
-                  stroke="#52525b"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                />
-                <path
-                  d="M 10 145 C 110 145, 145 54, 240 48 L 350 40"
-                  fill="none"
-                  stroke="#fafafa"
-                  strokeWidth="2.6"
-                  strokeLinecap="round"
-                />
-                <circle cx="26" cy="145" r="10" fill="#fafafa" opacity="0.16" />
-                <circle cx="26" cy="145" r="4.5" fill="#fafafa" />
-              </svg>
-
-              <div className="keep-dark-btn absolute right-2 top-[31px] rounded-full bg-[#fafafa] text-[#09090b] px-3 py-1 text-[10px] font-extrabold uppercase tracking-[0.08em] shadow-lg">
-                {t.obGraphWith}
-              </div>
-              <div className="absolute right-2 top-[94px] rounded-full border border-[#3f3f46] bg-[#18181b] text-[#a1a1aa] px-3 py-1 text-[10px] font-bold uppercase tracking-[0.08em]">
-                {t.obGraphWithout}
-              </div>
-            </div>
-
-            <div className="space-y-2.5">
-              <h2 className="text-[26px] font-bold tracking-tight text-[#fafafa] leading-[1.18]">
-                {t.obStep2TitlePrefix}{' '}
-                <span className="underline decoration-[#fafafa]/40 underline-offset-4">
-                  {t.obStep2TitleHighlight}
-                </span>
-              </h2>
-              <p className="text-[13.5px] text-[#a1a1aa] leading-relaxed">
-                {t.obStep2Sub}
-              </p>
-            </div>
-          </div>
-
-          <div className="space-y-4">
-            <div className="flex items-center gap-2 text-[12px] text-[#a1a1aa]">
-              <span className="w-4 h-4 rounded-full bg-[#fafafa] text-[#09090b] flex items-center justify-center shrink-0">
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  width="10"
-                  height="10"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="3"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <polyline points="20 6 9 17 4 12" />
-                </svg>
-              </span>
-              <span>{t.obStep2Check}</span>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setStep(3)}
-              className="keep-dark-btn w-full rounded-full bg-[#fafafa] hover:bg-[#e4e4e7] text-[#09090b] py-3.5 text-[14px] font-semibold transition-colors cursor-pointer"
-            >
-              {t.obUnderstood}
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* STEP 3: Schulform, Zweig & Klassenstufe */}
-      {step === 3 && (
         <div className="flex-1 flex flex-col justify-between pt-4 overflow-hidden">
           <div className="space-y-4 overflow-y-auto no-scrollbar pb-3">
             <div>
@@ -524,7 +437,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
 
           <button
             type="button"
-            onClick={() => setStep(4)}
+            onClick={() => setStep(3)}
             className="keep-dark-btn shrink-0 w-full rounded-full bg-[#fafafa] hover:bg-[#e4e4e7] text-[#09090b] py-3.5 text-[14px] font-semibold transition-colors cursor-pointer"
           >
             {t.obNext}
@@ -532,8 +445,8 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
         </div>
       )}
 
-      {/* STEP 4: Daily Learning Time Slider + Reminder Toggle */}
-      {step === 4 && (
+      {/* STEP 3: Daily Learning Time Slider + Reminder Toggle */}
+      {step === 3 && (
         <div className="flex-1 flex flex-col justify-between pt-5">
           <div>
             <h2 className="text-[24px] font-bold tracking-tight text-[#fafafa] leading-[1.2]">

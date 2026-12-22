@@ -28,7 +28,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeView, theme, onSelec
   const isProfilActive = activeView === 'profil' || activeView === 'settings';
 
   const tabClass = (isActive: boolean) =>
-    `relative z-10 flex flex-col items-center justify-end gap-1.5 pb-[13px] h-full rounded-full transition-colors duration-200 cursor-pointer ${
+    `relative z-10 flex flex-col items-center justify-end gap-1.5 pb-[13px] h-full min-w-0 px-0.5 rounded-full transition-colors duration-200 cursor-pointer max-[360px]:gap-1 max-[360px]:pb-[11px] ${
       isActive ? 'text-[#fafafa]' : 'text-[#a1a1aa] hover:text-[#fafafa]'
     }`;
 
@@ -38,8 +38,11 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeView, theme, onSelec
         <div className="bottom-fade-mask pointer-events-none absolute bottom-0 left-0 right-0 h-28 bg-gradient-to-t from-[#09090b] via-[#09090b]/90 to-transparent z-20" />
       )}
 
-      <div className="absolute bottom-5 left-3.5 right-3.5 z-30 flex justify-center pointer-events-none">
-        <nav className="pointer-events-auto relative w-full max-w-[380px] h-[84px] px-1.5 grid grid-cols-5 items-end">
+      <div
+        className="absolute bottom-5 left-3.5 right-3.5 z-30 flex justify-center pointer-events-none max-[360px]:left-2 max-[360px]:right-2"
+        style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
+      >
+        <nav className="pointer-events-auto relative w-full max-w-[380px] h-[84px] px-1.5 grid grid-cols-5 items-end max-[360px]:h-[76px] max-[360px]:px-1">
           {/* Pill Bar with Smooth Integrated Center Dome for Pi Mascot */}
           <svg
             aria-hidden="true"
@@ -87,7 +90,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeView, theme, onSelec
               <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" />
               <path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
             </svg>
-            <span className={`text-[10.5px] leading-none ${activeView === 'home' ? 'font-semibold' : 'font-medium'}`}>
+            <span className={`text-[10.5px] leading-none max-w-full truncate max-[360px]:text-[9px] max-[360px]:tracking-tight ${activeView === 'home' ? 'font-semibold' : 'font-medium'}`}>
               {t.navLearn}
             </span>
           </button>
@@ -115,7 +118,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeView, theme, onSelec
               <path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5" />
             </svg>
             <span
-              className={`text-[10.5px] leading-none ${activeView === 'tutorials' ? 'font-semibold' : 'font-medium'}`}
+              className={`text-[10.5px] leading-none max-w-full truncate max-[360px]:text-[9px] max-[360px]:tracking-tight ${activeView === 'tutorials' ? 'font-semibold' : 'font-medium'}`}
             >
               {t.navTutorials}
             </span>
@@ -138,7 +141,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeView, theme, onSelec
                 size={46}
               />
             </span>
-            <span className={`text-[10.5px] leading-none whitespace-nowrap ${isPiActive ? 'font-semibold' : 'font-medium'}`}>
+            <span className={`text-[10.5px] leading-none whitespace-nowrap max-w-full truncate max-[360px]:text-[9px] max-[360px]:tracking-tight ${isPiActive ? 'font-semibold' : 'font-medium'}`}>
               {t.navAskPi}
             </span>
           </button>
@@ -168,7 +171,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeView, theme, onSelec
               <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
               <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
             </svg>
-            <span className={`text-[10.5px] leading-none ${activeView === 'liga' ? 'font-semibold' : 'font-medium'}`}>
+            <span className={`text-[10.5px] leading-none max-w-full truncate max-[360px]:text-[9px] max-[360px]:tracking-tight ${activeView === 'liga' ? 'font-semibold' : 'font-medium'}`}>
               {t.navLiga}
             </span>
           </button>
@@ -194,7 +197,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeView, theme, onSelec
               <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
               <circle cx="12" cy="7" r="4" />
             </svg>
-            <span className={`text-[10.5px] leading-none ${isProfilActive ? 'font-semibold' : 'font-medium'}`}>
+            <span className={`text-[10.5px] leading-none max-w-full truncate max-[360px]:text-[9px] max-[360px]:tracking-tight ${isProfilActive ? 'font-semibold' : 'font-medium'}`}>
               {t.navProfil}
             </span>
           </button>

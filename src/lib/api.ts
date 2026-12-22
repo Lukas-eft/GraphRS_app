@@ -2378,6 +2378,202 @@ export async function deleteLessonAsTeacher(lessonId: string): Promise<void> {
   }
 }
 
+export interface TeacherCourseAnalytics {
+  course_id: string;
+  enrolled_count: number;
+  active_students_7d: number;
+  avg_minutes_7d: number;
+  avg_completion_pct: number;
+  total_mistakes: number;
+  top_mistakes: Array<{
+    lesson_title: string;
+    question_prompt: string;
+    mistake_count: number;
+    common_wrong_answer: string;
+  }>;
+  hardest_lessons: Array<{
+    lesson_id: string;
+    lesson_title: string;
+    completions: number;
+    avg_score: number;
+    mistake_count: number;
+  }>;
+}
+
+export async function fetchTeacherCourseAnalytics(
+  courseId: string
+): Promise<TeacherCourseAnalytics> {
+  const { data, error } = await supabase.rpc('get_teacher_course_analytics', {
+    p_course_id: courseId,
+  });
+
+  if (error) {
+    throw new Error(
+      error.message ||
+        pickLang(
+          'Kurs-Analyse konnte nicht geladen werden.',
+          'Could not load course analytics.',
+          'Не удалось загрузить аналитику курса.'
+        )
+    );
+  }
+
+  const raw = (data || {}) as Partial<TeacherCourseAnalytics>;
+  return {
+    course_id: raw.course_id || courseId,
+    enrolled_count: Number(raw.enrolled_count) || 0,
+    active_students_7d: Number(raw.active_students_7d) || 0,
+    avg_minutes_7d: Number(raw.avg_minutes_7d) || 0,
+    avg_completion_pct: Number(raw.avg_completion_pct) || 0,
+    total_mistakes: Number(raw.total_mistakes) || 0,
+    top_mistakes: Array.isArray(raw.top_mistakes) ? raw.top_mistakes : [],
+    hardest_lessons: Array.isArray(raw.hardest_lessons) ? raw.hardest_lessons : [],
+  };
+}
+
+interface RawAiCourseJson {
+  version?: number;
+  title?: string;
+  unit_label?: string;
+  description?: string;
+  lessons?: Array<{
+    section_index?: number;
+    section_title?: string;
+    title?: string;
+    subtitle?: string;
+    xp_reward?: number;
+    questions?: Array<{
+      prompt?: string;
+      prompt_en?: string;
+      prompt_ru?: string;
+      formula?: string;
+      options?: string[];
+      correctAnswer?: string;
+      explanation?: string;
+      inputType?: string;
+      acceptedAnswers?: string[];
+      hint?: string;
+      answerUnit?: string;
+    }>;
+  }>;
+}
+
+export async function importTeacherCourseFromJson(
+  rawJson: string
+): Promise<{ courseId: string; lessonsCreated: number }> {
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user?.id) {
+    throw new Error(
+      pickLang(
+        'Bitte melde dich erneut an.',
+        'Please sign in again.',
+        'Пожалуйста, войди снова.'
+      )
+    );
+  }
+
+  let parsed: RawAiCourseJson;
+  try {
+    parsed = JSON.parse(rawJson.trim()) as RawAiCourseJson;
+  } catch {
+    throw new Error(
+      pickLang(
+        'Ungültige JSON-Datei. Bitte prüfe das Format.',
+        'Invalid JSON file. Please check the format.',
+        'Недопустимый JSON-файл. Проверь формат.'
+      )
+    );
+  }
+
+  if (!parsed || typeof parsed !== 'object' || !parsed.title?.trim()) {
+    throw new Error(
+      pickLang(
+        'Kurstitel fehlt in der JSON-Datei ("title").',
+        'Course title is missing in the JSON file ("title").',
+        'В JSON-файле отсутствует название курса ("title").'
+      )
+    );
+  }
+
+  if (!Array.isArray(parsed.lessons) || parsed.lessons.length === 0) {
+    throw new Error(
+      pickLang(
+        'Die JSON-Datei enthält keine Lektionen ("lessons").',
+        'The JSON file contains no lessons ("lessons").',
+        'В JSON-файле нет уроков ("lessons").'
+      )
+    );
+  }
+
+  const course = await createCourseAsTeacher(user.id, {
+    title: parsed.title.trim(),
+    unit_title: parsed.unit_label?.trim() || parsed.title.trim(),
+    description: parsed.description?.trim() || '',
+  });
+
+  let lessonsCreated = 0;
+  for (let i = 0; i < parsed.lessons.length; i++) {
+    const rawLesson = parsed.lessons[i];
+    const lessonTitle = rawLesson?.title?.trim();
+    if (!lessonTitle || !Array.isArray(rawLesson.questions) || rawLesson.questions.length === 0) {
+      continue;
+    }
+
+    const sanitizedQuestions: LessonQuestion[] = rawLesson.questions
+      .filter((q) => q && typeof q.prompt === 'string' && q.prompt.trim().length > 0)
+      .map((q) => {
+        const opts = Array.isArray(q.options)
+          ? Array.from(new Set(q.options.map((o) => String(o).trim()).filter(Boolean)))
+          : [];
+        const correct = String(q.correctAnswer ?? opts[0] ?? '').trim();
+        const inputType = q.inputType === 'text' ? 'text' : 'choice';
+        return {
+          prompt: q.prompt!.trim(),
+          formula: typeof q.formula === 'string' ? q.formula.trim() : '',
+          options: opts.length > 0 ? opts : correct ? [correct] : [''],
+          correctAnswer: correct || opts[0] || '',
+          explanation:
+            typeof q.explanation === 'string' && q.explanation.trim()
+              ? q.explanation.trim()
+              : correct,
+          inputType,
+          ...(Array.isArray(q.acceptedAnswers) ? { acceptedAnswers: q.acceptedAnswers } : {}),
+          ...(typeof q.hint === 'string' ? { hint: q.hint.trim() } : {}),
+          ...(typeof q.answerUnit === 'string' ? { answerUnit: q.answerUnit.trim() } : {}),
+        };
+      });
+
+    if (sanitizedQuestions.length === 0) continue;
+
+    const sectionIndex = Math.max(1, Number(rawLesson.section_index) || 1);
+    const sortOrder = lessonsCreated + 1;
+    const unitNum = String(sortOrder).padStart(2, '0');
+    const xpReward = Math.max(20, Number(rawLesson.xp_reward) || sanitizedQuestions.length * 15);
+
+    await upsertLessonAsTeacher({
+      course_id: course.id,
+      section_index: sectionIndex,
+      section_title: rawLesson.section_title?.trim() || 'Grundlagen',
+      sort_order: sortOrder,
+      unit_label: `${sectionIndex}.${unitNum}`,
+      title: lessonTitle,
+      subtitle: rawLesson.subtitle?.trim() || '',
+      duration_minutes: Math.max(2, sanitizedQuestions.length * 2),
+      xp_reward: xpReward,
+      node_type: 'lesson',
+      related_tutorial_id: null,
+      curriculum_ref: course.code || '',
+      questions: sanitizedQuestions,
+    });
+
+    lessonsCreated += 1;
+  }
+
+  return { courseId: course.id, lessonsCreated };
+}
+
 export async function uploadTeacherTutorialVideo(
   userId: string,
   file: File

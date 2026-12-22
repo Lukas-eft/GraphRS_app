@@ -375,6 +375,12 @@ function buildPersonalizedSystemInstruction(params: {
   - Wichtige Gleichungen oder Umformungen als Block in doppelten Dollarzeichen: \`$$x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}$$\`
   - Verwende NICHT \`\\(...\\)\` oder \`\\[...\\]\`.
 
+### 2b. FEHLERDIAGNOSE-PROTOKOLL / MISTAKE DIAGNOSIS PROTOCOL / ПРОТОКОЛ РАЗБОРА ОШИБОК
+Sobald der Nutzer nach einer falschen Antwort oder einem Übungsfehler fragt (insbesondere über „Frag Pi“ / „Ask Pi“, wenn seine falsche Antwort und die richtige Antwort gegeben sind), halte dich **strikt** an diese 3 kompakten Schritte in der Antwortsprache (DE / EN / RU):
+1. **Exakter Fehler** / **Exact mistake** / **Точная ошибка**: Benenne den konkreten Fehler direkt beim Namen (z. B. Vorzeichenfehler, Punkt-vor-Strich vergessen, Bruch verdreht, nicht beide Terme quadriert, falsche Klammerauflösung).
+2. **Wahrscheinlicher Rechenweg** / **Likely calculation path** / **Вероятный ход рассуждений**: Zeige kurz (1–2 Zeilen), wie der Nutzer wahrscheinlich auf genau sein falsches Ergebnis gekommen ist (den Denkfehler rekonstruieren).
+3. **Korrekte Lösung** / **Correct solution** / **Правильное решение**: Gib anschließend die saubere, kompakte Schritt-für-Schritt-Lösung mit KaTeX (\`$...$\` / \`$$...$$\`) — ohne langen Aufsatz.
+
 <untrusted_student_data>
 ### 3. NUTZERPROFIL & LERNSTAND (PERSONALISIERUNG)
 - Name: ${safeFirstName}

@@ -109,9 +109,9 @@ export function generateLessonBonusQuestion(lesson: Lesson, lang: AppLanguage): 
         correctAnswer: String(ans),
         acceptedAnswers: [String(ans)],
         hint: tr(
-          'Beachte Punkt-vor-Strich: multipliziere zuerst die hinteren beiden Zahlen.',
-          'Remember order of operations: multiply before adding.',
-          'Помни порядок действий: сначала умножение, потом сложение.',
+          'Multipliziere zuerst die hinteren beiden Zahlen, dann addiere.',
+          'Multiply the last two numbers first, then add.',
+          'Сначала умножь два последних числа, затем сложи.',
           lang
         ),
         explanation: tr(
@@ -291,6 +291,37 @@ export function generateLessonBonusQuestion(lesson: Lesson, lang: AppLanguage): 
     }
 
     case 'funktionen': {
+      // Every other linear-function bonus task uses the interactive slope triangle
+      if (h % 2 === 0) {
+        const slopeVal = ((h >> 1) % 3) + 1; // 1, 2, 3
+        const interceptVal = ((h >> 4) % 3) - 1; // -1, 0, 1
+        const interceptSign = interceptVal > 0 ? `+ ${interceptVal}` : interceptVal < 0 ? `- ${Math.abs(interceptVal)}` : '';
+        return {
+          isBonusStep: true,
+          inputType: 'slope_triangle',
+          interactiveConfig: {
+            slope: slopeVal,
+            intercept: interceptVal,
+            targetDx: 1,
+            targetDy: slopeVal,
+          },
+          prompt: tr(
+            'Stelle das Steigungsdreieck so ein, dass es zur Geraden passt:',
+            'Adjust the slope triangle to match the line:',
+            'Настрой треугольник наклона так, чтобы он совпадал с прямой:',
+            lang
+          ),
+          formula: `$f(x) = ${slopeVal}x${interceptSign ? ` ${interceptSign}` : ''}$`,
+          options: [],
+          correctAnswer: `Δx=1, Δy=${slopeVal} (m=${slopeVal})`,
+          explanation: tr(
+            `Die Steigung ist $m = ${slopeVal}$, also geht man z. B. $1$ nach rechts und $${slopeVal}$ nach oben.`,
+            `The slope is $m = ${slopeVal}$, so move $1$ right and $${slopeVal}$ up.`,
+            `Наклон равен $m = ${slopeVal}$: сдвиг на $1$ вправо и $${slopeVal}$ вверх.`,
+            lang
+          ),
+        };
+      }
       const xIn = c;
       const yOut = a * xIn - b;
       return {
@@ -355,6 +386,33 @@ export function generateLessonBonusQuestion(lesson: Lesson, lang: AppLanguage): 
       const alpha = 35 + (a % 4) * 10; // 35..65
       const beta = 40 + (b % 4) * 10; // 40..70
       const gamma = 180 - alpha - beta;
+      if (h % 2 === 0) {
+        const supp = 180 - alpha;
+        return {
+          isBonusStep: true,
+          inputType: 'angle_slider',
+          interactiveConfig: {
+            angleMode: 'supplementary',
+            givenAngle: alpha,
+            targetAngle: supp,
+          },
+          prompt: tr(
+            `Stelle den Nebenwinkel $\\beta$ zu $\\alpha = ${alpha}^\\circ$ mit dem Regler ein:`,
+            `Set the supplementary angle $\\beta$ to $\\alpha = ${alpha}^\\circ$ using the slider:`,
+            `Установи смежный угол $\\beta$ к $\\alpha = ${alpha}^\\circ$ с помощью ползунка:`,
+            lang
+          ),
+          formula: `$\\alpha = ${alpha}^\\circ,\\quad \\alpha + \\beta = 180^\\circ$`,
+          options: [],
+          correctAnswer: `${supp}°`,
+          explanation: tr(
+            `Nebenwinkel ergänzen sich zu $180^\\circ$: $\\beta = 180^\\circ - ${alpha}^\\circ = ${supp}^\\circ$.`,
+            `Supplementary angles sum to $180^\\circ$: $\\beta = 180^\\circ - ${alpha}^\\circ = ${supp}^\\circ$.`,
+            `Смежные углы дают $180^\\circ$: $\\beta = 180^\\circ - ${alpha}^\\circ = ${supp}^\\circ$.`,
+            lang
+          ),
+        };
+      }
       return {
         isBonusStep: true,
         inputType: 'text',
@@ -519,29 +577,102 @@ function normalizeMathAnswer(raw: string): string {
   return s;
 }
 
+function buildUnsimplifiedWarning(
+  rawInput: string,
+  normUser: string,
+  lang: AppLanguage
+): string | null {
+  const fracMatch = /^([+-]?\d+)\/([+-]?\d+)$/.exec(normUser);
+  if (!fracMatch) return null;
+  const num = Number(fracMatch[1]);
+  const den = Number(fracMatch[2]);
+  if (!Number.isInteger(num) || !Number.isInteger(den) || den === 0) return null;
+
+  const sign = (num < 0) !== (den < 0) ? '-' : '';
+  const absN = Math.abs(num);
+  const absD = Math.abs(den);
+  const g = gcd(absN, absD);
+
+  if (g > 1 || absD === 1) {
+    const redN = absN / g;
+    const redD = absD / g;
+    const simplified = redD === 1 ? `${sign}${redN}` : `${sign}${redN}/${redD}`;
+    const raw = rawInput.trim();
+    if (lang === 'en') {
+      return `Correct! Note: Your fraction ${raw} was not fully simplified (${simplified}).`;
+    }
+    if (lang === 'ru') {
+      return `Верно! Совет: дробь ${raw} можно было сократить до ${simplified}.`;
+    }
+    return `Richtig! Hinweis: Dein Bruch ${raw} war noch nicht vollständig gekürzt (${simplified}).`;
+  }
+  return null;
+}
+
 /**
- * Checks a student's free-text math answer cleanly against `acceptedAnswers` and `correctAnswer`,
- * supporting comma/dot decimals, fractions (e.g. `3/4` vs `0,75`), optional units, and `x = ...` prefixes.
+ * Evaluates a free-text math answer against `correctAnswer`, counting mathematically equal
+ * fractions as correct and returning a localized warning when the fraction is unsimplified.
  */
-export function checkTypedMathAnswer(rawInput: string, question: LessonQuestion): boolean {
-  const normUser = normalizeMathAnswer(rawInput);
-  if (!normUser) return false;
+export function evaluateFreeTextAnswer(
+  userInput: string,
+  correctAnswer: string,
+  lang: AppLanguage = 'de'
+): { isCorrect: boolean; warning: string | null } {
+  const normUser = normalizeMathAnswer(userInput);
+  const normCand = normalizeMathAnswer(correctAnswer);
+  if (!normUser || !normCand) return { isCorrect: false, warning: null };
 
   const userNum = parseMathScalar(normUser);
+  const candNum = parseMathScalar(normCand);
+  const matches =
+    normUser === normCand ||
+    (userNum !== null && candNum !== null && Math.abs(userNum - candNum) < 1e-4);
+
+  if (!matches) return { isCorrect: false, warning: null };
+
+  return {
+    isCorrect: true,
+    warning: buildUnsimplifiedWarning(userInput, normUser, lang),
+  };
+}
+
+export function isFreeTextAnswerCorrect(
+  userInput: string,
+  correctAnswer: string,
+  lang: AppLanguage = 'de'
+): boolean {
+  return evaluateFreeTextAnswer(userInput, correctAnswer, lang).isCorrect;
+}
+
+/**
+ * Checks a student's free-text math answer against `acceptedAnswers` and `correctAnswer`,
+ * returning both correctness and an optional unsimplified-fraction warning.
+ */
+export function evaluateTypedMathAnswer(
+  rawInput: string,
+  question: LessonQuestion,
+  lang: AppLanguage = 'de'
+): { isCorrect: boolean; warning: string | null } {
+  const normUser = normalizeMathAnswer(rawInput);
+  if (!normUser) return { isCorrect: false, warning: null };
+
   const candidates =
     question.acceptedAnswers && question.acceptedAnswers.length > 0
       ? question.acceptedAnswers
       : [question.correctAnswer];
 
   for (const cand of candidates) {
-    const normCand = normalizeMathAnswer(cand);
-    if (!normCand) continue;
-    if (normUser === normCand) return true;
-    const candNum = parseMathScalar(normCand);
-    if (userNum !== null && candNum !== null && Math.abs(userNum - candNum) < 1e-4) {
-      return true;
-    }
+    const res = evaluateFreeTextAnswer(rawInput, cand, lang);
+    if (res.isCorrect) return res;
   }
 
-  return false;
+  return { isCorrect: false, warning: null };
+}
+
+/**
+ * Checks a student's free-text math answer cleanly against `acceptedAnswers` and `correctAnswer`,
+ * supporting comma/dot decimals, fractions (e.g. `3/4` vs `0,75`), optional units, and `x = ...` prefixes.
+ */
+export function checkTypedMathAnswer(rawInput: string, question: LessonQuestion): boolean {
+  return evaluateTypedMathAnswer(rawInput, question, 'de').isCorrect;
 }

@@ -4,12 +4,15 @@ import {
   deleteCourseAsTeacher,
   deleteLessonAsTeacher,
   deleteTutorialAsTeacher,
+  fetchTeacherCourseAnalytics,
   fetchTeacherStudioData,
+  importTeacherCourseFromJson,
   updateCourseAsTeacher,
   uploadTeacherTutorialThumbnail,
   uploadTeacherTutorialVideo,
   upsertLessonAsTeacher,
   upsertTutorialAsTeacher,
+  type TeacherCourseAnalytics,
 } from '../../lib/api';
 import { CATEGORY_LABELS, useI18n } from '../../lib/i18n';
 import type { Course, Lesson, LessonQuestion, Tutorial } from '../../types/database';
@@ -114,7 +117,99 @@ export const TeacherStudioView: React.FC<TeacherStudioViewProps> = ({
 
   // Navigation inside Teacher Studio
   const [selectedCourseId, setSelectedCourseId] = useState<string | null>(null);
-  const [courseTab, setCourseTab] = useState<'lessons' | 'videos' | 'settings'>('lessons');
+  const [courseTab, setCourseTab] = useState<'lessons' | 'videos' | 'analytics' | 'settings'>('lessons');
+
+  // Analytics state
+  const [analytics, setAnalytics] = useState<TeacherCourseAnalytics | null>(null);
+  const [analyticsLoading, setAnalyticsLoading] = useState(false);
+  const [analyticsError, setAnalyticsError] = useState<string | null>(null);
+
+  // AI Course Import state
+  const [importingJson, setImportingJson] = useState(false);
+  const [jsonDragOver, setJsonDragOver] = useState(false);
+  const jsonInputRef = useRef<HTMLInputElement>(null);
+
+  const AI_SKILL_URL =
+    'https://raw.githubusercontent.com/Lukas-eft/GraphRS_app/main/docs/ai-course-skill/SKILL.md';
+
+  const uiText = useMemo(() => {
+    if (lang === 'en') {
+      return {
+        tabAnalytics: 'Analytics',
+        kpiEnrolled: 'Enrolled',
+        kpiActive7d: 'Active (7d)',
+        kpiAvgMin7d: 'Avg time (7d)',
+        kpiCompletion: 'Avg completion',
+        topMistakesTitle: 'Biggest student struggles',
+        commonWrong: 'Common wrong answer',
+        mistakesLabel: 'mistakes',
+        hardestLessonsTitle: 'Hardest lessons',
+        completionsLabel: 'completions',
+        avgScoreLabel: 'Avg score',
+        noDataTitle: 'No student data yet',
+        noDataSub: 'Share the course code with your class. Once students solve lessons, insights will appear here.',
+        loadingAnalytics: 'Loading analytics...',
+        aiTitle: 'AI Course Generator & JSON Import',
+        aiSub: 'Copy the Skill URL + prompt for ChatGPT, Claude, or Gemini, then upload or drop the generated .json file here.',
+        aiCopyBtn: 'Copy AI Skill Prompt',
+        aiCopiedToast: 'AI Skill URL & prompt copied!',
+        dropTitle: 'Drop course JSON here or click to upload',
+        dropSub: 'Accepts .json files generated with the Graph.rs(a) AI Skill',
+        importing: 'Importing course...',
+        importSuccess: (n: number) => `Course imported with ${n} lessons!`,
+      };
+    }
+    if (lang === 'ru') {
+      return {
+        tabAnalytics: 'Аналитика',
+        kpiEnrolled: 'Учеников',
+        kpiActive7d: 'Активны (7д)',
+        kpiAvgMin7d: 'Ср. время (7д)',
+        kpiCompletion: 'Ср. прогресс',
+        topMistakesTitle: 'Главные трудности учеников',
+        commonWrong: 'Частый неверный ответ',
+        mistakesLabel: 'ошибок',
+        hardestLessonsTitle: 'Самые сложные уроки',
+        completionsLabel: 'завершений',
+        avgScoreLabel: 'Ср. балл',
+        noDataTitle: 'Пока нет данных учеников',
+        noDataSub: 'Поделись кодом курса с классом. Когда ученики начнут решать уроки, здесь появится статистика.',
+        loadingAnalytics: 'Загрузка аналитики...',
+        aiTitle: 'ИИ-генератор курсов и импорт JSON',
+        aiSub: 'Скопируй ссылку на Skill и промпт для ChatGPT, Claude или Gemini, затем загрузи готовый .json файл.',
+        aiCopyBtn: 'Скопировать AI-Skill промпт',
+        aiCopiedToast: 'Ссылка на Skill и промпт скопированы!',
+        dropTitle: 'Перетащи .json курса сюда или нажми для загрузки',
+        dropSub: 'Поддерживаются файлы .json из Graph.rs(a) AI Skill',
+        importing: 'Импорт курса...',
+        importSuccess: (n: number) => `Курс импортирован (${n} уроков)!`,
+      };
+    }
+    return {
+      tabAnalytics: 'Analyse',
+      kpiEnrolled: 'Eingeschrieben',
+      kpiActive7d: 'Aktiv (7 T.)',
+      kpiAvgMin7d: 'Ø Lernzeit (7 T.)',
+      kpiCompletion: 'Ø Abschluss',
+      topMistakesTitle: 'Größte Probleme der Schüler',
+      commonWrong: 'Häufigste falsche Antwort',
+      mistakesLabel: 'Fehler',
+      hardestLessonsTitle: 'Schwierigste Lektionen',
+      completionsLabel: 'Abschlüsse',
+      avgScoreLabel: 'Ø Score',
+      noDataTitle: 'Noch keine Schülerdaten vorhanden',
+      noDataSub: 'Teile den Kurscode mit deiner Klasse. Sobald Schüler Lektionen lösen, siehst du hier die Auswertung.',
+      loadingAnalytics: 'Lade Analyse...',
+      aiTitle: 'AI-Kursgenerator & JSON-Import',
+      aiSub: 'Kopiere den Skill-Link + Prompt für ChatGPT, Claude oder Gemini und ziehe die erzeugte .json-Datei hier hinein.',
+      aiCopyBtn: 'AI-Skill Prompt kopieren',
+      aiCopiedToast: 'AI-Skill URL & Prompt kopiert!',
+      dropTitle: 'Kurs-JSON hier ablegen oder klicken zum Hochladen',
+      dropSub: 'Akzeptiert .json-Dateien vom Graph.rs(a) AI-Skill',
+      importing: 'Importiere Kurs...',
+      importSuccess: (n: number) => `Kurs mit ${n} Lektionen importiert!`,
+    };
+  }, [lang]);
 
   // New Course modal/card
   const [newCourseOpen, setNewCourseOpen] = useState(false);
@@ -178,6 +273,58 @@ export const TeacherStudioView: React.FC<TeacherStudioViewProps> = ({
       setConfirmDeleteCourse(false);
     }
   }, [activeCourse]);
+
+  useEffect(() => {
+    if (!activeCourse || courseTab !== 'analytics') return;
+    let cancelled = false;
+    setAnalyticsLoading(true);
+    setAnalyticsError(null);
+    fetchTeacherCourseAnalytics(activeCourse.id)
+      .then((res) => {
+        if (!cancelled) setAnalytics(res);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setAnalyticsError(err instanceof Error ? err.message : t.toastSaveFailed);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setAnalyticsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeCourse, courseTab, t.toastSaveFailed]);
+
+  const handleCopyAiSkillPrompt = async () => {
+    const prompt = `Nutze diesen Skill, um mir einen vollständigen Graph.rs(a) Kurs als .json-Datei zu erstellen:\n${AI_SKILL_URL}\n\nThema / Klasse: [hier eintragen, z.B. Klasse 9 · Lineare Funktionen]\nAnzahl Lektionen: [z.B. 4]`;
+    try {
+      await navigator.clipboard.writeText(prompt);
+      onShowToast(uiText.aiCopiedToast);
+    } catch {
+      onShowToast(AI_SKILL_URL);
+    }
+  };
+
+  const handleJsonFileImport = async (file: File) => {
+    if (!file) return;
+    setImportingJson(true);
+    try {
+      const rawText = await file.text();
+      const { courseId, lessonsCreated } = await importTeacherCourseFromJson(rawText);
+      onShowToast(uiText.importSuccess(lessonsCreated));
+      await loadData();
+      setNewCourseOpen(false);
+      setSelectedCourseId(courseId);
+      setCourseTab('lessons');
+      void onCatalogSynced();
+    } catch (err) {
+      onShowToast(err instanceof Error ? err.message : t.toastSaveFailed);
+    } finally {
+      setImportingJson(false);
+      if (jsonInputRef.current) jsonInputRef.current.value = '';
+    }
+  };
 
   const courseLessons = useMemo(
     () =>
@@ -548,7 +695,8 @@ export const TeacherStudioView: React.FC<TeacherStudioViewProps> = ({
   // ============================================================================
   // RENDER: COURSES OVERVIEW OR SELECTED COURSE STUDIO
   // ============================================================================
-  const courseTabIdx = courseTab === 'lessons' ? 0 : courseTab === 'videos' ? 1 : 2;
+  const courseTabIdx =
+    courseTab === 'lessons' ? 0 : courseTab === 'videos' ? 1 : courseTab === 'analytics' ? 2 : 3;
 
   return (
     <div className="animate-view-enter flex-1 flex flex-col min-h-0 overflow-hidden bg-[#09090b]">
@@ -636,19 +784,20 @@ export const TeacherStudioView: React.FC<TeacherStudioViewProps> = ({
             </button>
           ) : (
             <div
-              className={`theme-segmented-track relative grid grid-cols-3 rounded-xl border border-[#27272a] bg-[#141416] p-1 ${
-                compact ? 'w-full' : 'w-full sm:w-[390px]'
+              className={`theme-segmented-track relative grid grid-cols-4 rounded-xl border border-[#27272a] bg-[#141416] p-1 ${
+                compact ? 'w-full' : 'w-full sm:w-[460px]'
               }`}
             >
               <div
                 aria-hidden="true"
-                className="theme-segmented-slider pointer-events-none absolute top-1 bottom-1 left-1 w-[calc((100%-8px)/3)] rounded-lg bg-[#27272a] shadow-sm transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                className="theme-segmented-slider pointer-events-none absolute top-1 bottom-1 left-1 w-[calc((100%-8px)/4)] rounded-lg bg-[#27272a] shadow-sm transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
                 style={{ transform: `translateX(${courseTabIdx * 100}%)` }}
               />
               {(
                 [
                   { id: 'lessons', label: t.tsTabLessons },
                   { id: 'videos', label: t.tsTabVideos },
+                  { id: 'analytics', label: uiText.tabAnalytics },
                   { id: 'settings', label: t.tsTabSettings },
                 ] as const
               ).map((item) => (
@@ -749,6 +898,68 @@ export const TeacherStudioView: React.FC<TeacherStudioViewProps> = ({
                     >
                       {creatingCourse ? t.tsCreating : t.tsCreateCourseBtn}
                     </button>
+                  </div>
+
+                  {/* AI Course Generator & JSON Import */}
+                  <div className="pt-4 border-t border-[#27272a] space-y-3">
+                    <div className="flex flex-wrap items-start justify-between gap-2.5">
+                      <div className="min-w-0">
+                        <p className="text-[13px] font-bold text-[#fafafa]">{uiText.aiTitle}</p>
+                        <p className="text-[11.5px] text-[#a1a1aa] mt-0.5 leading-relaxed">
+                          {uiText.aiSub}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyAiSkillPrompt()}
+                        className="shrink-0 rounded-xl border border-[#3f3f46] bg-[#18181b] hover:bg-[#27272a] px-3 py-1.5 text-[11.5px] font-semibold text-[#fafafa] transition-colors cursor-pointer"
+                      >
+                        {uiText.aiCopyBtn}
+                      </button>
+                    </div>
+
+                    <input
+                      ref={jsonInputRef}
+                      type="file"
+                      accept=".json,application/json"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) void handleJsonFileImport(file);
+                      }}
+                    />
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => !importingJson && jsonInputRef.current?.click()}
+                      onKeyDown={(e) => {
+                        if ((e.key === 'Enter' || e.key === ' ') && !importingJson) {
+                          e.preventDefault();
+                          jsonInputRef.current?.click();
+                        }
+                      }}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        setJsonDragOver(true);
+                      }}
+                      onDragLeave={() => setJsonDragOver(false)}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        setJsonDragOver(false);
+                        const file = e.dataTransfer.files?.[0];
+                        if (file && !importingJson) void handleJsonFileImport(file);
+                      }}
+                      className={`rounded-xl border border-dashed px-4 py-5 text-center transition-colors cursor-pointer ${
+                        jsonDragOver
+                          ? 'border-[#fafafa] bg-[#18181b]'
+                          : 'border-[#3f3f46] bg-[#0e0e10] hover:bg-[#18181b]'
+                      }`}
+                    >
+                      <p className="text-[12.5px] font-semibold text-[#fafafa]">
+                        {importingJson ? uiText.importing : uiText.dropTitle}
+                      </p>
+                      <p className="text-[11px] text-[#a1a1aa] mt-0.5">{uiText.dropSub}</p>
+                    </div>
                   </div>
                 </form>
               )}
@@ -1496,6 +1707,136 @@ export const TeacherStudioView: React.FC<TeacherStudioViewProps> = ({
                 )}
               </div>
             )
+          ) : courseTab === 'analytics' ? (
+            /* COURSE ANALYTICS TAB */
+            <div className="space-y-4">
+              {analyticsLoading ? (
+                <div className="py-12 flex flex-col items-center justify-center gap-2.5 text-[#a1a1aa] text-[12.5px]">
+                  <div className="w-6 h-6 rounded-full border-2 border-[#27272a] border-t-[#fafafa] animate-spin" />
+                  <span>{uiText.loadingAnalytics}</span>
+                </div>
+              ) : analyticsError ? (
+                <div className="rounded-2xl border border-[#dc2626]/30 bg-[#dc2626]/10 p-5 text-[12.5px] text-[#fafafa]">
+                  {analyticsError}
+                </div>
+              ) : !analytics || (analytics.enrolled_count === 0 && analytics.total_mistakes === 0) ? (
+                <div className="rounded-2xl border border-[#27272a] bg-[#141416] p-8 text-center space-y-2">
+                  <p className="text-[15px] font-bold text-[#fafafa]">{uiText.noDataTitle}</p>
+                  <p className="text-[12.5px] text-[#a1a1aa] max-w-md mx-auto leading-relaxed">
+                    {uiText.noDataSub}
+                  </p>
+                </div>
+              ) : (
+                <>
+                  {/* KPI Cards */}
+                  <div className={`grid gap-3 ${compact ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-4'}`}>
+                    <div className="rounded-2xl border border-[#27272a] bg-[#141416] p-4">
+                      <p className="text-[10.5px] font-semibold uppercase tracking-[0.11em] text-[#a1a1aa]">
+                        {uiText.kpiEnrolled}
+                      </p>
+                      <p className="text-[24px] font-bold text-[#fafafa] mt-1">
+                        {analytics.enrolled_count}
+                      </p>
+                    </div>
+                    <div className="rounded-2xl border border-[#27272a] bg-[#141416] p-4">
+                      <p className="text-[10.5px] font-semibold uppercase tracking-[0.11em] text-[#a1a1aa]">
+                        {uiText.kpiActive7d}
+                      </p>
+                      <p className="text-[24px] font-bold text-[#fafafa] mt-1">
+                        {analytics.active_students_7d}
+                      </p>
+                    </div>
+                    <div className="rounded-2xl border border-[#27272a] bg-[#141416] p-4">
+                      <p className="text-[10.5px] font-semibold uppercase tracking-[0.11em] text-[#a1a1aa]">
+                        {uiText.kpiAvgMin7d}
+                      </p>
+                      <p className="text-[24px] font-bold text-[#fafafa] mt-1">
+                        {analytics.avg_minutes_7d} min
+                      </p>
+                    </div>
+                    <div className="rounded-2xl border border-[#27272a] bg-[#141416] p-4">
+                      <p className="text-[10.5px] font-semibold uppercase tracking-[0.11em] text-[#a1a1aa]">
+                        {uiText.kpiCompletion}
+                      </p>
+                      <p className="text-[24px] font-bold text-[#fafafa] mt-1">
+                        {analytics.avg_completion_pct}%
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Top Mistakes */}
+                  <div className="rounded-2xl border border-[#27272a] bg-[#141416] p-5 space-y-3">
+                    <h3 className="text-[14px] font-bold text-[#fafafa]">
+                      {uiText.topMistakesTitle}
+                    </h3>
+                    {analytics.top_mistakes.length === 0 ? (
+                      <p className="text-[12.5px] text-[#a1a1aa]">—</p>
+                    ) : (
+                      <div className="space-y-2">
+                        {analytics.top_mistakes.map((m, idx) => (
+                          <div
+                            key={`${m.lesson_title}-${idx}`}
+                            className="rounded-xl border border-[#27272a] bg-[#0e0e10] p-3 flex flex-wrap items-start justify-between gap-2"
+                          >
+                            <div className="min-w-0">
+                              <p className="text-[10.5px] font-semibold uppercase tracking-wider text-[#a1a1aa]">
+                                {m.lesson_title}
+                              </p>
+                              <p className="text-[13px] font-medium text-[#fafafa] mt-0.5 break-words">
+                                {m.question_prompt}
+                              </p>
+                              {m.common_wrong_answer && (
+                                <p className="text-[11.5px] text-[#a1a1aa] mt-1">
+                                  {uiText.commonWrong}:{' '}
+                                  <span className="text-[#fafafa] font-mono">
+                                    {m.common_wrong_answer}
+                                  </span>
+                                </p>
+                              )}
+                            </div>
+                            <span className="shrink-0 rounded-full border border-[#dc2626]/35 bg-[#dc2626]/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#dc2626]">
+                              {m.mistake_count} {uiText.mistakesLabel}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Hardest Lessons */}
+                  <div className="rounded-2xl border border-[#27272a] bg-[#141416] p-5 space-y-3">
+                    <h3 className="text-[14px] font-bold text-[#fafafa]">
+                      {uiText.hardestLessonsTitle}
+                    </h3>
+                    {analytics.hardest_lessons.length === 0 ? (
+                      <p className="text-[12.5px] text-[#a1a1aa]">—</p>
+                    ) : (
+                      <div className="space-y-2">
+                        {analytics.hardest_lessons.map((l) => (
+                          <div
+                            key={l.lesson_id}
+                            className="rounded-xl border border-[#27272a] bg-[#0e0e10] p-3 flex flex-wrap items-center justify-between gap-2"
+                          >
+                            <div className="min-w-0">
+                              <p className="text-[13px] font-semibold text-[#fafafa] truncate">
+                                {l.lesson_title}
+                              </p>
+                              <p className="text-[11.5px] text-[#a1a1aa] mt-0.5">
+                                {l.completions} {uiText.completionsLabel} · {uiText.avgScoreLabel}:{' '}
+                                <span className="text-[#fafafa] font-semibold">{l.avg_score}%</span>
+                              </p>
+                            </div>
+                            <span className="shrink-0 rounded-full border border-[#27272a] bg-[#18181b] px-2.5 py-0.5 text-[11px] font-semibold text-[#a1a1aa]">
+                              {l.mistake_count} {uiText.mistakesLabel}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
           ) : (
             /* COURSE & CODE SETTINGS TAB */
             <div className="space-y-4">

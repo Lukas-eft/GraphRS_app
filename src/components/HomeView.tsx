@@ -249,11 +249,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
   return (
     <div className="relative flex-1 flex flex-col overflow-hidden">
       {/* Fixed Top Section (does NOT scroll) */}
-      <div className="shrink-0 px-5 pt-1 pb-3 bg-[#09090b] relative z-10">
+      <div className="shrink-0 px-5 pt-1 pb-3 bg-[#09090b] relative z-10 max-[360px]:px-3">
         <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#a1a1aa]">
           {t.homeEyebrow}
         </p>
-        <h1 className="text-[28px] font-bold tracking-tight text-[#fafafa] leading-tight mt-1">
+        <h1 className="text-[22px] min-[360px]:text-[28px] font-bold tracking-tight text-[#fafafa] leading-tight mt-1">
           {allDone ? t.homeCourseDone : t.homeReady}
         </h1>
       </div>
@@ -267,7 +267,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
         }}
         className="animate-view-enter flex-1 overflow-y-auto no-scrollbar overscroll-y-contain w-full"
       >
-        <div className="px-5 pt-1 pb-36 space-y-6 max-w-[540px] mx-auto w-full">
+        <div className="px-5 pt-1 pb-36 space-y-6 max-w-[540px] mx-auto w-full max-[360px]:px-3">
         {/* Dedicated, collision-free Weaknesses Practice card above the path */}
         {uniqueMistakeCount > 0 && onStartMistakesPractice && (
           <button
@@ -451,7 +451,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   const isActive = lesson.id === activeLesson?.id && !isCompleted;
                   const isLocked = !isCompleted && !isActive;
 
-                  const leftPct = `${(pos.x / 350) * 100}%`;
+                  const leftPct = `clamp(38px, ${(pos.x / 350) * 100}%, calc(100% - 38px))`;
                   const isCenteredNode = pos.x === 175;
                   const quotePoolLang = lang === 'en' ? 'en' : lang === 'ru' ? 'ru' : 'de';
                   const quoteSeed = section.sectionIndex * 7 + idx;
@@ -502,10 +502,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
                           style={{ left: '4%', right: '56%', top: `${pos.y}px` }}
                           className="pointer-events-none absolute -translate-y-1/2 flex flex-col items-center justify-center"
                         >
-                          <div className="relative -mb-1 flex items-center justify-center">
+                          <div className="relative -mb-1 flex items-center justify-center max-w-full">
                             <svg
                               viewBox="0 0 120 68"
-                              className="w-[106px] h-[60px] overflow-visible"
+                              className="w-[106px] max-w-full h-[60px] max-[360px]:w-[86px] max-[360px]:h-auto overflow-visible"
                               aria-hidden="true"
                             >
                               <path

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { checkTypedMathAnswer, generateLessonBonusQuestion } from '../lib/bonusTask';
+import { evaluateTypedMathAnswer, generateLessonBonusQuestion } from '../lib/bonusTask';
 import { useI18n } from '../lib/i18n';
 import { getDoubleXpEventStatus } from '../lib/liveEvents';
 import {
@@ -9,6 +9,7 @@ import {
   playWrongSound,
 } from '../lib/sounds';
 import { PiMascot, type PiState } from './mascot/PiMascot';
+import { InteractiveExercise } from './InteractiveExercise';
 import { LessonScratchpad } from './LessonScratchpad';
 import { MathFormula, SmartMath } from './MathText';
 import type { Lesson, LessonQuestion } from '../types/database';
@@ -166,6 +167,8 @@ export const LessonModal: React.FC<LessonModalProps> = ({
   const [isCorrect, setIsCorrect] = useState<boolean | null>(null);
   const [typedAnswer, setTypedAnswer] = useState('');
   const [typedError, setTypedError] = useState<string | null>(null);
+  const [answerWarning, setAnswerWarning] = useState<string | null>(null);
+  const [interactiveState, setInteractiveState] = useState<{ answer: string; isCorrect: boolean } | null>(null);
   const [hintRevealed, setHintRevealed] = useState(false);
   const [firstTryCorrectCount, setFirstTryCorrectCount] = useState(0);
   const [skipMistakesCount, setSkipMistakesCount] = useState(0);
@@ -191,8 +194,8 @@ export const LessonModal: React.FC<LessonModalProps> = ({
     setIsCorrect(null);
     setTypedAnswer('');
     setTypedError(null);
-    setHintRevealed(false);
-    setFirstTryCorrectCount(0);
+    setAnswerWarning(null);
+    setInteractiveState(null);
     setSkipMistakesCount(0);
     setSkipTestFailed(false);
     setWrongIndices(new Set());
@@ -295,8 +298,19 @@ export const LessonModal: React.FC<LessonModalProps> = ({
       setTypedError(t.lesEmptyAnswer);
       return;
     }
-    const right = checkTypedMathAnswer(cleaned, currentQ);
-    recordAnswerOutcome(cleaned, right);
+    const right = evaluateTypedMathAnswer(cleaned, currentQ, lang);
+    setAnswerWarning(right.warning);
+    recordAnswerOutcome(cleaned, right.isCorrect);
+  };
+
+  const handleInteractiveChange = useCallback((answer: string, isCorrectVal: boolean) => {
+    setInteractiveState({ answer, isCorrect: isCorrectVal });
+  }, []);
+
+  const handleSubmitInteractive = () => {
+    if (!currentQ || selectedOption !== null || !interactiveState) return;
+    setAnswerWarning(null);
+    recordAnswerOutcome(interactiveState.answer, interactiveState.isCorrect);
   };
 
   const handleRetrySkipTest = () => {
@@ -308,8 +322,8 @@ export const LessonModal: React.FC<LessonModalProps> = ({
     setIsCorrect(null);
     setTypedAnswer('');
     setTypedError(null);
-    setHintRevealed(false);
-    setFirstTryCorrectCount(0);
+    setAnswerWarning(null);
+    setInteractiveState(null);
     setSkipMistakesCount(0);
     setSkipTestFailed(false);
     setWrongIndices(new Set());
@@ -336,6 +350,8 @@ export const LessonModal: React.FC<LessonModalProps> = ({
       setIsCorrect(null);
       setTypedAnswer('');
       setTypedError(null);
+      setAnswerWarning(null);
+      setInteractiveState(null);
       setHintRevealed(false);
       setMascotMood('thinking');
     } else {
@@ -392,10 +408,10 @@ export const LessonModal: React.FC<LessonModalProps> = ({
     const formulaLineRu = currentQ.formula ? `\nФормула: $$${currentQ.formula}$$` : '';
     const prompt =
       lang === 'en'
-        ? `I got this question wrong in "${lesson.title}". Please explain step by step why my answer is wrong and how to reach the right solution:\n\nQuestion: ${currentQ.prompt}${formulaLineEn}\nMy answer: ${selectedOption}\nCorrect answer: ${currentQ.correctAnswer}`
+        ? `I got this question wrong in "${lesson.title}". Please first identify what I specifically did wrong and reconstruct how I probably calculated my wrong answer, then give the concise correct steps:\n\nQuestion: ${currentQ.prompt}${formulaLineEn}\nMy wrong answer: ${selectedOption}\nCorrect answer: ${currentQ.correctAnswer}`
         : lang === 'ru'
-        ? `Я ошибся в этом задании из урока «${lesson.title}». Объясни, пожалуйста, шаг за шагом, почему мой ответ неверный и как получить правильное решение:\n\nЗадание: ${currentQ.prompt}${formulaLineRu}\nМой ответ: ${selectedOption}\nПравильный ответ: ${currentQ.correctAnswer}`
-        : `Ich habe diese Aufgabe in „${lesson.title}“ falsch beantwortet. Bitte erkläre mir Schritt für Schritt, warum meine Antwort falsch ist und wie man auf die richtige Lösung kommt:\n\nAufgabe: ${currentQ.prompt}${formulaLine}\nMeine Antwort: ${selectedOption}\nRichtige Antwort: ${currentQ.correctAnswer}`;
+        ? `Я ошибся в этом задании из урока «${lesson.title}». Сначала точно определи, в чём именно моя ошибка и как я, скорее всего, получил свой неверный ответ, а затем кратко покажи правильное решение:\n\nЗадание: ${currentQ.prompt}${formulaLineRu}\nМой неверный ответ: ${selectedOption}\nПравильный ответ: ${currentQ.correctAnswer}`
+        : `Ich habe diese Aufgabe in „${lesson.title}“ falsch beantwortet. Bitte erkenne zuerst, was ich genau falsch gemacht habe und wie ich wahrscheinlich auf meine falsche Antwort gekommen bin, und zeige danach kurz den richtigen Rechenweg:\n\nAufgabe: ${currentQ.prompt}${formulaLine}\nMeine falsche Antwort: ${selectedOption}\nRichtige Antwort: ${currentQ.correctAnswer}`;
     onAskPiExplain(prompt);
   };
 
@@ -828,8 +844,30 @@ export const LessonModal: React.FC<LessonModalProps> = ({
               </div>
             )}
 
-            {/* Answer Input (numeric keypad for numeric answers + minus/slash quick keys) or Answer Choices */}
-            {currentQ?.inputType === 'text' ? (
+            {/* Answer Input (interactive widget, free-text input, or answer choices) */}
+            {currentQ?.inputType === 'slope_triangle' ||
+            currentQ?.inputType === 'angle_slider' ||
+            currentQ?.inputType === 'number_line' ||
+            currentQ?.inputType === 'match_pairs' ? (
+              <div className="space-y-3">
+                <InteractiveExercise
+                  question={currentQ}
+                  disabled={selectedOption !== null}
+                  checked={selectedOption !== null}
+                  onChangeAnswer={handleInteractiveChange}
+                />
+                {selectedOption === null && (
+                  <button
+                    type="button"
+                    disabled={!interactiveState}
+                    onClick={handleSubmitInteractive}
+                    className="keep-dark-btn w-full rounded-xl bg-[#fafafa] hover:bg-[#e4e4e7] text-[#18181b] disabled:opacity-35 py-2.5 text-[13px] font-semibold transition-colors cursor-pointer"
+                  >
+                    {t.lesCheckAnswer}
+                  </button>
+                )}
+              </div>
+            ) : currentQ?.inputType === 'text' ? (
               <form onSubmit={handleSubmitTypedAnswer} className="space-y-1.5">
                 <div
                   className={`relative overflow-hidden flex items-center gap-1.5 rounded-2xl border pl-3.5 pr-1.5 py-1.5 transition-colors ${
@@ -1056,6 +1094,11 @@ export const LessonModal: React.FC<LessonModalProps> = ({
                       <p className="text-[11.5px] text-[#a1a1aa] leading-snug line-clamp-2">
                         <SmartMath text={currentQ.explanation} />
                       </p>
+                      {answerWarning && (
+                        <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-[11.5px] font-medium text-amber-300 leading-snug">
+                          {answerWarning}
+                        </div>
+                      )}
                       <button
                         type="button"
                         disabled={saving}

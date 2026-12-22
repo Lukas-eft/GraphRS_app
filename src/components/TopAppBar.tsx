@@ -53,7 +53,7 @@ export const TopAppBar: React.FC<TopAppBarProps> = ({
   const ringOffset = ringCircumference - (ringCircumference * Math.max(dailyPct > 0 ? 10 : 0, dailyPct)) / 100;
 
   return (
-    <div className="relative z-20 flex items-center justify-between gap-2 px-5 pt-4 pb-3 min-h-[54px] shrink-0">
+    <div className="relative z-20 flex items-center justify-between gap-2 px-5 pt-4 pb-3 min-h-[54px] shrink-0 max-[360px]:px-2.5 max-[360px]:gap-1.5">
       {/* Course Dropdown Pill — uses full available width before truncating */}
       <div ref={wrapperRef} className="relative flex-1 min-w-0">
         <button
@@ -63,7 +63,7 @@ export const TopAppBar: React.FC<TopAppBarProps> = ({
             e.stopPropagation();
             setMenuOpen((prev) => !prev);
           }}
-          className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-[#27272a] bg-[#141416] hover:bg-[#18181b] px-3 py-1.5 text-[12.5px] font-semibold text-[#fafafa] transition-colors cursor-pointer"
+          className="inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-full border border-[#27272a] bg-[#141416] hover:bg-[#18181b] px-3 py-1.5 text-[12.5px] font-semibold text-[#fafafa] transition-colors cursor-pointer max-[360px]:px-2.5 max-[360px]:text-[11.5px]"
         >
           <span
             className={
@@ -89,7 +89,7 @@ export const TopAppBar: React.FC<TopAppBarProps> = ({
         </button>
 
         {menuOpen && (
-          <div className="absolute left-0 mt-1.5 w-56 rounded-xl border border-[#27272a] bg-[#141416] p-1 shadow-2xl z-40">
+          <div className="absolute left-0 mt-1.5 w-56 max-w-[calc(100vw-24px)] rounded-xl border border-[#27272a] bg-[#141416] p-1 shadow-2xl z-40">
             <div className="space-y-0.5">
               {courses.map((course) => {
                 const isSelected = course.id === activeCourse?.id;
@@ -228,11 +228,11 @@ export const TopAppBar: React.FC<TopAppBarProps> = ({
       </div>
 
       {/* Right Cluster: Compact Daily Goal Ring + Streak Flame */}
-      <div data-tour="streak-goal" className="shrink-0 flex items-center gap-1">
+      <div data-tour="streak-goal" className="shrink-0 flex items-center gap-1 max-[360px]:gap-0.5">
         <button
           type="button"
           onClick={onDailyGoalClick}
-          className="flex items-center gap-1.5 rounded-full px-2 py-1 hover:bg-[#18181b] transition-colors cursor-pointer"
+          className="flex items-center gap-1.5 rounded-full px-2 py-1 hover:bg-[#18181b] transition-colors cursor-pointer max-[360px]:px-1.5 max-[360px]:gap-1"
           title={`${t.homeDailyGoal}: ${completedTodayCount}/${safeGoal}`}
         >
           <svg width="18" height="18" viewBox="0 0 20 20" className="-rotate-90 shrink-0">
@@ -266,7 +266,7 @@ export const TopAppBar: React.FC<TopAppBarProps> = ({
         <button
           type="button"
           onClick={onStreakClick}
-          className="flex items-center gap-1 rounded-full px-2 py-1 hover:bg-[#18181b] transition-colors cursor-pointer"
+          className="flex items-center gap-1 rounded-full px-2 py-1 hover:bg-[#18181b] transition-colors cursor-pointer max-[360px]:px-1.5"
           title={`${streakDays} ${streakDays === 1 ? t.ligaDay : t.ligaDays} ${t.topStreakSuffix}`}
         >
           <svg
