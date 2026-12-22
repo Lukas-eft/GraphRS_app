@@ -135,30 +135,18 @@ export const DesktopRightRail: React.FC<DesktopRightRailProps> = ({
           </button>
         </div>
 
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl border border-[#27272a] bg-[#18181b] flex items-center justify-center text-[#fafafa] shrink-0">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
-              <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
-              <path d="M4 22h16" />
-              <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
-              <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
-              <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
-            </svg>
-          </div>
-          <div className="min-w-0">
-            <p className="text-[13px] font-semibold text-[#fafafa]">
-              {lang === 'en'
-                ? `You are Rank #${myRank}`
-                : lang === 'ru'
-                ? `Ты на ${myRank}-м месте`
-                : `Du bist auf Platz ${myRank}`}
-            </p>
-            <p className="text-[11.5px] text-[#a1a1aa] mt-0.5 tabular-nums">
-              {(myEntry?.weekly_xp ?? profile.weekly_xp ?? 0).toLocaleString(locale)} XP{' '}
-              {lang === 'en' ? 'this week' : lang === 'ru' ? 'за неделю' : 'diese Woche'}
-            </p>
-          </div>
+        <div className="min-w-0">
+          <p className="text-[13px] font-semibold text-[#fafafa]">
+            {lang === 'en'
+              ? `You are Rank #${myRank}`
+              : lang === 'ru'
+              ? `Ты на ${myRank}-м месте`
+              : `Du bist auf Platz ${myRank}`}
+          </p>
+          <p className="text-[11.5px] text-[#a1a1aa] mt-0.5 tabular-nums">
+            {(myEntry?.weekly_xp ?? profile.weekly_xp ?? 0).toLocaleString(locale)} XP{' '}
+            {lang === 'en' ? 'this week' : lang === 'ru' ? 'за неделю' : 'diese Woche'}
+          </p>
         </div>
       </div>
 

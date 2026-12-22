@@ -110,20 +110,34 @@ function detectTouchMobileOrTablet(): boolean {
   const ua = navigator.userAgent || '';
   const platform = navigator.platform || '';
   const maxTouch = navigator.maxTouchPoints || 0;
-  // iPadOS 13+ Safari (and iPad Pro / Magic Keyboard) often reports Macintosh + maxTouchPoints > 1
+  const hasTouchEvents = typeof document !== 'undefined' && 'ontouchend' in document;
+  // iPadOS 13+ Safari (including iPad Pro + Magic Keyboard / Trackpad / "Request Desktop Website")
+  // reports Macintosh / MacIntel while exposing touch support (maxTouchPoints > 0 or ontouchend).
   const isAppleTouch =
     /iPad|iPhone|iPod/i.test(ua) ||
-    ((/Macintosh/i.test(ua) || platform === 'MacIntel') && maxTouch > 1);
+    ((/Macintosh|Mac OS X/i.test(ua) || /Mac/i.test(platform)) &&
+      (maxTouch > 0 || hasTouchEvents));
   const isAndroidOrTablet = /Android|Tablet|PlayBook|Silk/i.test(ua);
   const isCoarseTouchOnly =
     typeof window.matchMedia === 'function' &&
     window.matchMedia('(pointer: coarse) and (hover: none)').matches;
+  const isAnyCoarseTablet =
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(any-pointer: coarse)').matches &&
+    maxTouch > 1 &&
+    window.innerWidth <= 1440;
   const isStandaloneTouch =
     maxTouch > 0 &&
     ((typeof window.matchMedia === 'function' &&
       window.matchMedia('(display-mode: standalone)').matches) ||
       Boolean((navigator as Navigator & { standalone?: boolean }).standalone));
-  return isAppleTouch || isAndroidOrTablet || isCoarseTouchOnly || isStandaloneTouch;
+  return (
+    isAppleTouch ||
+    isAndroidOrTablet ||
+    isCoarseTouchOnly ||
+    isAnyCoarseTablet ||
+    isStandaloneTouch
+  );
 }
 
 export function App() {
@@ -2310,8 +2324,10 @@ export function App() {
               />
             )}
             <div className="flex-1 min-w-0 flex flex-col min-h-0 overflow-hidden relative">
-            {/* Floating Live Event Pill Ticker (above the course dropdown on Learn/Home) */}
-            {!hideNav && workspace && effectiveView === 'home' && <DoubleXpMarquee hasTopBar />}
+            {/* Floating Live Event Pill Ticker (above course dropdown on mobile/tablet; below TopAppBar on desktop so Course pill aligns with Streak/XP cards) */}
+            {!showDesktopChrome && !hideNav && workspace && effectiveView === 'home' && (
+              <DoubleXpMarquee hasTopBar />
+            )}
 
             {/* Top App Bar: ONLY visible on Lernen (Home) tab */}
             {/* Subtle Offline / Pending Sync Status Banner */}
@@ -2342,6 +2358,7 @@ export function App() {
                   streakActive={isStreakActiveToday}
                   dailyLessonsGoal={workspace.profile.daily_lessons_goal}
                   completedTodayCount={completedTodayCount}
+                  desktopMode={showDesktopChrome}
                   onSelectCourse={handleSelectCourse}
                   onRequestLeaveCourse={(course) => {
                     playTapSound();
@@ -2373,6 +2390,10 @@ export function App() {
                 />
               );
             })()}
+
+            {showDesktopChrome && !hideNav && workspace && effectiveView === 'home' && (
+              <DoubleXpMarquee />
+            )}
 
             {/* Views (stable outer drag container + separate inner transition wrapper so iOS WebKit never freezes/blackscreens) */}
             <div

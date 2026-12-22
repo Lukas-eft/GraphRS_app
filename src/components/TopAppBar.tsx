@@ -15,6 +15,7 @@ interface TopAppBarProps {
   onOpenAddCourse: () => void;
   onStreakClick: () => void;
   onDailyGoalClick?: () => void;
+  desktopMode?: boolean;
 }
 
 export const TopAppBar: React.FC<TopAppBarProps> = ({
@@ -30,6 +31,7 @@ export const TopAppBar: React.FC<TopAppBarProps> = ({
   onOpenAddCourse,
   onStreakClick,
   onDailyGoalClick,
+  desktopMode = false,
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -53,7 +55,11 @@ export const TopAppBar: React.FC<TopAppBarProps> = ({
   const ringOffset = ringCircumference - (ringCircumference * Math.max(dailyPct > 0 ? 10 : 0, dailyPct)) / 100;
 
   return (
-    <div className="relative z-20 flex items-center justify-between gap-2 px-5 pt-4 pb-3 min-h-[54px] shrink-0 max-[360px]:px-2.5 max-[360px]:gap-1.5">
+    <div
+      className={`relative z-20 flex items-center justify-between gap-2 px-5 shrink-0 max-[360px]:px-2.5 max-[360px]:gap-1.5 ${
+        desktopMode ? 'pt-5 pb-3 min-h-[76px]' : 'pt-4 pb-3 min-h-[54px]'
+      }`}
+    >
       {/* Course Dropdown Pill — uses full available width before truncating */}
       <div ref={wrapperRef} className="relative flex-1 min-w-0">
         <button

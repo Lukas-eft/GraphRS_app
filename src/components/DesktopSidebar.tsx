@@ -106,8 +106,8 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
           onClick={() => onSelectTab('home')}
           className="px-2.5 flex items-center gap-2.5 text-left group cursor-pointer"
         >
-          <div className="w-9 h-9 rounded-xl border border-[#27272a] bg-[#141416] flex items-center justify-center shrink-0">
-            <PiMascot state="default" size={26} theme={isLight ? 'light' : 'dark'} />
+          <div className="w-9 h-9 flex items-center justify-center shrink-0">
+            <PiMascot state="default" size={32} theme={isLight ? 'light' : 'dark'} />
           </div>
           <span className="text-[19px] font-extrabold tracking-tight text-[#fafafa]">
             Graph.rs<sup className="text-[#dc2626] font-extrabold ml-0.5 text-[11px]">(a)</sup>

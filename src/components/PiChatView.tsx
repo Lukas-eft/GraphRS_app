@@ -1562,7 +1562,7 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
     lang === 'en' ? 'Filter chats...' : lang === 'ru' ? 'Поиск чатов...' : 'Chats filtern...';
 
   return (
-    <div className="animate-view-enter relative flex-1 flex flex-col min-h-0 overflow-hidden max-w-[680px] mx-auto w-full">
+    <div className="animate-view-enter relative flex-1 flex flex-col min-h-0 overflow-hidden w-full">
       {/* Ambient Floating Math Symbols Background */}
       <div
         aria-hidden="true"
