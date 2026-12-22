@@ -2897,9 +2897,10 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
       {/* Two-row Rounded Composer Card anchored above the floating BottomNav */}
       <div
         className={`shrink-0 px-4 pt-2 ${
-          inModal ? 'pb-4' : 'pb-[108px]'
+          inModal ? 'pb-4' : 'pb-[108px] lg:pb-5'
         } bg-[#09090b] relative z-[25]`}
       >
+        <div className="max-w-[720px] mx-auto w-full">
         {/* Scroll-to-Bottom Button (appears only when scrolled >= 400px up from bottom) */}
         {showScrollToBottom && messages.length > 0 && !explainMode && (
           <button
@@ -3107,6 +3108,7 @@ export const PiChatView: React.FC<PiChatViewProps> = ({
               </svg>
             </button>
           </div>
+        </div>
         </div>
       </div>
     </div>
