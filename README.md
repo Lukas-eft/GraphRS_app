@@ -120,7 +120,7 @@ npm install
 
 # 3. Configure environment variables
 cp .env.example .env
-# Fill in VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in .env
+# Fill in VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in .env
 
 # 4. Start the development server
 npm run dev
