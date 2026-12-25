@@ -284,7 +284,7 @@ export const LessonModal: React.FC<LessonModalProps> = ({
         setSkipMistakesCount((prev) => prev + 1);
         setCompletedCount((prev) => Math.min(baseQuestions.length, prev + 1));
       } else {
-        // Re-queue wrong question at the end of the lesson (Duolingo-style review)
+        // Re-queue wrong question at the end of the lesson (spaced review)
         setQueue((prev) => [...prev, { origIdx: currentItem.origIdx, isReview: true }]);
       }
       setMascotMood('sad');

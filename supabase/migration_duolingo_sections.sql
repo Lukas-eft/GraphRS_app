@@ -1,5 +1,5 @@
 -- ============================================================================
--- Graph.rs(a) — Duolingo-Style Map Sections (3 Sections × 6 Lessons × 6 Questions)
+-- Graph.rs(a) — Structured Map Sections (3 Sections × 6 Lessons × 6 Questions)
 -- Project: GraphRS (qmokfuflfsxsalsaqksg) ONLY
 -- ============================================================================
 
@@ -246,7 +246,7 @@ begin
 end;
 $$;
 
--- 3. Rebuild ALL curriculum courses into 3 Duolingo Map Sections × 6 Lessons (18 lessons/course, 6 questions/lesson)
+-- 3. Rebuild ALL curriculum courses into 3 Map Sections × 6 Lessons (18 lessons/course, 6 questions/lesson)
 do $$
 declare
   c record;
@@ -270,7 +270,7 @@ declare
   les_id text;
   seed_val int;
 begin
-  -- Clear old auto-expanded lessons so each curriculum course has a clean 3×6 = 18 lesson Duolingo map
+  -- Clear old auto-expanded lessons so each curriculum course has a clean 3×6 = 18 lesson roadmap
   delete from public.lessons
   where course_id in (select id from public.courses where school_type is not null or is_default = true)
     and id not in (select distinct lesson_id from public.user_lesson_progress);

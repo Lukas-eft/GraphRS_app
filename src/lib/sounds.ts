@@ -1,4 +1,4 @@
-// Zero-dependency Web Audio synthesizer for crisp Duolingo-style sound effects
+// Zero-dependency Web Audio synthesizer for crisp interactive sound effects
 
 let audioCtx: AudioContext | null = null;
 let globalSoundEnabled = true;

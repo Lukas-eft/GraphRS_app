@@ -258,7 +258,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </h1>
       </div>
 
-      {/* Scrollable Multi-Section Duolingo Roadmap (full-width scroll container for iPad whitespace scrolling) */}
+      {/* Scrollable Multi-Section Learning Roadmap (full-width scroll container for iPad whitespace scrolling) */}
       <div
         ref={scrollContainerRef}
         onScroll={(e) => {
@@ -359,7 +359,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
           return (
             <div key={section.sectionIndex} className="space-y-4">
-              {/* Duolingo-Style Section Banner Card */}
+              {/* Section Banner Card */}
               <div
                 ref={secHasActive ? activeSectionRef : undefined}
                 onClick={
