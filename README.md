@@ -5,7 +5,7 @@
   <source media="(prefers-color-scheme: light)" srcset="docs/pi-logo-light.svg" />
   <img src="docs/pi-logo-dark.svg" alt="Graph.rs(a) Pi Logo" width="84" height="84" />
 </picture>
-
+ 
 # Graph.rs(a)
 
 **Mobile-first Math Learning Platform & PWA for School, Classroom, and Exam Prep**
