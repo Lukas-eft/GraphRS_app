@@ -1,0 +1,46 @@
+name: Bug Report
+description: Report a bug or unexpected behavior in Graph.rs(a)
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: A clear and concise description of the bug.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: How can we reproduce the issue?
+      placeholder: |
+        1. Open '...'
+        2. Click on '...'
+        3. See error
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What did you expect to happen instead?
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform / Device
+      options:
+        - Desktop Browser (Chrome / Edge / Firefox / Safari)
+        - Mobile Browser / PWA (iOS)
+        - Mobile Browser / PWA (Android)
+        - Local Development
+    validations:
+      required: true
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots / Console logs
+      description: Optional screenshots or error messages that help explain the problem.
