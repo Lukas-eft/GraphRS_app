@@ -1,0 +1,33 @@
+name: Feature Request
+description: Suggest a new feature, math topic, or improvement for Graph.rs(a)
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem or learning need does this solve?
+      description: Describe the motivation behind your suggestion.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: Describe how you envision this feature working.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Learning Path & Exercises
+        - Ask Pi (Math Assistant)
+        - Video Tutorials
+        - Teacher Studio / Admin Panel
+        - Leagues / XP / Streaks
+        - UI / UX / PWA / Offline Mode
+        - Other
+    validations:
+      required: false
