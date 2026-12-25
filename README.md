@@ -25,14 +25,14 @@
 
 ## Overview
 
-**Graph.rs(a)** is a Progressive Web App built for structured mathematics learning aligned with the Bavarian **LehrplanPLUS** curriculum (Gymnasium, Realschule, and Mittelschule, grades 5–13). It combines a modular learning path with clean mathematical typesetting (**KaTeX**), an integrated drawing and calculation scratchpad, chaptered video tutorials, a context-aware math assistant (**Pi**), and a dedicated **Teacher Studio** for custom classroom courses.
+**Graph.rs(a)** is a Progressive Web App built for structured mathematics learning aligned with the Bavarian **LehrplanPLUS** curriculum (Gymnasium, Realschule, and Mittelschule, grades 5â€“13). It combines a modular learning path with clean mathematical typesetting (**KaTeX**), an integrated drawing and calculation scratchpad, chaptered video tutorials, a context-aware math assistant (**Pi**), and a dedicated **Teacher Studio** for custom classroom courses.
 
 
 > *"Your project combines mathematics learning, software development, and practical hardware applications in an exciting way."*  
-> — **Major Tech Company**
+> â€” **Major Tech Company**
 
 > **Academic Support & Special Thanks**  
-> **Prof. Dr. Stephanie Kron** — LMU Munich (*Lehrstuhl für Didaktik der Mathematik*)
+> **Prof. Dr. Stephanie Kron** â€” LMU Munich (*Lehrstuhl fÃ¼r Didaktik der Mathematik*)
 
 ---
 
@@ -139,23 +139,23 @@ npm run preview
 
 ```text
 GraphRS_app/
-├── .github/                # Issue/PR templates & Dependabot configuration
-├── docs/
-│   └── screenshots/        # Up-to-date app screenshots
-├── Maskottchen/            # Pi vector assets & animation exports (React, Rust, Lottie, SVG)
-├── public/                 # PWA manifest, Service Worker, icons & logos
-├── src/
-│   ├── components/         # Views, modals, learning path, Pi chat, video player, mascot
-│   │   ├── admin/          # Admin panel (lessons, videos, course members, teacher requests)
-│   │   └── teacher/        # Teacher studio for private courses
-│   ├── lib/                # Supabase client, API layer, offline sync, i18n, curriculum
-│   └── types/              # TypeScript database models
-├── supabase/
-│   ├── functions/pi-chat/  # Edge Function for the Pi math assistant
-│   ├── schema.sql          # Base database schema
-│   └── migration_*.sql     # Incremental database & RLS migrations
-├── .env.example            # Environment variable template
-└── vite.config.ts
+â”œâ”€â”€ .github/                # Issue/PR templates & Dependabot configuration
+â”œâ”€â”€ docs/
+â”‚   â””â”€â”€ screenshots/        # Up-to-date app screenshots
+â”œâ”€â”€ Maskottchen/            # Pi vector assets & animation exports (React, Rust, Lottie, SVG)
+â”œâ”€â”€ public/                 # PWA manifest, Service Worker, icons & logos
+â”œâ”€â”€ src/
+â”‚   â”œâ”€â”€ components/         # Views, modals, learning path, Pi chat, video player, mascot
+â”‚   â”‚   â”œâ”€â”€ admin/          # Admin panel (lessons, videos, course members, teacher requests)
+â”‚   â”‚   â””â”€â”€ teacher/        # Teacher studio for private courses
+â”‚   â”œâ”€â”€ lib/                # Supabase client, API layer, offline sync, i18n, curriculum
+â”‚   â””â”€â”€ types/              # TypeScript database models
+â”œâ”€â”€ supabase/
+â”‚   â”œâ”€â”€ functions/pi-chat/  # Edge Function for the Pi math assistant
+â”‚   â”œâ”€â”€ schema.sql          # Base database schema
+â”‚   â””â”€â”€ migration_*.sql     # Incremental database & RLS migrations
+â”œâ”€â”€ .env.example            # Environment variable template
+â””â”€â”€ vite.config.ts
 ```
 
 ---
@@ -194,16 +194,16 @@ GraphRS_app/
 
 ## Special Thanks
 
-- **Prof. Dr. Stephanie Kron** — LMU Munich (*Lehrstuhl für Didaktik der Mathematik*)
+- **Prof. Dr. Stephanie Kron** â€” LMU Munich (*Lehrstuhl fÃ¼r Didaktik der Mathematik*)
 - **Sebastian Helmel**
 - **Lyska Radovskii**
-- *…and many more*
+- *â€¦and many more*
 
 ---
 
 ## Contributing & Security
 
-- Contributions, bug reports, and ideas are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) or join [GitHub Discussions](https://github.com/Lukas-eft/GraphRS_app/discussions).
+- Contributions, bug reports, and ideas are welcome â€” see [CONTRIBUTING.md](CONTRIBUTING.md) or join [GitHub Discussions](https://github.com/Lukas-eft/GraphRS_app/discussions).
 - To report a security issue privately, please follow [SECURITY.md](SECURITY.md).
 
 ---
@@ -220,4 +220,4 @@ GraphRS_app/
 
 ## License
 
-Copyright © 2026 Graph.rs(a) Contributors. This project is licensed under the [MIT License](LICENSE).
+Copyright Â© 2026 Graph.rs(a) Contributors. This project is licensed under the [MIT License](LICENSE).
