@@ -5,15 +5,15 @@
   <source media="(prefers-color-scheme: light)" srcset="docs/pi-logo-light.svg" />
   <img src="docs/pi-logo-dark.svg" alt="Graph.rs(a) Pi Logo" width="84" height="84" />
 </picture>
- 
+
 # Graph.rs(a)
 
 **Mobile-first Math Learning Platform & PWA for School, Classroom, and Exam Prep**
 
-
+[![Live Demo](https://img.shields.io/badge/Live_Demo-graph--rs--app.vercel.app-10b981?style=flat-square&logo=vercel&logoColor=ffffff)](https://graph-rs-app.vercel.app/)
 [![React](https://img.shields.io/badge/React-19-18181b?style=flat-square&logo=react&logoColor=61dafb)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-18181b?style=flat-square&logo=typescript&logoColor=3178c6)](https://www.typescriptlang.org/)
-[![Vite](https://img.shields.io/badge/Vite-6-18181b?style=flat-square&logo=vite&logoColor=646cff)](https://vitejs.dev/)
+[![Vite](https://img.shields.io/badge/Vite-8-18181b?style=flat-square&logo=vite&logoColor=646cff)](https://vitejs.dev/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3.4-18181b?style=flat-square&logo=tailwindcss&logoColor=38bdf8)](https://tailwindcss.com/)
 [![Supabase](https://img.shields.io/badge/Supabase-Postgres_%26_Auth-18181b?style=flat-square&logo=supabase&logoColor=3ecf8e)](https://supabase.com/)
 [![KaTeX](https://img.shields.io/badge/KaTeX-LaTeX-18181b?style=flat-square)](https://katex.org/)
@@ -27,8 +27,8 @@
 
 **Graph.rs(a)** is a Progressive Web App built for structured mathematics learning aligned with the Bavarian **LehrplanPLUS** curriculum (Gymnasium, Realschule, and Mittelschule, grades 5–13). It combines a modular learning path with clean mathematical typesetting (**KaTeX**), an integrated drawing and calculation scratchpad, chaptered video tutorials, a context-aware math assistant (**Pi**), and a dedicated **Teacher Studio** for custom classroom courses.
 
-> *"Your project combines mathematics learning, software development, and practical hardware applications in an exciting way."*  
-> — **Major Tech Company**
+> **Academic Support & Special Thanks**  
+> **Prof. Dr. Stephanie Kron** — LMU Munich (*Lehrstuhl für Didaktik der Mathematik*)
 
 ---
 
@@ -81,7 +81,7 @@
 
 ## Architecture & Tech Stack
 
-- **Frontend:** React 19, TypeScript 5.8, Vite 6, Tailwind CSS 3.4
+- **Frontend:** React 19, TypeScript 5.8, Vite 8, Tailwind CSS 3.4
 - **Math Typesetting:** KaTeX for inline and display LaTeX rendering
 - **Backend & Security:** Supabase (PostgreSQL, Row Level Security, RPC functions for progress/XP/leagues, Storage, Auth, and Edge Functions)
 - **Mascot Engine:** Custom vector animation system for **Pi** (`Maskottchen/Animationen/`) with zero-dependency implementations for both React/TypeScript and Rust
@@ -93,9 +93,18 @@
 ### Prerequisites
 
 - Node.js `>= 18`
-- A Supabase project with the SQL migrations from `supabase/` applied
+- A [Supabase](https://supabase.com/) project
 
-### Installation & Development
+### 1. Supabase Backend Setup
+
+1. Open the **SQL Editor** in your Supabase project and run `supabase/schema.sql` to create the base tables, policies, and RPC functions.
+2. Apply the incremental `supabase/migration_*.sql` files as needed for leagues, multilingual curriculum, teacher studio, and Pi AI features.
+3. *(Optional, for Ask Pi)* Deploy the Edge Function and configure your AI provider API keys as Supabase Edge Function secrets:
+   ```bash
+   supabase functions deploy pi-chat
+   ```
+
+### 2. Installation & Development
 
 ```bash
 # 1. Clone the repository
@@ -113,7 +122,7 @@ cp .env.example .env
 npm run dev
 ```
 
-### Production Build
+### 3. Production Build
 
 ```bash
 npm run build
@@ -126,6 +135,7 @@ npm run preview
 
 ```text
 GraphRS_app/
+├── .github/                # Issue/PR templates & Dependabot configuration
 ├── docs/
 │   └── screenshots/        # Up-to-date app screenshots
 ├── Maskottchen/            # Pi vector assets & animation exports (React, Rust, Lottie, SVG)
@@ -180,10 +190,17 @@ GraphRS_app/
 
 ## Special Thanks
 
-- **Prof. Dr. Stephanie Kron** — LMU (Lehrstuhl für Didaktik der Mathematik)
+- **Prof. Dr. Stephanie Kron** — LMU Munich (*Lehrstuhl für Didaktik der Mathematik*)
 - **Sebastian Helmel**
 - **Lyska Radovskii**
 - *…and many more*
+
+---
+
+## Contributing & Security
+
+- Contributions, bug reports, and ideas are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) or join [GitHub Discussions](https://github.com/Lukas-eft/GraphRS_app/discussions).
+- To report a security issue privately, please follow [SECURITY.md](SECURITY.md).
 
 ---
 
@@ -200,6 +217,3 @@ GraphRS_app/
 ## License
 
 Copyright © 2026 Graph.rs(a) Contributors. This project is licensed under the [MIT License](LICENSE).
-
-
-
