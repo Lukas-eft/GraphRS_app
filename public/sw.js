@@ -98,26 +98,28 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Navigation requests: Network-first with short mobile-friendly timeout, falling back to cached /index.html
+  // Navigation requests: Stale-while-revalidate so the cached app shell opens instantly on mobile
   if (req.mode === 'navigate') {
     event.respondWith(
       (async () => {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 1800);
-        try {
-          const res = await fetch(req, { signal: controller.signal });
-          clearTimeout(timer);
-          if (res && res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', copy)).catch(() => {});
-          }
-          return res;
-        } catch {
-          clearTimeout(timer);
-          const cached = (await caches.match('/index.html')) || (await caches.match('/'));
-          if (cached) return cached;
-          return Response.error();
+        const cached = (await caches.match('/index.html')) || (await caches.match('/'));
+        const networkUpdate = fetch(req)
+          .then((res) => {
+            if (res && res.ok) {
+              const copy = res.clone();
+              caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', copy)).catch(() => {});
+            }
+            return res;
+          })
+          .catch(() => null);
+
+        if (cached) {
+          event.waitUntil(networkUpdate);
+          return cached;
         }
+
+        const fresh = await networkUpdate;
+        return fresh || Response.error();
       })()
     );
     return;
