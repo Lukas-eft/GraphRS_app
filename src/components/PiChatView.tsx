@@ -201,6 +201,7 @@ function renderInlineMarkdownAndMath(text: string, keyPrefix = 'in'): React.Reac
           displayMode: false,
           throwOnError: false,
           strict: false,
+          trust: false,
         });
         return (
           <span
@@ -496,6 +497,7 @@ const ChatMarkdownMath: React.FC<{ content: string }> = React.memo(({ content })
                 displayMode: true,
                 throwOnError: false,
                 strict: false,
+                trust: false,
               });
               return (
                 <div

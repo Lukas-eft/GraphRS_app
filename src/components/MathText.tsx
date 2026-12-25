@@ -211,6 +211,7 @@ export const MathFormula: React.FC<MathFormulaProps> = ({
         displayMode,
         throwOnError: false,
         strict: false,
+        trust: false,
       });
       return rendered.replace(/EURSYMBOL/g, '€');
     } catch {
