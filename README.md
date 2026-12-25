@@ -27,6 +27,10 @@
 
 **Graph.rs(a)** is a Progressive Web App built for structured mathematics learning aligned with the Bavarian **LehrplanPLUS** curriculum (Gymnasium, Realschule, and Mittelschule, grades 5–13). It combines a modular learning path with clean mathematical typesetting (**KaTeX**), an integrated drawing and calculation scratchpad, chaptered video tutorials, a context-aware math assistant (**Pi**), and a dedicated **Teacher Studio** for custom classroom courses.
 
+
+> *"Your project combines mathematics learning, software development, and practical hardware applications in an exciting way."*  
+> — **Major Tech Company**
+
 > **Academic Support & Special Thanks**  
 > **Prof. Dr. Stephanie Kron** — LMU Munich (*Lehrstuhl für Didaktik der Mathematik*)
 
