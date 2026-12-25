@@ -59,6 +59,9 @@ export default defineConfig({
           if (id.includes('pi_animations.json')) return 'mascot-data';
           if (id.includes('node_modules/katex')) return 'katex';
           if (id.includes('node_modules/@supabase')) return 'supabase';
+          if (id.includes('node_modules/react/') || id.includes('node_modules/react-dom/')) {
+            return 'react-vendor';
+          }
         },
       },
     },

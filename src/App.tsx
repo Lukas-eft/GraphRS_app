@@ -1,35 +1,78 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AddCourseModal } from './components/AddCourseModal';
-import { AdminPanelView } from './components/admin/AdminPanelView';
-import { DeveloperPanelView } from './components/admin/DeveloperPanelView';
-import { PlatformManagementView } from './components/admin/PlatformManagementView';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AuthModal, type AuthModalMode } from './components/AuthModal';
 import { DisclaimerModal } from './components/DisclaimerModal';
 import { DoubleXpMarquee } from './components/DoubleXpMarquee';
 import { BottomNav, type MainNavTab } from './components/BottomNav';
-import { DesktopRightRail } from './components/DesktopRightRail';
-import { DesktopSidebar } from './components/DesktopSidebar';
 import { HomeTourOverlay } from './components/HomeTourOverlay';
 import { HomeView } from './components/HomeView';
-import { LegalModal, type LegalTab } from './components/LegalModal';
-import { LessonModal, type LessonMistakePayload } from './components/LessonModal';
-import { LigaView } from './components/LigaView';
-import { OnboardingFlow } from './components/OnboardingFlow';
-import { PiChatView } from './components/PiChatView';
+import type { LegalTab } from './components/LegalModal';
+import type { LessonMistakePayload } from './components/LessonModal';
 import { PiMascot } from './components/mascot/PiMascot';
 import { PiThinkingLoader } from './components/mascot/PiThinkingLoader';
-import { ProfilView } from './components/ProfilView';
-import {
-  SectionCelebrationModal,
-  type SectionCelebrationData,
-} from './components/SectionCelebrationModal';
-import { SettingsView } from './components/SettingsView';
-import { TeacherApplicationModal } from './components/TeacherApplicationModal';
-import { TeacherStudioView } from './components/teacher/TeacherStudioView';
+import type { SectionCelebrationData } from './components/SectionCelebrationModal';
 import { TopAppBar } from './components/TopAppBar';
-import { TutorialsView } from './components/TutorialsView';
-import { VideoPlayerModal } from './components/VideoPlayerModal';
 import { WelcomeScreen } from './components/WelcomeScreen';
+
+const AddCourseModal = lazy(() =>
+  import('./components/AddCourseModal').then((m) => ({ default: m.AddCourseModal }))
+);
+const AdminPanelView = lazy(() =>
+  import('./components/admin/AdminPanelView').then((m) => ({ default: m.AdminPanelView }))
+);
+const DeveloperPanelView = lazy(() =>
+  import('./components/admin/DeveloperPanelView').then((m) => ({ default: m.DeveloperPanelView }))
+);
+const PlatformManagementView = lazy(() =>
+  import('./components/admin/PlatformManagementView').then((m) => ({
+    default: m.PlatformManagementView,
+  }))
+);
+const DesktopRightRail = lazy(() =>
+  import('./components/DesktopRightRail').then((m) => ({ default: m.DesktopRightRail }))
+);
+const DesktopSidebar = lazy(() =>
+  import('./components/DesktopSidebar').then((m) => ({ default: m.DesktopSidebar }))
+);
+const LegalModal = lazy(() =>
+  import('./components/LegalModal').then((m) => ({ default: m.LegalModal }))
+);
+const LessonModal = lazy(() =>
+  import('./components/LessonModal').then((m) => ({ default: m.LessonModal }))
+);
+const LigaView = lazy(() =>
+  import('./components/LigaView').then((m) => ({ default: m.LigaView }))
+);
+const OnboardingFlow = lazy(() =>
+  import('./components/OnboardingFlow').then((m) => ({ default: m.OnboardingFlow }))
+);
+const PiChatView = lazy(() =>
+  import('./components/PiChatView').then((m) => ({ default: m.PiChatView }))
+);
+const ProfilView = lazy(() =>
+  import('./components/ProfilView').then((m) => ({ default: m.ProfilView }))
+);
+const SectionCelebrationModal = lazy(() =>
+  import('./components/SectionCelebrationModal').then((m) => ({
+    default: m.SectionCelebrationModal,
+  }))
+);
+const SettingsView = lazy(() =>
+  import('./components/SettingsView').then((m) => ({ default: m.SettingsView }))
+);
+const TeacherApplicationModal = lazy(() =>
+  import('./components/TeacherApplicationModal').then((m) => ({
+    default: m.TeacherApplicationModal,
+  }))
+);
+const TeacherStudioView = lazy(() =>
+  import('./components/teacher/TeacherStudioView').then((m) => ({ default: m.TeacherStudioView }))
+);
+const TutorialsView = lazy(() =>
+  import('./components/TutorialsView').then((m) => ({ default: m.TutorialsView }))
+);
+const VideoPlayerModal = lazy(() =>
+  import('./components/VideoPlayerModal').then((m) => ({ default: m.VideoPlayerModal }))
+);
 import {
   AccountRevokedError,
   acknowledgeUserWarning,
@@ -2292,6 +2335,13 @@ export function App() {
             ? computeStreakFromActivity(workspace.dailyActivity)
             : { streakDays: 0, learnedToday: false };
           return (
+          <Suspense
+            fallback={
+              <div className="flex-1 flex items-center justify-center bg-[#09090b]">
+                <span className="w-6 h-6 rounded-full border-2 border-[#27272a] border-t-[#fafafa] animate-spin" />
+              </div>
+            }
+          >
           <>
           <div className={showDesktopChrome ? 'flex-1 flex flex-row min-h-0 overflow-hidden' : 'flex-1 flex flex-col min-h-0 overflow-hidden'}>
             {showDesktopChrome && workspace && (
@@ -3008,6 +3058,7 @@ export function App() {
               onShowToast={showToast}
             />
           </>
+          </Suspense>
           );
         })()}
 

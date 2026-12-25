@@ -1,7 +1,47 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { fetchPublicUserProfile, submitUserReport } from '../lib/api';
 import { DAY_NAMES_FULL, DAY_NAMES_SHORT, MONTH_NAMES_SHORT, useI18n } from '../lib/i18n';
 import type { LeaderboardEntry, PublicUserProfile } from '../types/database';
+
+const FAILED_AVATAR_URLS = new Set<string>();
+const PRELOADED_AVATAR_URLS = new Set<string>();
+
+function CachedAvatar({
+  url,
+  alt,
+  initials,
+  eager = false,
+}: {
+  url?: string | null;
+  alt: string;
+  initials: string;
+  eager?: boolean;
+}) {
+  const [failed, setFailed] = useState(() => (url ? FAILED_AVATAR_URLS.has(url) : false));
+
+  useEffect(() => {
+    setFailed(url ? FAILED_AVATAR_URLS.has(url) : false);
+  }, [url]);
+
+  if (!url || failed) {
+    return <>{initials}</>;
+  }
+
+  return (
+    <img
+      src={url}
+      alt={alt}
+      loading={eager ? 'eager' : 'lazy'}
+      decoding="async"
+      referrerPolicy="no-referrer"
+      onError={() => {
+        FAILED_AVATAR_URLS.add(url);
+        setFailed(true);
+      }}
+      className="w-full h-full object-cover"
+    />
+  );
+}
 
 interface LigaViewProps {
   entries: LeaderboardEntry[];
@@ -263,6 +303,28 @@ export const LigaView: React.FC<LigaViewProps> = ({
   const realUsers = allRealUsers
     .filter((e) => Math.max(1, Math.min(5, e.league_tier ?? 1)) === displayedTier)
     .sort((a, b) => b.weekly_xp - a.weekly_xp);
+
+  // Quietly pre-warm league avatar URLs into browser/SW cache once per session
+  useEffect(() => {
+    const urls = realUsers
+      .slice(0, 15)
+      .map((u) => u.avatar_url)
+      .filter(
+        (u): u is string =>
+          typeof u === 'string' &&
+          u.length > 0 &&
+          !PRELOADED_AVATAR_URLS.has(u) &&
+          !FAILED_AVATAR_URLS.has(u)
+      );
+    if (urls.length === 0) return;
+    urls.forEach((u) => {
+      PRELOADED_AVATAR_URLS.add(u);
+      const img = new Image();
+      img.decoding = 'async';
+      img.referrerPolicy = 'no-referrer';
+      img.src = u;
+    });
+  }, [realUsers]);
 
   const countdownLabel = useMemo(
     () => getWeekCountdownLabel(t.ligaDay, t.ligaDays, t.ligaHoursShort),
@@ -874,15 +936,7 @@ export const LigaView: React.FC<LigaViewProps> = ({
             {top2 ? (
               <>
                 <div className="w-12 h-12 rounded-full border border-[#3f3f46] bg-[#1e1e22] flex items-center justify-center text-xs font-bold text-[#fafafa] overflow-hidden my-2.5">
-                  {top2.avatar_url ? (
-                    <img
-                      src={top2.avatar_url}
-                      alt={top2.display_name}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    top2.avatar_initials
-                  )}
+                  <CachedAvatar url={top2.avatar_url} alt={top2.display_name} initials={top2.avatar_initials} eager />
                 </div>
                 <div className="w-full min-w-0">
                   <p className="text-[13px] font-semibold text-[#fafafa] truncate">
@@ -926,15 +980,7 @@ export const LigaView: React.FC<LigaViewProps> = ({
             {top1 ? (
               <>
                 <div className="w-14 h-14 rounded-full border border-[#52525b] bg-[#222226] flex items-center justify-center text-sm font-bold text-[#fafafa] overflow-hidden my-2.5">
-                  {top1.avatar_url ? (
-                    <img
-                      src={top1.avatar_url}
-                      alt={top1.display_name}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    top1.avatar_initials
-                  )}
+                  <CachedAvatar url={top1.avatar_url} alt={top1.display_name} initials={top1.avatar_initials} eager />
                 </div>
                 <div className="w-full min-w-0">
                   <p className="text-[13.5px] font-bold text-[#fafafa] truncate">
@@ -975,15 +1021,7 @@ export const LigaView: React.FC<LigaViewProps> = ({
             {top3 ? (
               <>
                 <div className="w-12 h-12 rounded-full border border-[#3f3f46] bg-[#1e1e22] flex items-center justify-center text-xs font-bold text-[#fafafa] overflow-hidden my-2.5">
-                  {top3.avatar_url ? (
-                    <img
-                      src={top3.avatar_url}
-                      alt={top3.display_name}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    top3.avatar_initials
-                  )}
+                  <CachedAvatar url={top3.avatar_url} alt={top3.display_name} initials={top3.avatar_initials} eager />
                 </div>
                 <div className="w-full min-w-0">
                   <p className="text-[13px] font-semibold text-[#fafafa] truncate">
@@ -1034,15 +1072,7 @@ export const LigaView: React.FC<LigaViewProps> = ({
                         {rank}.
                       </span>
                       <div className="w-9 h-9 rounded-full border border-[#3f3f46] bg-[#27272a] flex items-center justify-center text-[11px] font-bold text-[#fafafa] shrink-0 overflow-hidden">
-                        {entry.avatar_url ? (
-                          <img
-                            src={entry.avatar_url}
-                            alt={entry.display_name}
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          entry.avatar_initials
-                        )}
+                        <CachedAvatar url={entry.avatar_url} alt={entry.display_name} initials={entry.avatar_initials} />
                       </div>
                       <div className="flex items-center gap-2 min-w-0">
                         <span className="text-[14px] font-semibold text-[#fafafa] truncate">
@@ -1083,15 +1113,7 @@ export const LigaView: React.FC<LigaViewProps> = ({
                       {rank}.
                     </span>
                     <div className="w-9 h-9 rounded-full border border-[#27272a] bg-[#18181b] flex items-center justify-center text-[11px] font-bold text-[#e4e4e7] shrink-0 overflow-hidden">
-                      {entry.avatar_url ? (
-                        <img
-                          src={entry.avatar_url}
-                          alt={entry.display_name}
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        entry.avatar_initials
-                      )}
+                      <CachedAvatar url={entry.avatar_url} alt={entry.display_name} initials={entry.avatar_initials} />
                     </div>
                     <span className="text-[14px] font-medium text-[#fafafa] truncate">
                       {entry.display_name}
