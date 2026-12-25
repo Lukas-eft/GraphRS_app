@@ -11,6 +11,7 @@
 **Mobile-first Math Learning Platform & PWA for School, Classroom, and Exam Prep**
 
 [![Live Demo](https://img.shields.io/badge/Live_Demo-graph--rs--app.vercel.app-10b981?style=flat-square&logo=vercel&logoColor=ffffff)](https://graph-rs-app.vercel.app/)
+[![CI](https://github.com/Lukas-eft/GraphRS_app/actions/workflows/ci.yml/badge.svg)](https://github.com/Lukas-eft/GraphRS_app/actions/workflows/ci.yml)
 [![React](https://img.shields.io/badge/React-19-18181b?style=flat-square&logo=react&logoColor=61dafb)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-18181b?style=flat-square&logo=typescript&logoColor=3178c6)](https://www.typescriptlang.org/)
 [![Vite](https://img.shields.io/badge/Vite-8-18181b?style=flat-square&logo=vite&logoColor=646cff)](https://vitejs.dev/)
