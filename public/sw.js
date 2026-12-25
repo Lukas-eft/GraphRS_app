@@ -1,6 +1,8 @@
 // Graph.rs(a) — Offline-First PWA Service Worker
 // Build-time asset manifest is injected into dist/sw.js by vite.config.ts.
 const CACHE_NAME = 'graphrs-pwa-__BUILD_VERSION__';
+const AVATAR_CACHE = 'graphrs-avatars-v1';
+const MAX_AVATAR_CACHE_ENTRIES = 150;
 const PRECACHE_ASSETS = /*__PRECACHE_ASSETS__*/ [
   '/',
   '/index.html',
@@ -52,17 +54,56 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
 
+  // Cache-first persistent cache for user/league profile avatars (Supabase public avatars + demo avatar hosts)
+  const isPublicSupabaseAvatar =
+    url.hostname.endsWith('.supabase.co') &&
+    url.pathname.startsWith('/storage/v1/object/public/avatars/');
+  const isExternalAvatarHost =
+    url.hostname === 'picsum.photos' ||
+    url.hostname === 'fastly.picsum.photos' ||
+    url.hostname === 'cataas.com';
+
+  if (isPublicSupabaseAvatar || isExternalAvatarHost) {
+    event.respondWith(
+      caches.open(AVATAR_CACHE).then(async (cache) => {
+        const cached = await cache.match(req);
+        if (cached) return cached;
+        try {
+          const res = await fetch(req);
+          if (res && (res.ok || res.type === 'opaque')) {
+            const copy = res.clone();
+            cache
+              .put(req, copy)
+              .then(async () => {
+                const keys = await cache.keys();
+                if (keys.length > MAX_AVATAR_CACHE_ENTRIES) {
+                  await Promise.all(
+                    keys.slice(0, keys.length - MAX_AVATAR_CACHE_ENTRIES).map((k) => cache.delete(k))
+                  );
+                }
+              })
+              .catch(() => {});
+          }
+          return res;
+        } catch {
+          return cached || Response.error();
+        }
+      })
+    );
+    return;
+  }
+
   // Never intercept Supabase API, Auth, Storage signed URLs, or Edge Functions
   if (url.hostname.endsWith('.supabase.co') || url.pathname.startsWith('/functions/')) {
     return;
   }
 
-  // Navigation requests: Network-first with timeout, falling back to cached /index.html
+  // Navigation requests: Network-first with short mobile-friendly timeout, falling back to cached /index.html
   if (req.mode === 'navigate') {
     event.respondWith(
       (async () => {
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 3500);
+        const timer = setTimeout(() => controller.abort(), 1800);
         try {
           const res = await fetch(req, { signal: controller.signal });
           clearTimeout(timer);
