@@ -59,7 +59,7 @@ declare
   ay int;
   az int;
   bx int;
-  by int;
+  by_val int;
   bz int;
   dx int;
   dy int;
@@ -710,25 +710,25 @@ begin
             ax := ax + 1;
             bx := ax + dx;
           end if;
-          by := ay + dy;
+          by_val := ay + dy;
           bz := az + dz;
-          f_txt := format('$A(%s \mid %s \mid %s),\quad B(%s \mid %s \mid %s)$', ax, ay, az, bx, by, bz);
+          f_txt := format('$A(%s \mid %s \mid %s),\quad B(%s \mid %s \mid %s)$', ax, ay, az, bx, by_val, bz);
           c_txt := format('$\begin{pmatrix} %s \\ %s \\ %s \end{pmatrix}$', dx, dy, dz);
           o1 := format('$\begin{pmatrix} %s \\ %s \\ %s \end{pmatrix}$', -dx, -dy, -dz);
-          o2 := format('$\begin{pmatrix} %s \\ %s \\ %s \end{pmatrix}$', ax + bx, ay + by, az + bz);
+          o2 := format('$\begin{pmatrix} %s \\ %s \\ %s \end{pmatrix}$', ax + bx, ay + by_val, az + bz);
           o3 := format('$\begin{pmatrix} %s \\ %s \\ %s \end{pmatrix}$', dx, -dy, dz);
           fb1 := format('$\begin{pmatrix} %s \\ %s \\ %s \end{pmatrix}$', -dx, dy, dz);
           fb2 := format('$\begin{pmatrix} %s \\ %s \\ %s \end{pmatrix}$', dx, dy, -dz);
           fb3 := format('$\begin{pmatrix} %s \\ %s \\ %s \end{pmatrix}$', bx - ax + 1, dy, dz);
           if v_lang = 'de' then
             p_txt := 'Bestimme den Verbindungsvektor $\overrightarrow{AB}$.';
-            e_txt := format('Spitze minus Schaft: $\overrightarrow{AB} = B - A = \begin{pmatrix} %s - (%s) \\ %s - %s \\ %s - %s \end{pmatrix} = \begin{pmatrix} %s \\ %s \\ %s \end{pmatrix}$. Falle: Nicht $A - B$ (falsche Richtung) und nicht $A + B$!', bx, ax, by, ay, bz, az, dx, dy, dz);
+            e_txt := format('Spitze minus Schaft: $\overrightarrow{AB} = B - A = \begin{pmatrix} %s - (%s) \\ %s - %s \\ %s - %s \end{pmatrix} = \begin{pmatrix} %s \\ %s \\ %s \end{pmatrix}$. Falle: Nicht $A - B$ (falsche Richtung) und nicht $A + B$!', bx, ax, by_val, ay, bz, az, dx, dy, dz);
           elsif v_lang = 'en' then
             p_txt := 'Find the direction vector $\overrightarrow{AB}$.';
-            e_txt := format('Terminal minus initial: $\overrightarrow{AB} = B - A = \begin{pmatrix} %s - (%s) \\ %s - %s \\ %s - %s \end{pmatrix} = \begin{pmatrix} %s \\ %s \\ %s \end{pmatrix}$. Trap: do not compute $A - B$ (opposite direction) or $A + B$!', bx, ax, by, ay, bz, az, dx, dy, dz);
+            e_txt := format('Terminal minus initial: $\overrightarrow{AB} = B - A = \begin{pmatrix} %s - (%s) \\ %s - %s \\ %s - %s \end{pmatrix} = \begin{pmatrix} %s \\ %s \\ %s \end{pmatrix}$. Trap: do not compute $A - B$ (opposite direction) or $A + B$!', bx, ax, by_val, ay, bz, az, dx, dy, dz);
           else
             p_txt := 'Найдите координаты вектора $\overrightarrow{AB}$.';
-            e_txt := format('Конец минус начало: $\overrightarrow{AB} = B - A = \begin{pmatrix} %s - (%s) \\ %s - %s \\ %s - %s \end{pmatrix} = \begin{pmatrix} %s \\ %s \\ %s \end{pmatrix}$. Ловушка: не путайте с $A - B$ и не складывайте $A + B$!', bx, ax, by, ay, bz, az, dx, dy, dz);
+            e_txt := format('Конец минус начало: $\overrightarrow{AB} = B - A = \begin{pmatrix} %s - (%s) \\ %s - %s \\ %s - %s \end{pmatrix} = \begin{pmatrix} %s \\ %s \\ %s \end{pmatrix}$. Ловушка: не путайте с $A - B$ и не складывайте $A + B$!', bx, ax, by_val, ay, bz, az, dx, dy, dz);
           end if;
 
         -- V1 (choice): Orthogonality dot product u · v = 0
@@ -916,25 +916,25 @@ begin
           ay := -2;
           az := 2 * c;
           bx := ax + 2 * a;
-          by := ay + 4;
+          by_val := ay + 4;
           bz := az - 2;
-          f_txt := format('$A(%s \mid %s \mid %s),\quad B(%s \mid %s \mid %s)$', ax, ay, az, bx, by, bz);
-          c_txt := format('$M(%s \mid %s \mid %s)$', (ax + bx) / 2, (ay + by) / 2, (az + bz) / 2);
-          o1 := format('$M(%s \mid %s \mid %s)$', ax + bx, ay + by, az + bz);
-          o2 := format('$M(%s \mid %s \mid %s)$', (bx - ax) / 2, (by - ay) / 2, (bz - az) / 2);
-          o3 := format('$M(%s \mid %s \mid %s)$', bx - ax, by - ay, bz - az);
-          fb1 := format('$M(%s \mid %s \mid %s)$', (ax + bx) / 2 + 1, (ay + by) / 2, (az + bz) / 2);
-          fb2 := format('$M(%s \mid %s \mid %s)$', (ax + bx) / 2 - 1, (ay + by) / 2, (az + bz) / 2);
-          fb3 := format('$M(%s \mid %s \mid %s)$', (ax + bx) / 2, (ay + by) / 2 + 1, (az + bz) / 2);
+          f_txt := format('$A(%s \mid %s \mid %s),\quad B(%s \mid %s \mid %s)$', ax, ay, az, bx, by_val, bz);
+          c_txt := format('$M(%s \mid %s \mid %s)$', (ax + bx) / 2, (ay + by_val) / 2, (az + bz) / 2);
+          o1 := format('$M(%s \mid %s \mid %s)$', ax + bx, ay + by_val, az + bz);
+          o2 := format('$M(%s \mid %s \mid %s)$', (bx - ax) / 2, (by_val - ay) / 2, (bz - az) / 2);
+          o3 := format('$M(%s \mid %s \mid %s)$', bx - ax, by_val - ay, bz - az);
+          fb1 := format('$M(%s \mid %s \mid %s)$', (ax + bx) / 2 + 1, (ay + by_val) / 2, (az + bz) / 2);
+          fb2 := format('$M(%s \mid %s \mid %s)$', (ax + bx) / 2 - 1, (ay + by_val) / 2, (az + bz) / 2);
+          fb3 := format('$M(%s \mid %s \mid %s)$', (ax + bx) / 2, (ay + by_val) / 2 + 1, (az + bz) / 2);
           if v_lang = 'de' then
             p_txt := 'Bestimme den Mittelpunkt $M$ der Strecke $AB$.';
-            e_txt := format('Mittelpunktformel: $M = \frac{1}{2}(A + B) = (%s \mid %s \mid %s)$. Falle: Nicht durch $2$ teilen ergibt $A+B$, subtrahieren ergibt den Richtungsvektor $B - A$ bzw. die halbe Differenz.', (ax + bx) / 2, (ay + by) / 2, (az + bz) / 2);
+            e_txt := format('Mittelpunktformel: $M = \frac{1}{2}(A + B) = (%s \mid %s \mid %s)$. Falle: Nicht durch $2$ teilen ergibt $A+B$, subtrahieren ergibt den Richtungsvektor $B - A$ bzw. die halbe Differenz.', (ax + bx) / 2, (ay + by_val) / 2, (az + bz) / 2);
           elsif v_lang = 'en' then
             p_txt := 'Find the midpoint $M$ of the segment $AB$.';
-            e_txt := format('Midpoint formula: $M = \frac{1}{2}(A + B) = (%s \mid %s \mid %s)$. Trap: forgetting to divide by $2$ gives $A+B$; subtracting gives $B - A$ or half the difference.', (ax + bx) / 2, (ay + by) / 2, (az + bz) / 2);
+            e_txt := format('Midpoint formula: $M = \frac{1}{2}(A + B) = (%s \mid %s \mid %s)$. Trap: forgetting to divide by $2$ gives $A+B$; subtracting gives $B - A$ or half the difference.', (ax + bx) / 2, (ay + by_val) / 2, (az + bz) / 2);
           else
             p_txt := 'Найдите координаты середины $M$ отрезка $AB$.';
-            e_txt := format('Формула середины: $M = \frac{1}{2}(A + B) = (%s \mid %s \mid %s)$. Ловушка: без деления на $2$ выйдет $A+B$, а при вычитании — вектор $B - A$.', (ax + bx) / 2, (ay + by) / 2, (az + bz) / 2);
+            e_txt := format('Формула середины: $M = \frac{1}{2}(A + B) = (%s \mid %s \mid %s)$. Ловушка: без деления на $2$ выйдет $A+B$, а при вычитании — вектор $B - A$.', (ax + bx) / 2, (ay + by_val) / 2, (az + bz) / 2);
           end if;
       end case;
 
