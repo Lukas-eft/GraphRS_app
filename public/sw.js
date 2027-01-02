@@ -1,7 +1,7 @@
 // Graph.rs(a) — Offline-First PWA Service Worker
 // Build-time asset manifest is injected into dist/sw.js by vite.config.ts.
 const CACHE_NAME = 'graphrs-pwa-__BUILD_VERSION__';
-const AVATAR_CACHE = 'graphrs-avatars-v1';
+const AVATAR_CACHE = 'graphrs-avatars-v2';
 const MAX_AVATAR_CACHE_ENTRIES = 150;
 const PRECACHE_ASSETS = /*__PRECACHE_ASSETS__*/ [
   '/',
@@ -40,7 +40,11 @@ self.addEventListener('activate', (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((k) => k.startsWith('graphrs-pwa-') && k !== CACHE_NAME)
+            .filter(
+              (k) =>
+                (k.startsWith('graphrs-pwa-') && k !== CACHE_NAME) ||
+                (k.startsWith('graphrs-avatars-') && k !== AVATAR_CACHE)
+            )
             .map((k) => caches.delete(k))
         )
       )
@@ -69,7 +73,7 @@ self.addEventListener('fetch', (event) => {
         const cached = await cache.match(req);
         if (cached) return cached;
         try {
-          const res = await fetch(req);
+          const res = await fetch(req.url, { mode: 'no-cors', redirect: 'follow' });
           if (res && (res.ok || res.type === 'opaque')) {
             const copy = res.clone();
             cache
